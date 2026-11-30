@@ -1,0 +1,57 @@
+{
+  "checkout": {
+    "id": "chk_1",
+    "currency": "EUR",
+    "line_items": [
+      {
+        "id": "li_1",
+        "quantity": 2,
+        "item": {
+          "id": "sku-1",
+          "price": 1250
+        }
+      }
+    ],
+    "totals": [
+      {
+        "type": "total",
+        "amount": 2500
+      }
+    ],
+    "ap2": {
+      "merchant_authorization": "ignored"
+    }
+  },
+  "payload_b64u": "eyJjdXJyZW5jeSI6IkVVUiIsImlkIjoiY2hrXzEiLCJsaW5lX2l0ZW1zIjpbeyJpZCI6ImxpXzEiLCJpdGVtIjp7ImlkIjoic2t1LTEiLCJwcmljZSI6MTI1MH0sInF1YW50aXR5IjoyfV0sInRvdGFscyI6W3siYW1vdW50IjoyNTAwLCJ0eXBlIjoidG90YWwifV19",
+  "cases": {
+    "es256": {
+      "jws": "eyJhbGciOiJFUzI1NiIsImtpZCI6ImstZXMyNTYifQ..o1amyk9q9pVBcngzzog3DqKxSVB8egPdjSHQFmnzj-PNwDeTASCx3bNv1o2zkYW-THPtB-PYHMJHx7bb6h5Ohw",
+      "jwk": {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "EM3pLHiffJkH-OI_5fjzsr58xyx80W8jyXWABlI2758",
+        "y": "Y2zZP61WRt7Ju-XCQXAiM0JPXJA0AuQ7zfyfQzm03D0",
+        "kid": "k-es256"
+      }
+    },
+    "es384": {
+      "jws": "eyJhbGciOiJFUzM4NCIsImtpZCI6ImstZXMzODQifQ..82BK1YFl9Q8SaoPNFbtyGy1MXdA2NuiHQWPrmwp0tSJ7-h0BMwrIKVU5WmP0ZQ6xdQCbr4u841Oj4aYfrq-tsdIkPtKtA8SowUJq4r_1lIZbAC3HNh-Z8ppGUvkedAHz",
+      "jwk": {
+        "kty": "EC",
+        "crv": "P-384",
+        "x": "7W_KfWlPIavpe-Puui4J8pcJR8ty3abvM_0dPPKCKp4kaSdajd5omOL4iBxblZnO",
+        "y": "Zpc7ViT6CgQZVBFNVVgLBhI2SI05F-qlgcKhoh-HPQX3QJfRF7Q64vsabt3gg40G",
+        "kid": "k-es384"
+      }
+    },
+    "ed25519": {
+      "jws": "eyJhbGciOiJFZERTQSIsImtpZCI6ImstZWQyNTUxOSJ9..g1R4SNAxgjFtoRZmN4JV0me6Z-8DDCZZtO0SuXpeSaHDZAtuQeG7PxjgZNdXvlPMV1JjTpMaR--RqpVdBh_zAA",
+      "jwk": {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "qnLu4JK1uR2APlFM39ykqbuEZ0STEt8YxwEY8jnQc_k",
+        "kid": "k-ed25519"
+      }
+    }
+  }
+}
