@@ -10,8 +10,9 @@ use Ucp\Sdk\Kernel\RequestContext;
 
 /**
  * Publishes the descriptors of the configured payment handlers as `ucp.payment_handlers`, keyed by
- * handler name. When negotiation already narrowed the set (`RequestContext::ATTR_PAYMENT_HANDLERS`)
- * the envelope assembler uses that and never asks the catalog.
+ * handler name. Each handler is asked per request, so it can filter on the checkout it answers for.
+ * A set a stage put on the request context (`RequestContext::ATTR_PAYMENT_HANDLERS`) wins, and the
+ * catalog is then not asked.
  */
 final readonly class PaymentHandlerCatalog implements PaymentHandlerSourceInterface
 {

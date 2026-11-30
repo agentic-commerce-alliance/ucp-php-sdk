@@ -378,7 +378,10 @@ final class UcpSdkExtension extends Extension
         ]));
         $container->setAlias(AgentKeyDirectoryFetcherInterface::class, DefaultAgentKeyDirectoryFetcher::class);
 
-        $container->setDefinition(DefaultProfileBuilder::class, new Definition(DefaultProfileBuilder::class, [new Reference(OperationRegistry::class)]));
+        $container->setDefinition(DefaultProfileBuilder::class, new Definition(DefaultProfileBuilder::class, [
+            new Reference(OperationRegistry::class),
+            new TaggedIteratorArgument(self::TAG_PAYMENT_HANDLER),
+        ]));
         $container->setAlias(ProfileBuilderInterface::class, DefaultProfileBuilder::class);
 
         $container->setDefinition(DefaultCapabilityNegotiator::class, new Definition(DefaultCapabilityNegotiator::class));
