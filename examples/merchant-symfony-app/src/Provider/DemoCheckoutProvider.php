@@ -27,6 +27,7 @@ use Ucp\Sdk\Domain\Checkout\PaymentSchedule;
 use Ucp\Sdk\Domain\Checkout\PaymentTerm;
 use Ucp\Sdk\Domain\Checkout\PostalAddress;
 use Ucp\Sdk\Domain\Checkout\Total;
+use Ucp\Sdk\Domain\Common\Description;
 use Ucp\Sdk\Domain\Profile\PlatformProfile;
 use Ucp\Sdk\Error\BusinessOutcomeException;
 use Ucp\Sdk\Error\ResourceNotFoundException;
@@ -790,10 +791,10 @@ final readonly class DemoCheckoutProvider implements CheckoutProviderInterface
         $dueAt = (new \DateTimeImmutable('+30 days'))->format(\DateTimeInterface::ATOM);
         $terms = [
             new PaymentTerm('due_now', 'Pay in full today', [
-                new PaymentSchedule('sched_now', 'due_on_receipt', 'Full amount due at checkout', $total),
+                new PaymentSchedule('sched_now', 'due_on_receipt', Description::plain('Full amount due at checkout'), $total),
             ]),
             new PaymentTerm('net_30', 'Net 30 Business Terms', [
-                new PaymentSchedule('sched_net30', 'deferred', 'Invoice due in 30 days', $total, $dueAt),
+                new PaymentSchedule('sched_net30', 'deferred', Description::plain('Invoice due in 30 days'), $total, $dueAt),
             ]),
         ];
 

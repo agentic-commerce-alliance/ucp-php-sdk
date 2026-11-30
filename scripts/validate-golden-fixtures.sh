@@ -4,10 +4,9 @@
 # from Universal-Commerce-Protocol/ucp-schema, at the release pinned in .ucp-schema-version.
 #
 # The PHPUnit suite already checks the same fixtures against the pinned schemas, but through
-# Opis and through an envelope that declares only `dev.ucp.shopping.checkout`. That asks our
-# validator setup about our fixtures. This asks upstream's composer/resolver/validator, with
-# every extension a fixture exercises declared, so an extension field is checked against its
-# extension schema instead of passing as an unknown property of the base checkout.
+# Opis and the extension definitions we chose to compose by hand. That asks our validator setup
+# about our fixtures. This asks upstream's composer/resolver/validator, with every extension a
+# fixture exercises declared in a self-describing envelope.
 #
 # Schemas come from packages/core/resources/schema/pinned/<version>/ only; nothing is fetched
 # from ucp.dev. Non-strict mode, because UCP payloads are open by default.
@@ -29,16 +28,7 @@ trap 'rm -rf "${work}"' EXIT
 # the tool, checked against the pinned schema. Listed so the job records them instead of either
 # hiding them or blocking every pull request; an entry that starts passing fails the job, so the
 # list cannot outlive the fix. Remove an entry together with the fix, never to make CI green.
-#
-# - standard.2026-08-25: `buyer.consent` uses the 2026-04-08 shape. The 2026-08-25
-#   buyer_consent.json keys purposes by reverse-domain name and requires `granted`, `source`
-#   (business|platform) and `description` on each.
-# - payment_terms.2026-08-25: `description` on terms and schedules is a string; the pinned
-#   common/types/description.json is an object of plain/html/markdown.
-known_mismatches=(
-  "packages/core/tests/Fixtures/Checkout/golden/standard.2026-08-25.json"
-  "packages/core/tests/Fixtures/Checkout/golden/payment_terms.2026-08-25.json"
-)
+known_mismatches=()
 
 sha256() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
@@ -124,7 +114,7 @@ known=0
 
 is_known() {
   local candidate
-  for candidate in "${known_mismatches[@]}"; do [ "${candidate}" = "$1" ] && return 0; done
+  for candidate in ${known_mismatches[@]+"${known_mismatches[@]}"}; do [ "${candidate}" = "$1" ] && return 0; done
   return 1
 }
 

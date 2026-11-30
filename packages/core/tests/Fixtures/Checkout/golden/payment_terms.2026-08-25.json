@@ -48,7 +48,9 @@
           {
             "id": "s1",
             "type": "immediate",
-            "description": "Charged at once",
+            "description": {
+              "plain": "Charged at once"
+            },
             "amount": 2500
           }
         ]
@@ -56,12 +58,16 @@
       {
         "id": "net30",
         "title": "Net 30",
-        "description": "Invoice due in 30 days",
+        "description": {
+          "plain": "Invoice due in 30 days"
+        },
         "schedules": [
           {
             "id": "s2",
             "type": "net",
-            "description": "Due in 30 days",
+            "description": {
+              "plain": "Due in 30 days"
+            },
             "due_at": "2026-12-30T00:00:00Z",
             "amount": 2500
           }

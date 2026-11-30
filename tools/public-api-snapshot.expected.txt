@@ -256,9 +256,9 @@ enum Ucp\Sdk\Domain\Checkout\PaymentOutcomeStatus
   - static from(string|int $value): static
   - static tryFrom(string|int $value): ?static
 class Ucp\Sdk\Domain\Checkout\PaymentSchedule
-  - __construct(string $id, string $type, string $description, int $amount, ?string $dueAt = null)
+  - __construct(string $id, string $type, Ucp\Sdk\Domain\Common\Description $description, int $amount, ?string $dueAt = null)
 class Ucp\Sdk\Domain\Checkout\PaymentTerm
-  - __construct(string $id, string $title, array $schedules, ?string $description = null)
+  - __construct(string $id, string $title, array $schedules, ?Ucp\Sdk\Domain\Common\Description $description = null)
 class Ucp\Sdk\Domain\Checkout\PostalAddress
   - __construct(?string $extendedAddress = null, ?string $streetAddress = null, ?string $addressLocality = null, ?string $addressRegion = null, ?string $addressCountry = null, ?string $postalCode = null, ?string $firstName = null, ?string $lastName = null, ?string $phoneNumber = null)
 class Ucp\Sdk\Domain\Checkout\SplitPaymentConfig
