@@ -10,7 +10,7 @@ namespace Ucp\Sdk\Internal;
  */
 final class Uuid7
 {
-    public const PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i';
+    public const PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i';
 
     public static function generate(\DateTimeImmutable $now): string
     {
