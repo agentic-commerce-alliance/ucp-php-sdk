@@ -1,0 +1,25 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ucp\Sdk\Domain\Checkout;
+
+/**
+ * One instalment of a payment term (`common/types/payment_schedule.json`).
+ */
+final readonly class PaymentSchedule
+{
+    /**
+     * @param string $type   open vocabulary, e.g. `due_on_receipt`, `instalment`
+     * @param int    $amount minor units
+     * @param string|null $dueAt RFC 3339 timestamp
+     */
+    public function __construct(
+        public string $id,
+        public string $type,
+        public string $description,
+        public int $amount,
+        public ?string $dueAt = null,
+    ) {
+    }
+}
