@@ -130,7 +130,6 @@
             "@sync:verify",
             "@test",
             "@coverage:gate",
-            "@mutation:gate",
             "@public-api:check",
             "@metrics:pdepend",
             "@complexity:gate"

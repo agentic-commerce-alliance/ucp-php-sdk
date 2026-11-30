@@ -390,7 +390,9 @@ checked out on the host is what the lane runs, and the SDK is never edited insid
   `CoreComposerDependencySurfaceTest` asserts it rather than trusting it: phpseclib was the last
   runtime package, and it turned a routine Dependabot constraint bump into a red pipeline the day
   its 4.0 renamed its root namespace (#130). Reach for `ext-openssl` before a package.
-- Mutation report and gate: `docker compose run --rm php composer mutation`
+- Mutation report and gate: `docker compose run --rm php composer mutation`. Not part of `composer qa`:
+  pull requests run `mutation:changed` against their base branch, and `.github/workflows/mutation.yml`
+  runs `mutation:gate`, `mutation:security` and `mutation:full` weekly and opens an issue when one fails.
 - Local diff-based mutation run: `docker compose run --rm php composer mutation:changed`
 - Explicit mutation gate target: `docker compose run --rm php composer mutation:gate`
 - Full broad mutation run: `docker compose run --rm php composer mutation:full`

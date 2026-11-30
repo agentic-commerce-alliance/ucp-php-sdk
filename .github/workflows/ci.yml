@@ -61,12 +61,16 @@ jobs:
         with:
           name: complexity-report
           path: var/reports/complexity/
-      - name: Run full mutation sweep
-        if: matrix.php == '8.2'
-        run: docker compose run --rm php sh scripts/run-composer-in-ci.sh mutation:full
-      - name: Run security mutation gate
-        if: matrix.php == '8.2'
-        run: docker compose run --rm php sh scripts/run-composer-in-ci.sh mutation:security
+      # Pull requests mutate only the PHP files they add or change, against the floor in
+      # infection.full.json.dist. The whole-tree gates (protocol, security, full sweep) took ~16 of
+      # this leg's ~20 minutes, so they run weekly in mutation.yml, which opens an issue when one
+      # fails (decision G5 in docs/v1-decisions-log.md). A pull request touching no PHP source
+      # passes this step without running Infection.
+      - name: Mutation test the changed files
+        if: matrix.php == '8.2' && github.event_name == 'pull_request'
+        env:
+          MUTATION_BASE: origin/${{ github.base_ref }}
+        run: docker compose run --rm php sh scripts/run-composer-in-ci.sh mutation:changed
   # The additive schema bootstrap and every DBAL repository, run against the databases the SDK
   # claims to support. SQLite alone cannot show a MySQL key-length or a PostgreSQL identifier
   # problem, which is how the host column of #260 got dropped unnoticed.
