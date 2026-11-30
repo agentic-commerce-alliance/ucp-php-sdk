@@ -32,8 +32,11 @@ final readonly class HttpMessageSigner
             return sodium_crypto_sign_detached($base, $this->ed25519Codec->secretKeyFromPem($key->privateKeyPem));
         }
 
+        // Loading the key first keeps openssl from raising a PHP warning, which a framework error
+        // handler would turn into an exception of the wrong type.
+        $private = openssl_pkey_get_private($key->privateKeyPem);
         $der = '';
-        if (! openssl_sign($base, $der, $key->privateKeyPem, $this->digest($key->algorithm)) || ! is_string($der)) {
+        if ($private === false || ! openssl_sign($base, $der, $private, $this->digest($key->algorithm)) || ! is_string($der)) {
             throw new InvalidKeyMaterialException(sprintf('Unable to sign with key "%s".', $key->kid));
         }
 
@@ -55,10 +58,15 @@ final readonly class HttpMessageSigner
             return false;
         }
 
+        $public = openssl_pkey_get_public($publicKeyPem);
+        if ($public === false) {
+            return false;
+        }
+
         return openssl_verify(
             $base,
             $this->signatureCodec->rawToDer($signature, $coordinateBytes),
-            $publicKeyPem,
+            $public,
             $this->digest($algorithm),
         ) === 1;
     }
