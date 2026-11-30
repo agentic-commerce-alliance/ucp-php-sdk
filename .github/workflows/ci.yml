@@ -64,6 +64,9 @@ jobs:
       - name: Run full mutation sweep
         if: matrix.php == '8.2'
         run: docker compose run --rm php sh scripts/run-composer-in-ci.sh mutation:full
+      - name: Run security mutation gate
+        if: matrix.php == '8.2'
+        run: docker compose run --rm php sh scripts/run-composer-in-ci.sh mutation:security
   # The additive schema bootstrap and every DBAL repository, run against the databases the SDK
   # claims to support. SQLite alone cannot show a MySQL key-length or a PostgreSQL identifier
   # problem, which is how the host column of #260 got dropped unnoticed.
