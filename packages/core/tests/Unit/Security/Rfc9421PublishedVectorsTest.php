@@ -50,7 +50,6 @@ final class Rfc9421PublishedVectorsTest extends TestCase
         ]);
         $signature = base64_decode('wNmSUAhwb5LxtOtOpNa6W5xj067m5hFrj0XQ4fvpaCLx0NKocgPquLgyahnzDnDAUy5eCdlYUEkLIj+32oiasw==', true);
 
-        self::assertIsString($signature);
         self::assertSame(64, strlen($signature));
         self::assertTrue((new HttpMessageSigner())->verify($base, $signature, self::P256_PUBLIC_PEM, SignatureAlgorithm::Es256));
         self::assertFalse((new HttpMessageSigner())->verify($base . ' ', $signature, self::P256_PUBLIC_PEM, SignatureAlgorithm::Es256));
