@@ -86,6 +86,37 @@ final class ReferenceMerchantAppTest extends TestCase
     }
 
     #[Test]
+    public function simulationEndpointRefusesEveryCallerWhenNoSecretIsConfigured(): void
+    {
+        putenv('UCP_MERCHANT_STATE_DIR=' . $this->tmpDir . '/state');
+        putenv('UCP_MERCHANT_CACHE_DIR=' . $this->tmpDir . '/cache');
+        putenv('UCP_MERCHANT_BASE_URI=https://merchant.ucp.test');
+
+        $kernel = new MerchantKernel('test_' . bin2hex(random_bytes(4)), false);
+        $kernel->boot();
+
+        try {
+            $withoutHeader = $kernel->handle(Request::create(
+                'https://merchant.ucp.test/simulation/orders/order-1/advance',
+                'POST',
+                server: ['CONTENT_TYPE' => 'application/json'],
+                content: '{"event_type":"shipped","webhook_url":"https://attacker.example/hook"}',
+            ));
+            self::assertSame(403, $withoutHeader->getStatusCode(), (string) $withoutHeader->getContent());
+
+            $withEmptyHeader = $kernel->handle(Request::create(
+                'https://merchant.ucp.test/simulation/orders/order-1/advance',
+                'POST',
+                server: ['CONTENT_TYPE' => 'application/json', 'HTTP_X_SIMULATION_SECRET' => ''],
+                content: '{"event_type":"shipped"}',
+            ));
+            self::assertSame(403, $withEmptyHeader->getStatusCode(), (string) $withEmptyHeader->getContent());
+        } finally {
+            $kernel->shutdown();
+        }
+    }
+
+    #[Test]
     public function referenceMerchantServesBothSpecVersionsAllCapabilitiesAndMcp(): void
     {
         putenv('UCP_MERCHANT_STATE_DIR=' . $this->tmpDir . '/state');
