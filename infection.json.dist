@@ -1,11 +1,11 @@
 {
     "$schema": "https://infection.github.io/schema.json",
-    "minMsi": 79,
-    "minCoveredMsi": 79,
+    "minMsi": 80,
+    "minCoveredMsi": 80,
     "source": {
         "directories": [
-            "packages/core/src/Config",
-            "packages/core/src/Domain"
+            "packages/core/src/Kernel",
+            "packages/core/src/Internal"
         ]
     },
     "logs": {

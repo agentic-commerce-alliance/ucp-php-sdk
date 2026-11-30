@@ -132,11 +132,12 @@ Mutation testing is now part of the hard QA gate.
 
 - `composer mutation` writes the fast scoped Infection reports and fails if the configured threshold is missed
 - `composer mutation:changed` is the preferred fast local developer command for branch work
-- `composer mutation:gate` is the explicit gate target used by `composer qa`
+- `composer mutation:gate` is the explicit gate target used by `composer qa`; `composer mutation:protocol` is the same run under the name the v1 plan uses
+- the gate mutates `packages/core/src/Kernel` and `packages/core/src/Internal`; `composer mutation:security` mutates `packages/core/src/Security` against an `85%` floor
 - `composer mutation:full` is slower and meant for manual deeper inspection, not the default QA gate
 - current enforced floor:
-  - `MSI`: `79%`
-  - `Covered Code MSI`: `79%`
+  - `MSI`: `80%`
+  - `Covered Code MSI`: `80%`
 
 This threshold matches the fast scoped baseline and should only move upward after real test improvements.
 
