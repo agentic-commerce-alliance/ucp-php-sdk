@@ -11,6 +11,7 @@ use PHPUnit\Framework\TestCase;
 use Ucp\Sdk\Config\RuntimeConfig;
 use Ucp\Sdk\Domain\Http\HttpRequest;
 use Ucp\Sdk\Enum\Transport;
+use Ucp\Sdk\Enum\UcpProtocolVersion;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Kernel\Operation\A2aTransportBinding;
@@ -18,6 +19,7 @@ use Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface;
 use Ucp\Sdk\Kernel\Operation\OperationDefinition;
 use Ucp\Sdk\Kernel\Operation\OperationRegistry;
 use Ucp\Sdk\Kernel\Operation\UcpOperationBus;
+use Ucp\Sdk\Kernel\Operation\VersionScopedModuleInterface;
 use Ucp\Sdk\Kernel\Pipeline\OperationDispatchStage;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Kernel\ResponseEnvelopeAssembler;
@@ -68,6 +70,26 @@ final class A2aTransportBindingTest extends TestCase
             'This agent acts on structured UCP requests. Send a data part whose "a2a.ucp.action" is one of: create_checkout, get_checkout.',
             WireJson::at($rpc, 'result', 'parts', 0, 'text'),
         );
+    }
+
+    #[Test]
+    public function theActionListLeavesOutOperationsTheRequestVersionDoesNotServe(): void
+    {
+        $location = $this->createMock(VersionScopedModuleInterface::class);
+        $location->method('capabilities')->willReturn(['dev.ucp.common.location.search']);
+        $location->method('operations')->willReturn([new OperationDefinition('search_locations', 'dev.ucp.common.location.search', 'POST', '/locations/search')]);
+        $location->method('availableIn')->willReturn([UcpProtocolVersion::V20260825]);
+        $binding = new A2aTransportBinding(new OperationRegistry([$this->module, $location]));
+        $context = $this->context([['kind' => 'text', 'text' => 'Any stores nearby?']]);
+        $context08 = new RequestContext($context->transport, $context->request, $context->config, $context->requestId, UcpProtocolVersion::V20260408);
+
+        $text25 = WireJson::at(WireJson::object((string) $binding->directReply($context)?->body), 'result', 'parts', 0, 'text');
+        $text08 = WireJson::at(WireJson::object((string) $binding->directReply($context08)?->body), 'result', 'parts', 0, 'text');
+
+        self::assertIsString($text25);
+        self::assertIsString($text08);
+        self::assertStringEndsWith('one of: create_checkout, get_checkout, search_locations.', $text25);
+        self::assertStringEndsWith('one of: create_checkout, get_checkout.', $text08);
     }
 
     #[Test]

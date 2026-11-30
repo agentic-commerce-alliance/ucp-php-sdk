@@ -168,18 +168,9 @@ final readonly class DefaultProfileBuilder implements ProfileBuilderInterface
     private function capabilities(RuntimeConfig $config, ProtocolPackInterface $pack): array
     {
         $version = $pack->version();
-        $enabled = $config->protocol->enabledCapabilities;
         $capabilities = [];
 
-        foreach ($this->operations->capabilityIds() as $id) {
-            if ($enabled !== [] && ! in_array($id, $enabled, true)) {
-                continue;
-            }
-
-            if ($version === \Ucp\Sdk\Enum\UcpProtocolVersion::V20260408 && in_array($id, [UcpCapability::LocationSearch->value, UcpCapability::LocationLookup->value], true)) {
-                continue;
-            }
-
+        foreach ($this->operations->servedCapabilityIds($version, $config->protocol->enabledCapabilities) as $id) {
             $known = UcpCapability::tryFrom($id);
             $name = $known !== null ? $pack->mapCapabilityName($known) : $id;
             $facts = CapabilityCatalog::describe($name, $version);

@@ -71,19 +71,6 @@ final class LocationModuleTest extends TestCase
     }
 
     #[Test]
-    public function a20260408RequestIsEndpointNotFoundBecauseThatVersionHasNoLocationCapability(): void
-    {
-        $this->provider->expects(self::never())->method('search');
-
-        try {
-            $this->module->execute(new OperationCall('search_locations'), new LocationSearchRequest(), $this->context(UcpProtocolVersion::V20260408));
-            self::fail('Expected a protocol exception.');
-        } catch (UcpProtocolException $e) {
-            self::assertSame(ProtocolErrorCode::EndpointNotFound, $e->errorCode);
-        }
-    }
-
-    #[Test]
     public function aCommandOfAnotherTypeIsEndpointNotFound(): void
     {
         try {

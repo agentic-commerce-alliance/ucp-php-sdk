@@ -52,6 +52,10 @@ final class OperationDispatchStage implements PipelineStageInterface
      * binding serves the transport or the binding answers the request itself: then no operation
      * runs, so there is nothing to negotiate or deduplicate, and resolving would refuse a request
      * this stage is about to answer.
+     *
+     * An operation this request may not run (another protocol version, or excluded by
+     * `enabledCapabilities`) is refused here with `endpoint_not_found`, so the earlier stages never
+     * negotiate or deduplicate it.
      */
     public function resolve(RequestContext $context): ?OperationCall
     {
@@ -61,7 +65,10 @@ final class OperationDispatchStage implements PipelineStageInterface
             return null;
         }
 
-        return $binding->resolve($context);
+        $call = $binding->resolve($context);
+        $this->bus->served($call, $context);
+
+        return $call;
     }
 
     public function process(RequestContext $context, \Closure $next): TransportResponse
