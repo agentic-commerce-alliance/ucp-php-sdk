@@ -29,6 +29,8 @@ final readonly class RequestContext
     public const ATTR_SIGNATURE_RESULT = 'ucp.signature_result';
     /** An idempotency key a transport carried outside the `Idempotency-Key` header (MCP `meta`). */
     public const ATTR_IDEMPOTENCY_KEY = 'ucp.idempotency_key';
+    /** A platform profile URL a transport carried outside the `UCP-Agent` header (MCP `meta`). */
+    public const ATTR_AGENT_PROFILE_URI = 'ucp.agent_profile_uri';
 
     /**
      * @param array<string, mixed> $attributes

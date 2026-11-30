@@ -55,6 +55,7 @@ final readonly class CartModule implements CapabilityModuleInterface
                 description: 'Create a cart from line items, with optional buyer, context, signals, attribution and discount codes.',
                 payloadSchema: self::payloadSchema(false),
                 successStatus: 201,
+                toolArgument: 'cart',
             ),
             new OperationDefinition(
                 'get_cart',
@@ -75,6 +76,7 @@ final readonly class CartModule implements CapabilityModuleInterface
                 responseSchema: 'update_cart.response',
                 description: 'Replace the line items and optional fields of a cart.',
                 payloadSchema: self::payloadSchema(true),
+                toolArgument: 'cart',
             ),
             new OperationDefinition(
                 'cancel_cart',

@@ -123,6 +123,24 @@ final class AgentProfileStageTest extends TestCase
     }
 
     #[Test]
+    public function withoutTheHeaderItUsesTheProfileUrlTheTransportCarried(): void
+    {
+        $this->fetcher->expects(self::once())->method('fetch')->with('https://agent.example/mcp-profile.json')->willReturn(new PlatformProfile('https://agent.example/mcp-profile.json', '2026-08-25'));
+        $context = $this->contextWith(null, $this->context->requirePack())->withAttribute(RequestContext::ATTR_AGENT_PROFILE_URI, 'https://agent.example/mcp-profile.json');
+
+        $this->stage->process($context, static fn (): TransportResponse => new TransportResponse(Transport::Mcp, new HttpResponse(200)));
+    }
+
+    #[Test]
+    public function theHeaderWinsOverTheProfileUrlTheTransportCarried(): void
+    {
+        $this->fetcher->expects(self::once())->method('fetch')->with('https://agent.example/profile.json')->willReturn(new PlatformProfile('https://agent.example/profile.json', '2026-08-25'));
+        $context = $this->context->withAttribute(RequestContext::ATTR_AGENT_PROFILE_URI, 'https://agent.example/mcp-profile.json');
+
+        $this->stage->process($context, static fn (): TransportResponse => new TransportResponse(Transport::Mcp, new HttpResponse(200)));
+    }
+
+    #[Test]
     public function aProfileDeclaringAnotherVersionThanTheRouteServesIsRefused(): void
     {
         $this->fetcher->method('fetch')->willReturn(new PlatformProfile('https://agent.example/profile.json', '2026-04-08'));

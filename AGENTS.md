@@ -93,9 +93,11 @@ Do not use `HttpPayloadMapper` as a platform mapper.
 - Embedded responses must enforce configured allowed origins and frame ancestor
   policy. Missing or non-allowlisted `Origin` headers should get a controlled
   rejection when origin validation is required.
-- When the SDK describes MCP-facing write operations, expose object payload
-  schemas such as `payload` plus `id` where needed. Do not model writes as
-  JSON-string arguments.
+- MCP tool arguments follow the UCP MCP binding in the pinned
+  `mcp.openrpc.json` files: `meta` on every tool, `id` where the tool addresses
+  a resource, and the body as an object named after the resource (`checkout`,
+  `cart`, `catalog`, `location`), set through `OperationDefinition::$toolArgument`.
+  Do not model writes as JSON-string arguments.
 
 ## Stable And Internal Areas
 

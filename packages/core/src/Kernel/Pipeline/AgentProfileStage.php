@@ -13,7 +13,8 @@ use Ucp\Sdk\Security\StructuredFields;
 use Ucp\Sdk\Service\AgentProfileFetcherInterface;
 
 /**
- * Reads `UCP-Agent: profile="<url>"`, fetches and decodes that platform profile, and checks the
+ * Reads `UCP-Agent: profile="<url>"` (or, without that header, the profile URL a transport
+ * carried in its own envelope, such as MCP `meta["ucp-agent"].profile`), fetches and decodes that platform profile, and checks the
  * version it declares against the version the route serves.
  *
  * Failures keep their own catalog codes: a missing or unusable URL is `invalid_profile_url`, a
@@ -36,7 +37,9 @@ final class AgentProfileStage implements PipelineStageInterface
 
     public function process(RequestContext $context, \Closure $next): TransportResponse
     {
-        $uri = $this->profileUri($context->header('UCP-Agent'));
+        $header = $context->header('UCP-Agent');
+        $carried = $context->attribute(RequestContext::ATTR_AGENT_PROFILE_URI);
+        $uri = ($header === null || trim($header) === '') && is_string($carried) ? $carried : $this->profileUri($header);
         $profile = $this->fetcher->fetch($uri, $context->config, $context->requirePack()->profileCodec());
 
         $this->versionGuard->assertPlatformVersion($context, $profile->version);

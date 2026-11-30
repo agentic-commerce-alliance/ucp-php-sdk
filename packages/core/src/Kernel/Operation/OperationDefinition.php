@@ -7,13 +7,17 @@ namespace Ucp\Sdk\Kernel\Operation;
 /**
  * Declares one operation a capability module offers, once, for every transport.
  *
- * REST derives its route from `$httpMethod` and `$httpPath`, MCP its tool from `$toolName` and
- * `$payloadSchema`, A2A its action from `$a2aActions`. Nothing transport-specific lives in the
+ * REST derives its route from `$httpMethod` and `$httpPath`, MCP its tool from `$toolName`,
+ * `$toolArgument` and `$payloadSchema`, A2A its action from `$a2aActions`. Nothing transport-specific lives in the
  * module's `execute()`.
  */
 final readonly class OperationDefinition
 {
+    public const DEFAULT_TOOL_ARGUMENT = 'payload';
+
     public string $toolName;
+
+    public string $toolArgument;
 
     /**
      * @param string                  $name                 unique operation name, e.g. `create_checkout`
@@ -25,6 +29,9 @@ final readonly class OperationDefinition
      * @param bool                    $hasPayload           whether the operation takes a request body
      * @param bool                    $carriesPaymentHandlers whether the response envelope needs `payment_handlers`
      * @param int                     $successStatus        HTTP status of a successful REST response
+     * @param string|null             $toolArgument         MCP argument carrying the payload, e.g. `checkout`; the UCP
+     *                                                      MCP binding names it after the resource. Defaults to `payload`
+     *                                                      for operations the binding does not define.
      */
     public function __construct(
         public string $name,
@@ -41,6 +48,7 @@ final readonly class OperationDefinition
         public bool $hasPayload = true,
         public bool $carriesPaymentHandlers = false,
         public int $successStatus = 200,
+        ?string $toolArgument = null,
     ) {
         if (trim($name) === '' || trim($capability) === '') {
             throw new \InvalidArgumentException('An operation needs a name and a capability.');
@@ -55,6 +63,11 @@ final readonly class OperationDefinition
         }
 
         $this->toolName = $toolName ?? $name;
+        $this->toolArgument = $toolArgument ?? self::DEFAULT_TOOL_ARGUMENT;
+
+        if (in_array($this->toolArgument, ['', 'meta', 'id'], true)) {
+            throw new \InvalidArgumentException(sprintf('Operation "%s" tool argument must not be empty, "meta" or "id".', $name));
+        }
     }
 
     public function takesId(): bool
