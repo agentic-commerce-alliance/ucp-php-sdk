@@ -4,7 +4,9 @@ This folder holds small shell helpers.
 
 Current scripts:
 
-- `sync-ucp-schemas.sh` explains the expected flow for updating pinned and generated schema artifacts.
+- `sync-ucp-schemas.sh <version>` clones upstream tag `v<version>` and replaces
+  `packages/core/resources/schema/pinned/<version>` with its `source/` subdirectories. The pinned
+  tree is the single schema source; nothing is generated from it.
 - `require-check.sh` reports dependencies a published package uses but does not declare, by
   installing each package on its own. The mirror of `composer unused-deps`, which only sees the
   opposite direction (#117).

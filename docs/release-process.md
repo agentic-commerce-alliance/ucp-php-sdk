@@ -91,19 +91,10 @@ docker compose run --rm php composer validate --strict -d packages/symfony-bundl
 docker compose run --rm php composer public-api:check
 ```
 
-   `composer qa` already runs `sync:verify`, which regenerates every pinned schema set and
-   fails if the committed output differs. If that is red, the generated schemas no longer
-   follow from the pinned upstream copy and the release would ship validators nobody can
-   reproduce.
-
-4. Check where the release stands against the upstream conformance suite:
-
-```bash
-./scripts/run-conformance.sh
-```
-
-   Not a gate — see [conformance.md](conformance.md) for which modules are enforced — but the
-   release note should not claim conformance the suite does not show.
+4. Confirm the conformance agent grades **A** on every supported release. CI's
+   `conformance-agent` job does this on every pull request; to run it locally see
+   [conformance.md](conformance.md). The release note should not claim conformance the agent
+   does not show.
 
 5. Update `CHANGELOG.md` with a short summary entry for the version being tagged.
 
@@ -232,12 +223,12 @@ It checks three things, and they fail for different reasons:
 | Check | Means |
 | --- | --- |
 | A UCP release newer than `UcpProtocolVersion::current()` | Someone decides whether to adopt it. Not urgent, and not automatic -- the last adoption was a wave of work |
-| `.conformance-version` behind the suite's head | Informational. The suite moves constantly and pinning is deliberate; see `docs/conformance.md` before bumping |
+| A tool pin (`.ucp-schema-version`, `.conformance-agent-version`) behind upstream | Informational. Pinning is deliberate; see `docs/conformance.md` before bumping the agent |
 | A pinned tree no longer matching its upstream tag | **The quiet one.** A tag moved under us, nobody decided that, and the pinned copy is no longer the thing it claims to be |
 
-The third is the one no other check can make. `composer sync:verify` proves the generated
-schemas follow from the pinned copy, but it never looks upstream, so a retag leaves both green
-while the artifacts describe a specification that no longer exists.
+The third is the one no other check can make. `pinned/<version>` is the single schema source,
+and nothing else in CI looks upstream, so a retag would leave every gate green while the pinned
+copy describes a specification that no longer exists.
 
 It is **not** part of `composer qa`, and not a failing job. It makes network calls, which the
 gate should not; and drift is a fact about upstream rather than a defect in a commit, so a red

@@ -127,7 +127,6 @@
             "@dead-code",
             "@unused-deps",
             "@require-check",
-            "@sync:verify",
             "@test",
             "@coverage:gate",
             "@public-api:check",
@@ -135,7 +134,6 @@
             "@complexity:gate"
         ],
         "require-check": "sh scripts/require-check.sh",
-        "sync:verify": "@php tools/sync-ucp-schemas.php --verify",
         "spec-drift": "php tools/check-spec-drift.php",
         "public-api:dump": "php tools/build-public-api-snapshot.php",
         "public-api:check": "php tools/check-public-api-snapshot.php",

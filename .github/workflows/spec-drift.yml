@@ -2,13 +2,12 @@ name: spec-drift
 
 # The only check here whose question is about the outside world. Everything else asks whether
 # this repository is self-consistent, and the answer stayed yes for the weeks that 2026-08-25 sat
-# published and unnoticed: pinned schemas matched generated ones, tests passed, and the protocol
-# had moved on without us.
+# published and unnoticed: tests passed against the pinned schemas, and the protocol had moved on
+# without us.
 #
-# Four upstreams, each against its pin: Universal-Commerce-Protocol/ucp (newer protocol releases,
+# Three upstreams, each against its pin: Universal-Commerce-Protocol/ucp (newer protocol releases,
 # and whether the pinned schema trees still match their tags), Universal-Commerce-Protocol/ucp-schema
-# (.ucp-schema-version), Universal-Commerce-Protocol/conformance (.conformance-version) and
-# shopware/ucp-conformance-agent (.conformance-agent-version). An upstream without a pin file is
+# (.ucp-schema-version) and shopware/ucp-conformance-agent (.conformance-agent-version). An upstream without a pin file is
 # listed as untracked in the report and does not open the issue on its own.
 on:
   schedule:

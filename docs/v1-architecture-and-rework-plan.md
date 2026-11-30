@@ -594,7 +594,7 @@ We add a dedicated Docker Compose service `conformance-agent` (pinned to a tagge
      - Completes an AP2-negotiated checkout with a Python-generated SD-JWT + KB-JWT mandate and verifies the merchant's detached JWS `ap2.merchant_authorization` (`#212`).
 
 #### Oracle B: Upstream [`Universal-Commerce-Protocol/conformance`](https://github.com/Universal-Commerce-Protocol/conformance)
-- Kept pinned in `.conformance-version`, running enforced modules in CI alongside `ucp-conformance-agent` to catch any upstream test additions (e.g., payment terms invariants, cart/checkout updates).
+- **Removed** (decision C2 in [v1-decisions-log.md](v1-decisions-log.md)). Previously: kept pinned in `.conformance-version`, running enforced modules in CI alongside `ucp-conformance-agent` to catch any upstream test additions (e.g., payment terms invariants, cart/checkout updates).
 
 ### Tier 4 — Governance & Drift
 - Weekly `spec-drift.yml` checking `Universal-Commerce-Protocol/ucp`, `Universal-Commerce-Protocol/conformance`, and `shopware/ucp-conformance-agent` releases.
