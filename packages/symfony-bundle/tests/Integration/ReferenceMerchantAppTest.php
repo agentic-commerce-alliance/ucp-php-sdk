@@ -273,10 +273,17 @@ final class ReferenceMerchantAppTest extends TestCase
                 'jsonrpc' => '2.0',
                 'id' => 2,
                 'method' => 'tools/call',
-                'params' => ['name' => 'search_catalog', 'arguments' => ['payload' => ['query' => 'socks']]],
+                'params' => ['name' => 'search_catalog', 'arguments' => [
+                    'meta' => ['ucp-agent' => ['profile' => self::AGENT_PROFILE_URI]],
+                    'catalog' => ['query' => 'socks'],
+                ]],
             ]);
+            self::assertSame(2, $mcpCall['id'] ?? null);
             self::assertIsArray($mcpCall['result']);
-            self::assertFalse($mcpCall['result']['isError']);
+            self::assertArrayNotHasKey('error', $mcpCall);
+            self::assertIsArray($mcpCall['result']['structuredContent']);
+            self::assertIsArray($mcpCall['result']['structuredContent']['products'] ?? null);
+            self::assertNotEmpty($mcpCall['result']['structuredContent']['products']);
         } finally {
             $kernel->shutdown();
         }
