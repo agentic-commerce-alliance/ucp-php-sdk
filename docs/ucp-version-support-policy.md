@@ -1,5 +1,13 @@
 # UCP version support policy
 
+> **Superseded in 1.0.0.** This is the 0.0.x policy. The 1.0.0 SDK serves `2026-08-25` and
+> `2026-04-08` side by side through per-version protocol packs, selected with the
+> `protocol.primary_version` and `protocol.enabled_versions` bundle keys; non-primary versions get
+> their own `/.well-known/ucp/{version}` profile and `/ucp/{version}/...` routes. The class names
+> below (`ShoppingOperationExecutor`, `UcpSdkConfiguration`, `RuntimeConfiguration`,
+> `GeneratedSchemaValidator`, `SchemaDirectoryLocator`, `DefaultHttpRequestContextFactory`) are
+> 0.0.x names. See [upgrading-to-v1.md](upgrading-to-v1.md).
+
 Decision of record: **this SDK serves exactly one UCP protocol version per release line, the
 newest one.** `0.0.6`, the current release, serves `2026-08-25`. There is no runtime multi-version support, and
 `supported_versions` does not create any. The decision is revisited on measured data, not on
