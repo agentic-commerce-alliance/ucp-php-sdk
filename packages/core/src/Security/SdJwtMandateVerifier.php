@@ -7,6 +7,7 @@ namespace Ucp\Sdk\Security;
 use Ucp\Sdk\Domain\Security\MandateVerificationResult;
 use Ucp\Sdk\Domain\Security\PublicSigningKey;
 use Ucp\Sdk\Enum\SignatureAlgorithm;
+use Ucp\Sdk\Security\Exception\InvalidKeyMaterialException;
 use Ucp\Sdk\Service\ClockInterface;
 
 /**
@@ -328,7 +329,13 @@ final readonly class SdJwtMandateVerifier
     {
         $cnf = $claims['cnf'] ?? null;
         $jwk = is_array($cnf) ? ($cnf['jwk'] ?? null) : null;
-        $key = is_array($jwk) ? PublicSigningKey::tryFromJwk($jwk) : null;
+        try {
+            $key = is_array($jwk) ? PublicSigningKey::tryFromJwk($jwk) : null;
+        } catch (InvalidKeyMaterialException) {
+            // The holder key is attacker-supplied. A key carrying private members is a rejected
+            // mandate, not an internal error.
+            $key = null;
+        }
 
         return $key ?? throw MandateRejected::signature('The mandate has no usable cnf.jwk key binding key.');
     }
