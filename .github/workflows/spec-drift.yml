@@ -4,6 +4,12 @@ name: spec-drift
 # this repository is self-consistent, and the answer stayed yes for the weeks that 2026-08-25 sat
 # published and unnoticed: pinned schemas matched generated ones, tests passed, and the protocol
 # had moved on without us.
+#
+# Four upstreams, each against its pin: Universal-Commerce-Protocol/ucp (newer protocol releases,
+# and whether the pinned schema trees still match their tags), Universal-Commerce-Protocol/ucp-schema
+# (.ucp-schema-version), Universal-Commerce-Protocol/conformance (.conformance-version) and
+# shopware/ucp-conformance-agent (.conformance-agent-version). An upstream without a pin file is
+# listed as untracked in the report and does not open the issue on its own.
 on:
   schedule:
     # Weekly. A protocol release is not an emergency, and a daily run that finds nothing 51 times
@@ -21,7 +27,7 @@ concurrency:
 
 jobs:
   drift:
-    name: upstream release and pin drift
+    name: upstream release and pin drift (ucp, ucp-schema, conformance, conformance agent)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

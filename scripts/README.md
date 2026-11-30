@@ -25,5 +25,10 @@ Current scripts:
 - `run-composer-in-ci.sh` marks `/workspace` a safe git directory, then execs `composer`. CI calls it
   instead of `composer` directly because the repo is bind-mounted and owned by a different user than
   the container's root, which makes git refuse to operate on it.
+- `validate-golden-fixtures.sh` validates the golden checkout and profile fixtures with upstream's
+  Rust `ucp-schema validate` CLI at the release pinned in `.ucp-schema-version`, against the pinned
+  schema tree. It downloads the release asset into `var/ucp-schema/` and checks it against the
+  release's `SHA256SUMS`; set `UCP_SCHEMA_BIN` to use a binary you built yourself. Runs on the host
+  (needs `curl` and `jq`, not PHP) and as the `golden-fixtures` CI job.
 
 For technical notes about why the scripts are intentionally small, see [AGENTS.md](AGENTS.md).

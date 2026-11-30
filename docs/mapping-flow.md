@@ -6,36 +6,26 @@ This doc answers one practical question first:
 
 You have two valid integration styles.
 
-### Option 1. Implement capability contracts directly
+### Option 1. Implement provider interfaces
 
-Implement `Ucp\Sdk\Contract\*CapabilityInterface` yourself when:
+Implement `Ucp\Sdk\Provider\*ProviderInterface`, for example `CatalogProviderInterface` or
+`CheckoutProviderInterface`. This is the normal path:
 
-- your project is small
-- you do not need a separate adapter layer
-- you are happy to keep protocol descriptors and business mapping in the same class
+1. your provider returns public `Ucp\Sdk\Domain` objects
+2. the matching capability module in `Ucp\Sdk\Module` declares the capability and its operations
+3. the Symfony bundle registers that module automatically when it finds your provider service, and
+   exposes it on every enabled transport
 
-In that mode the SDK sees only your capability classes and public DTOs.
+### Option 2. Implement a capability module directly
 
-### Option 2. Implement platform adapters and wrap them
-
-Implement `Ucp\Sdk\Adapter\*AdapterInterface` when:
-
-- you want small platform-focused classes
-- you want to reuse the SDK's thin capability wrappers
-- you want to keep `describe()` metadata separate from platform mapping logic
-
-In that mode:
-
-1. your adapter returns public SDK DTOs or payload shapes
-2. an `AdapterBacked*Capability` wrapper adds the capability descriptor
-3. the bundle exposes that capability through HTTP
-
-The adapter layer is optional convenience, not a mandatory abstraction.
+Implement `Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface` yourself when no provider
+interface covers the capability. The bundle autoconfigures it with the `ucp_sdk.capability_module`
+tag.
 
 ## What You Usually Do Not Need To Implement
 
-- You do not need to replace `HttpPayloadMapper`.
-- You do not need to replace `HttpRequestContextFactoryInterface` unless you have host-specific request policy logic.
+- You do not need to touch the wire codecs in `Ucp\Sdk\Protocol\Version\*`.
+- You do not need to replace `PublicRequestUriResolverInterface` unless your host derives its public request URI from something other than the `Forwarded`/`X-Forwarded-*` headers and `protocol.base_uri`.
 - You do not need to replace repository interfaces if the default Symfony DBAL storage is enough.
 - You do not need to create a platform-specific storage layer on day one just because the interfaces exist.
 
@@ -45,11 +35,7 @@ The adapter layer is optional convenience, not a mandatory abstraction.
 
 `catalog.product` is served at **`POST /ucp/v1/catalog/product`** with the id in the body, which
 is what `services/shopping/rest.openapi.json` has defined at every published protocol version.
-The pre-0.0.6 `GET /ucp/v1/catalog/product/{id}` remains behind
-`ucp_sdk.legacy_routes.catalog_product_get` for one minor. Prefer the POST route: a path
-parameter can only supply `id`, so the other six properties of `catalog.product.request` —
-`selected`, `filters`, `preferences`, `context`, `signals`, `attribution` — are unreachable over
-the legacy route.
+The pre-0.0.6 `GET /ucp/v1/catalog/product/{id}` was removed in 1.0.0.
 
 ## 1. Protocol Mapping
 
@@ -57,23 +43,23 @@ Lives in `packages/symfony-bundle`.
 
 Flow:
 
-1. Symfony request enters a bundle controller.
-2. `HttpPayloadMapper` converts HTTP JSON into SDK request DTOs.
-3. `HttpRequestContextFactoryInterface` builds a transport-neutral `RequestContext`.
-4. Capability handler returns public SDK DTOs.
-5. Bundle converts DTOs back into HTTP JSON.
+1. Symfony request enters a bundle controller and `UcpKernel`.
+2. The kernel builds a transport-neutral `RequestContext`.
+3. `UcpOperationBus` validates the payload and decodes it with the protocol pack's wire codecs into `Ucp\Sdk\Domain` commands and queries.
+4. The capability module calls your provider, which returns public `Ucp\Sdk\Domain` objects.
+5. The bus encodes the result back into wire JSON for the negotiated protocol version.
 
 This layer must stay free of Shopware entities, DAL objects, or other platform types.
 
 ## 2. Platform Mapping
 
-Lives either in direct capability implementations or behind adapter contracts in `packages/core/src/Adapter`.
+Lives behind the provider interfaces in `packages/core/src/Provider`, or in a custom capability module.
 
-Flow with adapters:
+Flow with providers:
 
-1. Platform adapter reads platform services, repositories, or entities.
-2. Adapter maps them into public SDK DTOs such as `Product`, `Cart`, `Checkout`, or `OrderView`.
-3. Optional adapter-backed capability wrapper exposes the descriptor and forwards to the adapter.
+1. Platform provider reads platform services, repositories, or entities.
+2. Provider maps them into public `Ucp\Sdk\Domain` objects such as `Product`, `Cart`, `Checkout`, or `Order`.
+3. The capability module declares the capability and forwards each operation to the provider.
 
 This is where a Shopware plugin such as `SwagAgenticCommerce` should live.
 
@@ -90,22 +76,28 @@ Flow:
 
 ## Namespace Cheat Sheet
 
-- `Ucp\Sdk\Contract`
-  Public business capability contracts and extension hooks
-- `Ucp\Sdk\Adapter`
-  Optional platform adapter contracts plus the thin wrapper capabilities
-- `Ucp\Sdk\Model`
-  Public DTOs and payload shapes
+- `Ucp\Sdk\Provider`
+  Platform provider interfaces and extension hooks
+- `Ucp\Sdk\Module`
+  Capability modules that wrap the providers
+- `Ucp\Sdk\Domain`
+  Public domain objects, commands, and queries
+- `Ucp\Sdk\Config`
+  Runtime configuration (`RuntimeConfig`)
 - `Ucp\Sdk\Repository`
   Replaceable storage contracts for SDK state
 - `Ucp\Sdk\Service`
   Replaceable protocol or orchestration services
+- `Ucp\Sdk\Kernel`
+  Kernel, pipeline stages, and the operation bus
+- `Ucp\Sdk\Protocol`
+  Protocol packs and wire codecs per protocol version
 - `Ucp\Sdk\Internal`
   Default runtime implementations, not extension surface
 
 ## Rule Of Thumb
 
 - HTTP JSON belongs in the bundle.
-- Platform entities belong in direct capability code or platform adapters, never in public SDK DTOs.
+- Platform entities belong in providers or custom modules, never in public `Ucp\Sdk\Domain` objects.
 - SDK infrastructure state belongs in repository adapters.
 - If a project can implement a capability directly without losing clarity, that is acceptable.

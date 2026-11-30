@@ -6,30 +6,30 @@ The checklist is evergreen. Version-specific caveats still belong in the GitHub 
 
 ## Runtime Configuration
 
-- Decide on `platform_policy`. `listed` (the default) admits only the platform profile hosts in `allowed_profile_hosts`. `all` admits any platform with a discoverable profile whose signature then verifies, which is the UCP specification's default; `allowed_profile_hosts` then names the pre-approved platforms that skip discovery and its budget.
-- Under `all`, size the `discovery` budget for the deployment: the global fetches per window bound the outbound requests a wave of unknown platforms can cause, the backoff keeps a failing profile URL from being retried on every request, and `platform_profile_cache_max_entries` bounds how many profiles are kept. The window is shared by every caller and tenant, so list the platforms the business depends on in `allowed_profile_hosts`; they are never deferred. Run `ucp:storage:cleanup` as usual; it also purges old discovery windows and expired backoffs. Under `listed` the `discovery` settings do nothing.
-- Configure `allowed_agent_domains` with the agent domains allowed to publish platform profiles and to frame browser-facing surfaces. An entry is either a domain such as `agent.example`, which also covers its subdomains and admits https only, or a full origin such as `https://agent.example:8443` when a scheme and port must be pinned exactly. A bare domain does not cover a non-default port, and `localhost`, `127.0.0.1` and `::1` may additionally be framed over http for local development. An entry the SDK cannot act on fails container compilation rather than being skipped, so a typo is reported where it was made.
-- Configure `allowed_embedded_origins` only when the sites that read the embedded cart and checkout pages through CORS are not your agent domains. When it is set, the embedded pages and their preflight check the browser's `Origin` against it instead of `allowed_agent_domains`, so those sites are not trusted to publish platform profiles; list every origin that reads the pages, agent domains included. The list does not let a site frame the pages: a browser sends no `Origin` when it loads a page into an iframe, and a request without `Origin` is answered with `X-Frame-Options: SAMEORIGIN`. Entries follow the same rules as `allowed_agent_domains`. Left empty, `allowed_agent_domains` decides; to allow no embedder at all, leave the `embedded` transport off.
-- Use `signature_policy: strict` for production unless the release notes explicitly document a temporary exception.
-- Provision a signing key with `ucp:signing-keys:generate` before serving traffic. Without one the profile publishes an empty `keys` list and discovery still succeeds, so the deployment looks healthy while no platform can verify anything it sends; the SDK logs a warning on the first profile build when `signature_policy` is not `off`. Prefer the command over `signing_keys.auto_generate`, which exists for examples and local development -- a key that appears by itself is a key nobody decided to trust.
-- Keep `profile_fetching_development_mode` disabled outside local development.
+- Decide on `security.platform_policy`. `listed` (the default) admits only the platform profile hosts in `security.allowed_profile_hosts`. `all` admits any platform with a discoverable profile whose signature then verifies, which is the UCP specification's default; `security.allowed_profile_hosts` then names the pre-approved platforms that skip discovery and its budget.
+- Under `all`, size the `discovery.budget` for the deployment: the global fetches per window bound the outbound requests a wave of unknown platforms can cause, the backoff keeps a failing profile URL from being retried on every request, and `discovery.platform_profile_cache_max_entries` bounds how many profiles are kept. The window is shared by every caller and tenant, so list the platforms the business depends on in `security.allowed_profile_hosts`; they are never deferred. Run `ucp:storage:cleanup` as usual; it also purges old discovery windows and expired backoffs. Under `listed` the `discovery` settings do nothing.
+- Configure `security.allowed_agent_domains` with the agent domains allowed to publish platform profiles and to frame browser-facing surfaces. An entry is either a domain such as `agent.example`, which also covers its subdomains and admits https only, or a full origin such as `https://agent.example:8443` when a scheme and port must be pinned exactly. A bare domain does not cover a non-default port, and `localhost`, `127.0.0.1` and `::1` may additionally be framed over http for local development. An entry the SDK cannot act on fails container compilation rather than being skipped, so a typo is reported where it was made.
+- Configure `transport.allowed_embedded_origins` only when the sites that read the embedded cart and checkout pages through CORS are not your agent domains. When it is set, the embedded pages and their preflight check the browser's `Origin` against it instead of `security.allowed_agent_domains`, so those sites are not trusted to publish platform profiles; list every origin that reads the pages, agent domains included. The list does not let a site frame the pages: a browser sends no `Origin` when it loads a page into an iframe, and a request without `Origin` is answered with `X-Frame-Options: SAMEORIGIN`. Entries follow the same rules as `security.allowed_agent_domains`. Left empty, `security.allowed_agent_domains` decides; to allow no embedder at all, leave the `embedded` transport off.
+- Use `security.signature_policy: strict` for production unless the release notes explicitly document a temporary exception.
+- Provision a signing key with `ucp:signing-keys:generate` before serving traffic. Without one the profile publishes an empty `keys` list and discovery still succeeds, so the deployment looks healthy while no platform can verify anything it sends; the SDK logs a warning on the first profile build when `security.signature_policy` is not `off`. Prefer the command over `signing_keys.auto_generate`, which exists for examples and local development -- a key that appears by itself is a key nobody decided to trust.
+- Keep `discovery.development_mode` disabled outside local development.
 - Enable non-REST transports only when the adopter has configured and tested them for that deployment.
-- For MCP, provide an explicit `transport_endpoints.mcp` value. The shared SDK publishes metadata only and does not provide a default `/ucp/mcp` runtime endpoint.
-- Set `version` to a protocol version this release ships schemas for. It is validated when the container is built, so a typo fails at deploy time rather than on the first validated request.
-- Decide on `legacy_routes.catalog_product_get`. It defaults to on and keeps the pre-0.0.6 `GET /ucp/v1/catalog/product/{id}` alive alongside the conformant `POST /ucp/v1/catalog/product`. The GET route cannot carry the request body the operation is defined to take, so leave it on only while clients are migrating.
+- For MCP, provide an explicit `transport.endpoints.mcp` value. The shared SDK publishes metadata only and does not provide a default `/ucp/mcp` runtime endpoint.
+- Set `protocol.primary_version` (and `protocol.enabled_versions`, if you narrow them) to protocol versions this release ships schemas for. It is validated when the container is built, so a typo fails at deploy time rather than on the first validated request.
+- Set `storage.dsn` (or `storage.connection_service`) and `storage.encryption_secret`. The defaults are an in-memory SQLite database and a development placeholder secret, neither of which is fit for a deployment.
 
 ## Mutating Requests And Idempotency
 
 - Require `Idempotency-Key` for production mutating routes unless a specific operation is documented as safe to retry without replay protection.
 - Treat missing idempotency on cart, checkout, tokenization, payment, or order mutation traffic as an integration defect.
-- Note that idempotency is decided by the **operation**, not the HTTP method. `catalog.search`, `catalog.lookup` and `catalog.product` are served over `POST` but are reads, and upstream attaches the `Idempotency-Key` parameter to the cart and checkout create/update/cancel operations only — so those three do not require one even with `idempotency_required: true`.
+- Note that idempotency is decided by the **operation**, not the HTTP method. `search_catalog`, `lookup_catalog` and `get_product` are served over `POST` but are reads, and upstream attaches the `Idempotency-Key` parameter to the cart and checkout create/update/cancel operations only — so those three do not require one even with `idempotency.required: true`.
 - Confirm the configured idempotency TTL is long enough for the longest expected client retry window.
 - Confirm stored idempotent response bodies fit within `idempotency.max_stored_response_bytes`.
-- Do not rotate `%kernel.secret%` for the default DBAL storage adapter without migrating or purging encrypted idempotency response rows.
+- Do not rotate `storage.encryption_secret` for the default DBAL storage adapter without migrating or purging encrypted idempotency response rows.
 
 ## Storage And Cleanup
 
-- Bootstrap the default DBAL schema during install, update, deployment, or startup before using the default repositories.
+- Bootstrap the default DBAL schema (`bin/console ucp:storage:bootstrap`) during install, update, deployment, or startup before using the default repositories.
 - Schedule regular cleanup with:
 
 ```bash
@@ -37,7 +37,7 @@ docker compose run --rm php php bin/console ucp:storage:cleanup
 ```
 
 - Confirm cleanup covers expired OAuth state, idempotency rows, negotiation sessions, cached platform profiles, signature replay nonces, and retired signing keys beyond the configured retention window.
-- Confirm `%kernel.secret%` rotation impact before rotating secrets in deployments that use default encrypted DBAL storage. Rotating it without migration invalidates encrypted OAuth refresh tokens and idempotency response rows.
+- Confirm `storage.encryption_secret` rotation impact before rotating it in deployments that use default encrypted DBAL storage. Rotating it without migration invalidates encrypted signing-key PEMs, OAuth refresh tokens and idempotency response rows.
 
 ## Signing Keys
 
@@ -56,11 +56,14 @@ docker compose run --rm php php bin/console ucp:storage:cleanup
 - Treat `408`, `425`, `429`, and `5xx` responses as retryable unless the host integration documents a stricter policy.
 - Confirm webhook dispatch uses the correct active signing key for the tenant or deployment.
 
-## AP2 Boundary
+## AP2 Mandates
 
-- Treat AP2 merchant authorization as unsupported by default in the shared SDK.
-- Do not claim full AP2 credential-stack support unless a host app, platform plugin, or separate package replaces the default unsupported verifier.
-- Document AP2-related integration support in the platform-specific package, not in the shared SDK.
+- AP2 runs only when the host registers a `Provider\Extension\CheckoutAp2KeysInterface` service. The bundle then wires `Ap2MandateModule`, which signs `ap2.merchant_authorization` on checkout responses and verifies the SD-JWT checkout mandate, its key binding, and the business's own authorization before `complete_checkout`. See [security-model.md](security-model.md#ap2-mandates).
+- Make sure `signingKey()` returns the tenant's active key and `businessKeys()` includes retired keys still in their grace period, or mandates signed against a recently rotated key stop verifying.
+- `security.ap2_enabled` is not read by any SDK code. Do not rely on it to switch AP2 on or off.
+- The payment mandate at `payment.instruments[*].credential.token` is not verified by the SDK. Leave it to the payment handler or PSP, or register a `Provider\Extension\PaymentMandateVerifierInterface`.
+- The bundle does not check the key binding `aud`. Define `Ap2MandateModule` yourself with an audience if your deployment needs it.
+- The SDK does not resolve trust anchors for mandate issuers. Document AP2 trust decisions in the platform-specific package.
 
 ## Alpha And Release Caveats
 
@@ -78,6 +81,6 @@ Before tagging, make sure the release has evidence for:
 - duplicate idempotency claim and concurrency behavior for mutating routes
 - strict-mode behavior for public well-known discovery endpoints
 - request and response validation, or explicit no-schema decisions, for every UCP operation exposed through REST and A2A
-- embedded origin matching for both allow-list forms: a domain with its subdomains, and a full origin with its scheme and port pinned, against `allowed_embedded_origins` when it is set and `allowed_agent_domains` otherwise
+- embedded origin matching for both allow-list forms: a domain with its subdomains, and a full origin with its scheme and port pinned, against `transport.allowed_embedded_origins` when it is set and `security.allowed_agent_domains` otherwise
 - REST malformed JSON and scalar JSON handling
 - full QA and Composer metadata validation as described in [release-process.md](release-process.md)

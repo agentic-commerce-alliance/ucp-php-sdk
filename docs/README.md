@@ -4,10 +4,13 @@ This folder holds cross-cutting notes for the SDK and future platform integratio
 
 Current documents:
 
+- [upgrading-to-v1.md](upgrading-to-v1.md) — migrating an integration from 0.0.x to 1.0.0
+- [getting-started.md](getting-started.md)
+- [troubleshooting.md](troubleshooting.md)
 - [concepts-and-flows.md](concepts-and-flows.md)
 - [conformance.md](conformance.md) — running the upstream conformance suite, and where this SDK stands against it
-- [ucp-2026-08-25-upgrade.md](ucp-2026-08-25-upgrade.md) — the authoritative spec-gap statement and sliced upgrade backlog
-- [ucp-version-support-policy.md](ucp-version-support-policy.md) — why one UCP version is served per release, what the alternative costs, and the measured trigger for revisiting
+- [ucp-2026-08-25-upgrade.md](ucp-2026-08-25-upgrade.md) — historical 0.0.x record of the spec-gap statement and sliced upgrade backlog
+- [ucp-version-support-policy.md](ucp-version-support-policy.md) — the 0.0.x single-version policy, superseded in 1.0.0 by multi-version protocol packs
 - [full-ucp-parity-plan.md](full-ucp-parity-plan.md) — transport model and the MCP-proxy decision
 - [extension-contract.md](extension-contract.md)
 - [platform-adapters.md](platform-adapters.md)

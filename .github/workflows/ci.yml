@@ -209,3 +209,17 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           TAG: ${{ steps.baseline.outputs.tag }}
         run: sh scripts/comment-bc-since-release.sh bc-since-release.log
+
+  # Asks upstream's validator, not ours. The PHPUnit suite checks the golden fixtures through
+  # Opis against an envelope that declares only checkout, so an extension field passes there as
+  # an unknown property. This runs the Rust `ucp-schema` CLI at the release pinned in
+  # .ucp-schema-version, composing every extension a fixture exercises, against the pinned
+  # schema tree. Outside the PHP matrix: it needs no PHP and its answer does not vary with it.
+  golden-fixtures:
+    name: golden fixtures vs upstream ucp-schema
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate golden fixtures with the pinned ucp-schema CLI
+        run: bash scripts/validate-golden-fixtures.sh
