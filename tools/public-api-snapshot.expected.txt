@@ -83,6 +83,26 @@ class Ucp\Sdk\Domain\Http\TransportRequest
   - __construct(Ucp\Sdk\Enum\Transport $transport, Ucp\Sdk\Domain\Http\HttpRequest $request, ?Ucp\Sdk\Enum\UcpProtocolVersion $routeVersion = null)
 class Ucp\Sdk\Domain\Http\TransportResponse
   - __construct(Ucp\Sdk\Enum\Transport $transport, Ucp\Sdk\Domain\Http\HttpResponse $response)
+class Ucp\Sdk\Domain\Order\Order
+  - __construct(string $id, string $checkoutId, string $permalinkUrl, string $currency, array $lineItems, array $totals, array $expectations = [], array $events = [], array $adjustments = [], ?string $label = null, array $policies = [], array $messages = [], ?Ucp\Sdk\Domain\Common\JsonObject $attribution = null)
+class Ucp\Sdk\Domain\Order\OrderAdjustment
+  - __construct(string $id, string $type, string $occurredAt, Ucp\Sdk\Enum\OrderAdjustmentStatus $status, array $lineItems = [], array $totals = [])
+class Ucp\Sdk\Domain\Order\OrderExpectation
+  - __construct(string $id, array $lineItems, string $methodType, Ucp\Sdk\Domain\Common\JsonObject $destination, ?string $fulfillableOn = null)
+class Ucp\Sdk\Domain\Order\OrderFulfillmentEvent
+  - __construct(string $id, string $occurredAt, string $type, array $lineItems, ?string $trackingNumber = null, ?string $trackingUrl = null, ?string $carrier = null)
+class Ucp\Sdk\Domain\Order\OrderItem
+  - __construct(string $id, string $title, int $price, ?string $imageUrl = null, ?Ucp\Sdk\Domain\Common\JsonObject $quantityUnit = null)
+class Ucp\Sdk\Domain\Order\OrderLineItem
+  - __construct(string $id, Ucp\Sdk\Domain\Order\OrderItem $item, Ucp\Sdk\Domain\Order\OrderQuantity $quantity, array $totals = [], ?string $parentId = null)
+  - status(): Ucp\Sdk\Enum\OrderLineStatus
+class Ucp\Sdk\Domain\Order\OrderLineQuantity
+  - __construct(string $lineItemId, int $quantity)
+class Ucp\Sdk\Domain\Order\OrderQuantity
+  - __construct(?int $original, int $total, int $fulfilled)
+  - status(): Ucp\Sdk\Enum\OrderLineStatus
+class Ucp\Sdk\Domain\Order\OrderTotal
+  - __construct(string $type, int $amount, ?string $displayText = null)
 class Ucp\Sdk\Domain\Security\AgentKeyDirectory
   - __construct(string $uri, array $keys = [], array $unsupportedKeyIds = [])
   - static fromArray(string $uri, array $payload): self
@@ -100,6 +120,12 @@ class Ucp\Sdk\Domain\Security\PublicSigningKey
   - static tryFromJwk(array $entry): ?self
 class Ucp\Sdk\Domain\Security\SignatureVerificationResult
   - __construct(bool $verified, ?string $kid = null, ?Ucp\Sdk\Enum\SignatureAlgorithm $algorithm = null, ?string $label = null, ?string $tag = null, ?string $keyUri = null, ?int $created = null, ?int $expires = null, ?string $nonce = null, bool $contentDigestVerified = false, bool $replayChecked = false, ?string $failureCode = null, ?string $failureReason = null)
+class Ucp\Sdk\Domain\Webhook\WebhookDispatchResult
+  - __construct(string $webhookId, string $endpoint, bool $delivered, int $attempts, ?int $statusCode = null, string $failure = '')
+enum Ucp\Sdk\Enum\OrderAdjustmentStatus
+  - static cases(): array
+  - static from(string|int $value): static
+  - static tryFrom(string|int $value): ?static
 enum Ucp\Sdk\Enum\OrderLineStatus
   - static cases(): array
   - static from(string|int $value): static
@@ -186,6 +212,10 @@ class Ucp\Sdk\Event\SignatureVerificationFailedEvent
   - __construct(string $errorCode, string $reason, ?string $keyId, string $requestId)
 class Ucp\Sdk\Event\VersionNegotiationObservedEvent
   - __construct(string $requestedVersion, string $servedVersion, Ucp\Sdk\Enum\VersionNegotiationOutcome $outcome, string $requestId)
+interface Ucp\Sdk\Provider\Extension\OrderWebhookEnricherInterface
+  - extend(Ucp\Sdk\Domain\Order\Order $order, Ucp\Sdk\Enum\UcpProtocolVersion $version): array
+interface Ucp\Sdk\Provider\OrderProviderInterface
+  - find(string $id, Ucp\Sdk\Kernel\RequestContext $context): ?Ucp\Sdk\Domain\Order\Order
 interface Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface
   - delete(string $uri, ?string $tenantId = null): bool
   - find(string $uri, ?string $tenantId = null): ?Ucp\Sdk\Repository\Record\CachedDocument
@@ -262,6 +292,8 @@ class Ucp\Sdk\Service\NullDiagnosticLogger
   - log(string $level, string $message, array $context = []): void
 class Ucp\Sdk\Service\NullEventDispatcher
   - dispatch(object $event): object
+interface Ucp\Sdk\Service\OrderWebhookPublisherInterface
+  - publish(Ucp\Sdk\Domain\Order\Order $order, string $targetUrl, Ucp\Sdk\Config\RuntimeConfig $config, ?string $eventId = null, ?Ucp\Sdk\Enum\UcpProtocolVersion $targetVersion = null): Ucp\Sdk\Domain\Webhook\WebhookDispatchResult
 interface Ucp\Sdk\Service\PublicRequestUriResolverInterface
   - resolve(Ucp\Sdk\Domain\Http\HttpRequest $request): string
 interface Ucp\Sdk\Service\RuntimeConfigResolverInterface
@@ -276,3 +308,5 @@ interface Ucp\Sdk\Service\SigningKeyManagerInterface
   - toPublicKey(Ucp\Sdk\Domain\Security\ManagedSigningKey $key): Ucp\Sdk\Domain\Security\PublicSigningKey
 class Ucp\Sdk\Service\SystemClock
   - now(): DateTimeImmutable
+interface Ucp\Sdk\Service\WebhookTransportInterface
+  - post(Ucp\Sdk\Security\ValidatedProfileUri $target, array $headers, string $body, Ucp\Sdk\Config\WebhookConfig $config): Ucp\Sdk\Domain\Http\HttpResponse
