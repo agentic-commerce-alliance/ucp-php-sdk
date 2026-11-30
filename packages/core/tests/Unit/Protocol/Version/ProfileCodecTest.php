@@ -92,8 +92,8 @@ final class ProfileCodecTest extends TestCase
 
         self::assertSame(['2026-04-08' => 'https://shop.example/.well-known/ucp/2026-04-08'], $primary->supportedVersions);
         self::assertSame([], $leaf->supportedVersions);
-        self::assertSame('https://shop.example/ucp/2026-04-08', $leaf->services['dev.ucp.shopping'][0]->member('endpoint'));
-        self::assertSame('https://shop.example/ucp', $primary->services['dev.ucp.shopping'][0]->member('endpoint'));
+        self::assertSame('https://shop.example/ucp/2026-04-08/v1', $leaf->services['dev.ucp.shopping'][0]->member('endpoint'));
+        self::assertSame('https://shop.example/ucp/v1', $primary->services['dev.ucp.shopping'][0]->member('endpoint'));
     }
 
     #[Test]
