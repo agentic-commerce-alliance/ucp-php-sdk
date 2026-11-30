@@ -53,18 +53,6 @@ $groups = [
             'packages/symfony-bundle/src/UcpSdkConfiguration.php',
         ],
     ],
-    'merchant_example' => [
-        'label' => 'examples/merchant-symfony-app/src',
-        'target' => 60.0,
-        'include' => ['examples/merchant-symfony-app/src/'],
-        'exclude' => [],
-    ],
-    'bootstrap_example' => [
-        'label' => 'examples/bootstrap-symfony-app/src',
-        'target' => null,
-        'include' => ['examples/bootstrap-symfony-app/src/'],
-        'exclude' => [],
-    ],
 ];
 
 $summary = [];
@@ -142,6 +130,12 @@ if ($enforceTargets) {
 
     foreach ($summary as $group) {
         if ($group['target'] === null) {
+            continue;
+        }
+
+        // v1 reset (H01): a group with no statements has nothing to measure yet. The Internal
+        // and bundle runtime trees are empty until H02+ land; H12 recalibrates the targets.
+        if ($group['total_statements'] === 0) {
             continue;
         }
 

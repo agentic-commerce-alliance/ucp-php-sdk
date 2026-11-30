@@ -23,6 +23,9 @@ concurrency:
 jobs:
   conformance:
     name: upstream conformance suite
+    # Skipped on the `v1` integration branch (decision H01): the merchant example it boots was
+    # removed with the 0.0.x runtime. Re-enabled when the v1 merchant example lands.
+    if: github.base_ref != 'v1' && github.ref != 'refs/heads/v1'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

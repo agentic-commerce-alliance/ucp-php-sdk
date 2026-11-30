@@ -8,10 +8,6 @@ $finder = PhpCsFixer\Finder::create()
         __DIR__ . '/packages/core/tests',
         __DIR__ . '/packages/symfony-bundle/src',
         __DIR__ . '/packages/symfony-bundle/tests',
-        __DIR__ . '/examples/bootstrap-symfony-app/src',
-        __DIR__ . '/examples/bootstrap-symfony-app/public',
-        __DIR__ . '/examples/merchant-symfony-app/src',
-        __DIR__ . '/examples/merchant-symfony-app/public',
         __DIR__ . '/tools',
     ])
     ->name('*.php');

@@ -49,8 +49,6 @@
     ],
     "autoload-dev": {
         "psr-4": {
-            "BootstrapSymfonyApp\\": "examples/bootstrap-symfony-app/src/",
-            "MerchantSymfonyApp\\": "examples/merchant-symfony-app/src/",
             "Ucp\\Sdk\\Tests\\": "packages/core/tests/",
             "Ucp\\Sdk\\Symfony\\Tests\\": "packages/symfony-bundle/tests/"
         },
@@ -68,7 +66,7 @@
         "metrics:prepare": "@reports:prepare",
         "metrics:pdepend": [
             "@metrics:prepare",
-            "vendor/bin/pdepend --summary-xml=var/reports/pdepend/summary.xml --jdepend-xml=var/reports/pdepend/jdepend.xml --jdepend-chart=var/reports/pdepend/dependencies.svg --overview-pyramid=var/reports/pdepend/overview-pyramid.svg packages/core/src,packages/symfony-bundle/src,examples/bootstrap-symfony-app/src,examples/merchant-symfony-app/src"
+            "vendor/bin/pdepend --summary-xml=var/reports/pdepend/summary.xml --jdepend-xml=var/reports/pdepend/jdepend.xml --jdepend-chart=var/reports/pdepend/dependencies.svg --overview-pyramid=var/reports/pdepend/overview-pyramid.svg packages/core/src,packages/symfony-bundle/src"
         ],
         "coverage": [
             "@reports:prepare",

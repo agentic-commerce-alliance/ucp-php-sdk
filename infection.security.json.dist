@@ -4,10 +4,7 @@
     "minCoveredMsi": 80,
     "source": {
         "directories": [
-            "packages/core/src/Internal/Security"
-        ],
-        "excludes": [
-            "packages/core/src/Internal/Security/UnsupportedMerchantAuthorizationService.php"
+            "packages/core/src/Internal"
         ]
     },
     "logs": {
