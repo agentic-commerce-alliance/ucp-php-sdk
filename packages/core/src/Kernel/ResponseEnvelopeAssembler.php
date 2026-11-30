@@ -22,6 +22,15 @@ use Ucp\Sdk\Protocol\ProtocolPackInterface;
 final class ResponseEnvelopeAssembler
 {
     /**
+     * @param iterable<ResponseSealerInterface> $sealers run on success envelopes after `ucp` was added
+     */
+    public function __construct(
+        private readonly ?PaymentHandlerSourceInterface $paymentHandlers = null,
+        private readonly iterable $sealers = [],
+    ) {
+    }
+
+    /**
      * @param array<array-key, mixed> $body the encoded response without its envelope
      *
      * @return array<array-key, mixed>
@@ -35,10 +44,17 @@ final class ResponseEnvelopeAssembler
         ];
 
         if ($operation->carriesPaymentHandlers) {
-            $ucp['payment_handlers'] = $context->attribute(RequestContext::ATTR_PAYMENT_HANDLERS) ?? JsonObject::empty();
+            $ucp['payment_handlers'] = $context->attribute(RequestContext::ATTR_PAYMENT_HANDLERS)
+                ?? $this->paymentHandlers?->handlersFor($context)
+                ?? JsonObject::empty();
         }
 
-        return ['ucp' => $ucp] + $body;
+        $envelope = ['ucp' => $ucp] + $body;
+        foreach ($this->sealers as $sealer) {
+            $envelope = $sealer->seal($operation, $envelope, $context);
+        }
+
+        return $envelope;
     }
 
     /**

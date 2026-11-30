@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ucp\Sdk\Domain\Checkout;
+
+/**
+ * `update_checkout`: a full replacement of the mutable parts of the session, as the spec's `PUT`
+ * defines. `id` comes from the path on 2026-08-25 and from the body or path on 2026-04-08.
+ */
+final readonly class CheckoutUpdateCommand
+{
+    /**
+     * @param list<LineItem>            $lineItems
+     * @param array<string, mixed>|null $context
+     * @param array<string, mixed>|null $signals
+     * @param array<string, mixed>|null $attribution
+     * @param array<string, mixed>      $extensions
+     */
+    public function __construct(
+        public string $id,
+        public array $lineItems,
+        public ?Buyer $buyer = null,
+        public ?array $context = null,
+        public ?array $signals = null,
+        public ?array $attribution = null,
+        public ?Payment $payment = null,
+        public array $extensions = [],
+    ) {
+    }
+
+    /**
+     * The same command addressed to the session in the request path.
+     */
+    public function withId(string $id): self
+    {
+        return new self($id, $this->lineItems, $this->buyer, $this->context, $this->signals, $this->attribution, $this->payment, $this->extensions);
+    }
+}

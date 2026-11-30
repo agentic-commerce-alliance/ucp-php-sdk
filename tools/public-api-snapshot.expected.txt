@@ -194,6 +194,83 @@ class Ucp\Sdk\Domain\Catalog\SelectedOption
   - __construct(string $name, string $label, ?string $id = null)
 class Ucp\Sdk\Domain\Catalog\Seller
   - __construct(?string $name = null, array $links = [])
+class Ucp\Sdk\Domain\Checkout\Action
+  - __construct(string $type, string $id, array $config = [])
+  - static deviceDataCollection(string $id, string $paymentInstrumentId, string $url): self
+  - static threeDsChallenge(string $id, string $paymentInstrumentId, string $url): self
+class Ucp\Sdk\Domain\Checkout\Actions
+  - __construct(array $actions = [])
+  - byType(): array
+  - isEmpty(): bool
+class Ucp\Sdk\Domain\Checkout\Ap2Data
+  - __construct(?string $merchantAuthorization = null, ?string $checkoutMandate = null)
+class Ucp\Sdk\Domain\Checkout\Buyer
+  - __construct(?string $firstName = null, ?string $lastName = null, ?string $email = null, ?string $phoneNumber = null, ?Ucp\Sdk\Domain\Checkout\BuyerConsent $consent = null, array $extra = [])
+class Ucp\Sdk\Domain\Checkout\BuyerConsent
+  - __construct(array $purposes = [])
+class Ucp\Sdk\Domain\Checkout\Checkout
+  - __construct(string $id, Ucp\Sdk\Domain\Checkout\CheckoutStatus $status, string $currency, array $lineItems, array $totals, array $links, ?Ucp\Sdk\Domain\Checkout\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Checkout\Actions $actions = null, array $messages = [], array $policies = [], ?string $expiresAt = null, ?string $continueUrl = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, ?array $order = null, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, array $extensions = [])
+class Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand
+  - __construct(string $id, Ucp\Sdk\Domain\Checkout\Payment $payment, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, ?Ucp\Sdk\Domain\Checkout\Buyer $buyer = null, ?array $signals = null, ?array $attribution = null, array $extensions = [])
+  - withId(string $id): self
+class Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand
+  - __construct(array $lineItems = [], ?string $cartId = null, ?Ucp\Sdk\Domain\Checkout\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, array $extensions = [])
+class Ucp\Sdk\Domain\Checkout\CheckoutMessage
+  - __construct(string $type, string $content, ?string $code = null, ?string $path = null, ?string $contentType = null, ?string $severity = null, array $extra = [])
+enum Ucp\Sdk\Domain\Checkout\CheckoutStatus
+  - static cases(): array
+  - static from(string|int $value): static
+  - static tryFrom(string|int $value): ?static
+class Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand
+  - __construct(string $id, array $lineItems, ?Ucp\Sdk\Domain\Checkout\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, array $extensions = [])
+  - withId(string $id): self
+class Ucp\Sdk\Domain\Checkout\ConsentPurpose
+  - __construct(string $key, bool $granted, ?string $source = null, ?string $description = null, array $links = [], array $segments = [])
+class Ucp\Sdk\Domain\Checkout\DetokenizeCommand
+  - __construct(string $token, Ucp\Sdk\Domain\Checkout\TokenBinding $binding, ?string $accessToken = null)
+class Ucp\Sdk\Domain\Checkout\InstrumentGroup
+  - __construct(array $types, ?int $min = null, ?int $max = null)
+  - admits(string $type): bool
+class Ucp\Sdk\Domain\Checkout\LineItem
+  - __construct(string $itemId, int $quantity, ?string $id = null, ?string $title = null, ?int $price = null, ?string $imageUrl = null, array $totals = [], ?string $parentId = null)
+class Ucp\Sdk\Domain\Checkout\Link
+  - __construct(string $type, string $url, ?string $title = null)
+class Ucp\Sdk\Domain\Checkout\Payment
+  - __construct(array $instruments = [], array $terms = [], ?string $selectedTermId = null)
+class Ucp\Sdk\Domain\Checkout\PaymentHandlerDescriptor
+  - __construct(string $name, string $id, string $version, ?string $spec = null, ?string $schema = null, array $config = [], array $availableInstruments = [])
+  - toWire(): array
+class Ucp\Sdk\Domain\Checkout\PaymentInstrument
+  - __construct(string $id, string $handlerId, string $type, ?array $credential = null, ?Ucp\Sdk\Domain\Checkout\PaymentInstrumentDisplay $display = null, ?Ucp\Sdk\Domain\Checkout\PostalAddress $billingAddress = null, ?bool $selected = null, ?int $amount = null, ?string $network = null, array $extra = [])
+class Ucp\Sdk\Domain\Checkout\PaymentInstrumentDisplay
+  - __construct(?string $brand = null, ?string $lastDigits = null, ?int $expiryMonth = null, ?int $expiryYear = null, ?string $cardArt = null, array $extra = [])
+  - isEmpty(): bool
+class Ucp\Sdk\Domain\Checkout\PaymentOutcome
+  - __construct(Ucp\Sdk\Domain\Checkout\PaymentOutcomeStatus $status, Ucp\Sdk\Domain\Checkout\Actions $actions = \Ucp\Sdk\Domain\Checkout\Actions::__set_state(array(
+   'actions' => 
+  array (
+  ),
+)), ?string $reference = null)
+enum Ucp\Sdk\Domain\Checkout\PaymentOutcomeStatus
+  - static cases(): array
+  - static from(string|int $value): static
+  - static tryFrom(string|int $value): ?static
+class Ucp\Sdk\Domain\Checkout\PaymentSchedule
+  - __construct(string $id, string $type, string $description, int $amount, ?string $dueAt = null)
+class Ucp\Sdk\Domain\Checkout\PaymentTerm
+  - __construct(string $id, string $title, array $schedules, ?string $description = null)
+class Ucp\Sdk\Domain\Checkout\PostalAddress
+  - __construct(?string $extendedAddress = null, ?string $streetAddress = null, ?string $addressLocality = null, ?string $addressRegion = null, ?string $addressCountry = null, ?string $postalCode = null, ?string $firstName = null, ?string $lastName = null, ?string $phoneNumber = null)
+class Ucp\Sdk\Domain\Checkout\SplitPaymentConfig
+  - __construct(array $allowedCombinations)
+  - allows(array $instruments): bool
+class Ucp\Sdk\Domain\Checkout\TokenBinding
+  - __construct(string $type, string $id)
+  - isCheckout(): bool
+class Ucp\Sdk\Domain\Checkout\TokenizeCommand
+  - __construct(array $credential, Ucp\Sdk\Domain\Checkout\TokenBinding $binding, ?string $accessToken = null)
+class Ucp\Sdk\Domain\Checkout\Total
+  - __construct(string $type, int $amount, ?string $displayText = null)
 class Ucp\Sdk\Domain\Common\ActionInstance
   - __construct(string $id, array $config = [])
 class Ucp\Sdk\Domain\Common\Actions
@@ -402,10 +479,29 @@ interface Ucp\Sdk\Provider\CatalogProviderInterface
   - lookup(Ucp\Sdk\Domain\Catalog\CatalogLookupQuery $query, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Catalog\CatalogLookupResult
   - product(Ucp\Sdk\Domain\Catalog\ProductQuery $query, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Catalog\ProductDetail
   - search(Ucp\Sdk\Domain\Catalog\CatalogSearchQuery $query, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Catalog\CatalogSearchResult
+interface Ucp\Sdk\Provider\CheckoutProviderInterface
+  - cancel(string $id, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Checkout\Checkout
+  - complete(Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand $command, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Checkout\Checkout
+  - create(Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand $command, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Checkout\Checkout
+  - get(string $id, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Checkout\Checkout
+  - update(Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand $command, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Checkout\Checkout
 interface Ucp\Sdk\Provider\DiscountProviderInterface
   - apply(Ucp\Sdk\Domain\Cart\Cart $cart, array $codes, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Cart\Discounts
+interface Ucp\Sdk\Provider\Extension\CheckoutAp2KeysInterface
+  - businessKeys(Ucp\Sdk\Kernel\RequestContext $context): array
+  - platformKeys(Ucp\Sdk\Kernel\RequestContext $context): array
+  - signingKey(Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Security\ManagedSigningKey
+interface Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface
+  - guard(object $command, ?array $current, Ucp\Sdk\Kernel\RequestContext $context): void
+class Ucp\Sdk\Provider\Extension\CheckoutNegotiation
+  - static isNegotiated(Ucp\Sdk\Kernel\RequestContext $context, Ucp\Sdk\Enum\UcpCapability $capability): bool
+class Ucp\Sdk\Provider\Extension\CheckoutSplitPaymentsExtension
+  - __construct(?Ucp\Sdk\Domain\Checkout\SplitPaymentConfig $config = null)
+  - guard(object $command, ?array $current, Ucp\Sdk\Kernel\RequestContext $context): void
 interface Ucp\Sdk\Provider\Extension\OrderWebhookEnricherInterface
   - extend(Ucp\Sdk\Domain\Order\Order $order, Ucp\Sdk\Enum\UcpProtocolVersion $version): array
+interface Ucp\Sdk\Provider\Extension\PaymentMandateVerifierInterface
+  - verify(string $paymentMandate, array $checkout, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Security\MandateVerificationResult
 interface Ucp\Sdk\Provider\IdentityLinkingProviderInterface
   - authorizationServerMetadata(Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\OAuthServerMetadata
   - protectedResourceMetadata(Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\ProtectedResourceMetadata
@@ -418,10 +514,20 @@ interface Ucp\Sdk\Provider\LoyaltyProviderInterface
   - memberships(Ucp\Sdk\Domain\Capability\LoyaltyEnrichmentRequest $request, Ucp\Sdk\Kernel\RequestContext $context): array
 interface Ucp\Sdk\Provider\OrderProviderInterface
   - find(string $id, Ucp\Sdk\Kernel\RequestContext $context): ?Ucp\Sdk\Domain\Order\Order
+class Ucp\Sdk\Provider\PaymentHandlerCatalog
+  - __construct(iterable $handlers)
+  - handlersFor(Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Common\JsonObject
+interface Ucp\Sdk\Provider\PaymentHandlerInterface
+  - descriptor(Ucp\Sdk\Kernel\RequestContext $context): ?Ucp\Sdk\Domain\Checkout\PaymentHandlerDescriptor
+  - process(Ucp\Sdk\Domain\Checkout\Checkout $checkout, Ucp\Sdk\Domain\Checkout\PaymentInstrument $instrument, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Checkout\PaymentOutcome
+  - supports(Ucp\Sdk\Domain\Checkout\PaymentInstrument $instrument): bool
 interface Ucp\Sdk\Provider\PermalinkProviderInterface
   - endpoint(Ucp\Sdk\Kernel\RequestContext $context): string
   - fallback(Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\PermalinkRedirect
   - resolve(Ucp\Sdk\Domain\Capability\PermalinkIntent $intent, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\PermalinkRedirect
+interface Ucp\Sdk\Provider\TokenizationProviderInterface
+  - detokenize(Ucp\Sdk\Domain\Checkout\DetokenizeCommand $command, Ucp\Sdk\Kernel\RequestContext $context): array
+  - tokenize(Ucp\Sdk\Domain\Checkout\TokenizeCommand $command, Ucp\Sdk\Kernel\RequestContext $context): string
 interface Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface
   - delete(string $uri, ?string $tenantId = null): bool
   - find(string $uri, ?string $tenantId = null): ?Ucp\Sdk\Repository\Record\CachedDocument
