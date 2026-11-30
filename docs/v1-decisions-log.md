@@ -50,3 +50,15 @@ Newest entries go at the bottom of each section.
 | K5 | `TransportBindingInterface` has `transport`, `resolve`, `render` only; H02 ships `RestTransportBinding`. Embedded, A2A and MCP bindings are left to H09. | Keeps H02 scoped; the kernel already renders A2A/MCP failures as JSON-RPC. |
 | K6 | `tools/complexity-baseline.json` was re-baselined for four constructor parameter-count hotspots: `OperationDefinition` (14), `ProtocolErrorDescriptor` (7), `UcpKernel` (7), `UcpProtocolException` (6). | They are readonly value objects or a composition root; splitting them adds indirection without reducing complexity. |
 | K7 | `invalid_profile_url` renders as HTTP `400`, not the `422` in plan §3.8. | The spec's error code table (`overview/index.md`, tag `v2026-08-25`) lists `invalid_profile_url` with HTTP `400` / JSON-RPC `-32001`. |
+
+## H10 additive storage
+
+| # | Decision | Reason |
+|---|---|---|
+| S1 | Primary keys start with `tenant_id` and the idempotency key covers `(tenant_id, platform profile, operation, key)`, so a 0.0.x table cannot be reconciled into the v1 shape additively. Upgrading an existing 0.0.x installation needs an explicit migration; H13's migration guide owns it. | `ensureSchema()` never drops anything (#260), so it cannot rewrite a primary key. Fresh installs and additive reconciles of v1 tables work. |
+| S2 | A column missing from a live table is added as nullable even when the definition says `NOT NULL`; fresh tables use the real definition. | Existing rows would otherwise break the `ALTER`. |
+| S3 | `SchemaBootstrapper` refuses to execute any statement containing a standalone `DROP` and reconciles columns and indexes in separate steps. | SQLite's `ALTER` path can recreate a table when indexes change; the guard makes the #260 guarantee mechanical rather than a convention. |
+| S4 | `SecretEncryptorInterface` and `SecretEncryptionException` live in the bundle (`Ucp\Sdk\Symfony\Storage`). | Only the DBAL adapter encrypts at rest; core stays free of a storage concern it does not use. |
+| S5 | `AgentKeyDirectoryCacheRepositoryInterface::purgeExpired()` exists and cleanup calls it; both document caches take an optional `maxEntries` and evict the soonest-expiring entries. | The spec asks for a bounded cache, and an unpurged cache grows without limit. |
+| S6 | `StorageCleanupService` takes a `StorageRepositories` aggregate, `ClockInterface` and `StorageRetention`. | Twelve positional constructor arguments failed the complexity gate. |
+| S7 | DI wiring of repositories, `SchemaBootstrapper`, encryptor and cleanup command is deferred to H09. DBAL 3.7 is untested locally (4.4 installed). | H10 was scoped to the storage classes; the bundle extension is H09's. |
