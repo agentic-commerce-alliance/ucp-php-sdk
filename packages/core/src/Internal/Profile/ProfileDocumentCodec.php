@@ -29,6 +29,7 @@ final readonly class ProfileDocumentCodec implements ProfileWireCodecInterface
         private string $keysField,
         private bool $bindSchemaAuthority,
         private bool $bindSpecAuthority = false,
+        private bool $bindCapabilitiesOnly = false,
     ) {
     }
 
@@ -50,9 +51,9 @@ final readonly class ProfileDocumentCodec implements ProfileWireCodecInterface
 
         return new BusinessProfile(
             $ucp['version'],
-            $this->decodeRegistry($ucp['services'] ?? null),
-            $this->decodeRegistry($ucp['capabilities'] ?? null),
-            $this->decodeRegistry($ucp['payment_handlers'] ?? null),
+            $this->decodeRegistry($ucp['services'] ?? null, ! $this->bindCapabilitiesOnly),
+            $this->decodeRegistry($ucp['capabilities'] ?? null, true),
+            $this->decodeRegistry($ucp['payment_handlers'] ?? null, ! $this->bindCapabilitiesOnly),
             $supported,
             AgentKeyDirectory::fromArray('', ['keys' => $document[$this->keysField] ?? $document['keys'] ?? []]),
         );
@@ -117,7 +118,7 @@ final readonly class ProfileDocumentCodec implements ProfileWireCodecInterface
     /**
      * @return array<string, list<ProfileEntity>>
      */
-    private function decodeRegistry(mixed $registry): array
+    private function decodeRegistry(mixed $registry, bool $bind): array
     {
         $decoded = [];
 
@@ -127,7 +128,7 @@ final readonly class ProfileDocumentCodec implements ProfileWireCodecInterface
             }
 
             foreach ($entries as $entry) {
-                $entity = is_array($entry) ? $this->decodeEntity((string) $name, self::stringKeys($entry)) : null;
+                $entity = is_array($entry) ? $this->decodeEntity((string) $name, self::stringKeys($entry), $bind) : null;
 
                 if ($entity !== null) {
                     $decoded[(string) $name][] = $entity;
@@ -158,8 +159,9 @@ final readonly class ProfileDocumentCodec implements ProfileWireCodecInterface
 
     /**
      * @param array<string, mixed> $entry
+     * @param bool                $bind  whether this registry's entities are bound to their namespace
      */
-    private function decodeEntity(string $name, array $entry): ?ProfileEntity
+    private function decodeEntity(string $name, array $entry, bool $bind): ?ProfileEntity
     {
         $version = $entry['version'] ?? null;
 
@@ -171,12 +173,12 @@ final readonly class ProfileDocumentCodec implements ProfileWireCodecInterface
 
         $spec = $this->optionalString($entry, 'spec');
 
-        if ($this->bindSchemaAuthority && $schema !== null && ! self::schemaBelongsToNamespace($name, $schema)) {
+        if ($bind && $this->bindSchemaAuthority && $schema !== null && ! self::schemaBelongsToNamespace($name, $schema)) {
             return null;
         }
 
         // 2026-04-08 binds the origin of `spec` as well as `schema`; 2026-08-25 binds `schema` only.
-        if ($this->bindSpecAuthority && $spec !== null && ! self::schemaBelongsToNamespace($name, $spec)) {
+        if ($bind && $this->bindSpecAuthority && $spec !== null && ! self::schemaBelongsToNamespace($name, $spec)) {
             return null;
         }
 

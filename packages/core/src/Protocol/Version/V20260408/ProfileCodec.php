@@ -9,7 +9,7 @@ use Ucp\Sdk\Protocol\ProfileWireCodecInterface;
 
 /**
  * Profile documents of UCP 2026-04-08: keys published as `signing_keys` (a `keys` member is
- * still read), and the origin of both `spec` and `schema` bound to the entity's namespace
+ * still read), and the origin of both `spec` and `schema` of every capability bound to its namespace
  * (overview, "Spec URL Binding").
  */
 final readonly class ProfileCodec implements ProfileWireCodecInterface
@@ -18,7 +18,7 @@ final readonly class ProfileCodec implements ProfileWireCodecInterface
 
     public function __construct()
     {
-        $this->codec = new ProfileDocumentCodec('signing_keys', true, true);
+        $this->codec = new ProfileDocumentCodec('signing_keys', true, true, true);
     }
 
     public function decode(array $document): object
