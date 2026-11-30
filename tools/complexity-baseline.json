@@ -14,6 +14,7 @@
         "Ucp\\Sdk\\Domain\\Catalog\\ProductVariant::__construct": 20,
         "Ucp\\Sdk\\Domain\\Common\\Item::__construct": 6,
         "Ucp\\Sdk\\Domain\\Common\\Message::__construct": 9,
+        "Ucp\\Sdk\\Domain\\Order\\Order::__construct": 13,
         "Ucp\\Sdk\\Error\\ProtocolErrorDescriptor::__construct": 7,
         "Ucp\\Sdk\\Error\\UcpProtocolException::__construct": 6,
         "Ucp\\Sdk\\Kernel\\Operation\\OperationDefinition::__construct": 14,
