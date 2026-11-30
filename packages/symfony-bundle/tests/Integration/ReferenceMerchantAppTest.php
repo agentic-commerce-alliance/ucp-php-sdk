@@ -1,0 +1,397 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ucp\Sdk\Symfony\Tests\Integration;
+
+use Doctrine\DBAL\DriverManager;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\HttpFoundation\Request;
+use Ucp\Example\Bootstrap\Kernel as BootstrapKernel;
+use Ucp\Example\Merchant\Kernel as MerchantKernel;
+use Ucp\Sdk\Enum\UcpCapability;
+use Ucp\Sdk\Repository\Record\CachedDocument;
+use Ucp\Sdk\Symfony\Storage\DoctrineDbalPlatformProfileCacheRepository;
+
+final class ReferenceMerchantAppTest extends TestCase
+{
+    private const AGENT_PROFILE_URI = 'https://127.0.0.1/.well-known/ucp';
+
+    private string $tmpDir;
+
+    protected function setUp(): void
+    {
+        $this->tmpDir = sys_get_temp_dir() . '/ucp-ref-app-' . bin2hex(random_bytes(6));
+        mkdir($this->tmpDir . '/state', 0o777, true);
+        mkdir($this->tmpDir . '/cache', 0o777, true);
+    }
+
+    protected function tearDown(): void
+    {
+        foreach ([
+            'UCP_MERCHANT_STATE_DIR',
+            'UCP_MERCHANT_CACHE_DIR',
+            'UCP_MERCHANT_BASE_URI',
+            'UCP_SIGNATURE_POLICY',
+            'UCP_PLATFORM_POLICY',
+            'UCP_RESPONSE_SIGNING',
+            'UCP_PROFILE_FETCHING_DEV_MODE',
+            'SIMULATION_SECRET',
+        ] as $var) {
+            putenv($var);
+            unset($_ENV[$var], $_SERVER[$var]);
+        }
+
+        $this->removeDirectory($this->tmpDir);
+    }
+
+    #[Test]
+    public function bootstrapAppServesDiscoveryAndCatalog(): void
+    {
+        putenv('UCP_PROFILE_FETCHING_DEV_MODE=1');
+        $kernel = new BootstrapKernel('test_' . bin2hex(random_bytes(4)), false);
+        $kernel->boot();
+
+        try {
+            $app = new Application($kernel);
+            $this->runCommand($app, 'ucp:storage:bootstrap');
+            $this->seedAgentProfile($kernel->getProjectDir() . '/var/ucp.sqlite', '2026-08-25');
+
+            $disc = $kernel->handle(Request::create('http://127.0.0.1:8080/.well-known/ucp', 'GET'));
+            self::assertSame(200, $disc->getStatusCode());
+
+            $search = $kernel->handle(Request::create(
+                'http://127.0.0.1:8080/ucp/v1/catalog/search',
+                'POST',
+                [],
+                [],
+                [],
+                [
+                    'CONTENT_TYPE' => 'application/json',
+                    'HTTP_UCP_AGENT' => sprintf('profile="%s"', self::AGENT_PROFILE_URI),
+                ],
+                '{"query":"mug"}',
+            ));
+            self::assertSame(200, $search->getStatusCode(), (string) $search->getContent());
+            $body = json_decode((string) $search->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+            self::assertIsArray($body);
+            self::assertIsArray($body['products']);
+            self::assertCount(1, $body['products']);
+        } finally {
+            $kernel->shutdown();
+        }
+    }
+
+    #[Test]
+    public function referenceMerchantServesBothSpecVersionsAllCapabilitiesAndMcp(): void
+    {
+        putenv('UCP_MERCHANT_STATE_DIR=' . $this->tmpDir . '/state');
+        putenv('UCP_MERCHANT_CACHE_DIR=' . $this->tmpDir . '/cache');
+        putenv('UCP_MERCHANT_BASE_URI=https://merchant.ucp.test');
+        putenv('UCP_SIGNATURE_POLICY=log');
+        putenv('UCP_PLATFORM_POLICY=all');
+        putenv('UCP_PROFILE_FETCHING_DEV_MODE=1');
+        putenv('UCP_RESPONSE_SIGNING=1');
+        putenv('SIMULATION_SECRET=sim-secret');
+
+        $kernel = new MerchantKernel('test_' . bin2hex(random_bytes(4)), false);
+        $kernel->boot();
+
+        try {
+            $app = new Application($kernel);
+            $this->runCommand($app, 'ucp:storage:bootstrap');
+            $this->runCommand($app, 'ucp:signing-keys:generate', ['--alg' => 'ES256']);
+            $this->runCommand($app, 'ucp:signing-keys:generate', ['--alg' => 'ES384']);
+            $this->runCommand($app, 'ucp:signing-keys:generate', ['--alg' => 'Ed25519']);
+            $this->runCommand($app, 'ucp:profile:validate');
+
+            $sqlitePath = $this->tmpDir . '/state/ucp_sdk.sqlite';
+            $this->seedAgentProfile($sqlitePath, '2026-08-25', self::AGENT_PROFILE_URI);
+            $this->seedAgentProfile($sqlitePath, '2026-04-08', 'https://127.0.0.1/.well-known/ucp/2026-04-08');
+
+            // 1. Multi-version discovery
+            $primary = $this->jsonRequest($kernel, 'GET', 'https://merchant.ucp.test/.well-known/ucp', 200);
+            self::assertIsArray($primary['ucp']);
+            self::assertSame('2026-08-25', $primary['ucp']['version']);
+            self::assertSame(['2026-04-08' => 'https://merchant.ucp.test/.well-known/ucp/2026-04-08'], $primary['ucp']['supported_versions']);
+            self::assertIsArray($primary['keys']);
+            self::assertCount(3, $primary['keys']);
+
+            $legacy = $this->jsonRequest($kernel, 'GET', 'https://merchant.ucp.test/.well-known/ucp/2026-04-08', 200);
+            self::assertIsArray($legacy['ucp']);
+            self::assertSame('2026-04-08', $legacy['ucp']['version']);
+            self::assertIsArray($legacy['signing_keys']);
+            self::assertCount(3, $legacy['signing_keys']);
+
+            // 2. Catalog on BOTH 2026-08-25 and 2026-04-08 (zero version branches in provider)
+            $search25 = $this->jsonRequest($kernel, 'POST', 'https://merchant.ucp.test/ucp/v1/catalog/search', 200, ['query' => 'jacket']);
+            self::assertIsArray($search25['products']);
+            self::assertCount(1, $search25['products']);
+
+            $search08 = $this->jsonRequest(
+                $kernel,
+                'POST',
+                'https://merchant.ucp.test/ucp/2026-04-08/v1/catalog/search',
+                200,
+                ['query' => 'jacket'],
+                'https://127.0.0.1/.well-known/ucp/2026-04-08',
+            );
+            self::assertIsArray($search08['products']);
+            self::assertCount(1, $search08['products']);
+
+            // 3. Cart + discounts + invalid code + unknown cart (200 not_found) + out-of-stock
+            $cart = $this->jsonRequest($kernel, 'POST', 'https://merchant.ucp.test/ucp/v1/carts', 201, [
+                'line_items' => [['item' => ['id' => 'sku-jacket-m'], 'quantity' => 1]],
+                'discounts' => ['codes' => ['SAVE10', 'BOGUS']],
+            ]);
+            self::assertIsString($cart['id']);
+            $cartId = $cart['id'];
+            self::assertIsArray($cart['discounts']);
+            self::assertNotEmpty($cart['messages']);
+
+            $missingCart = $this->jsonRequest($kernel, 'GET', 'https://merchant.ucp.test/ucp/v1/carts/does-not-exist', 200);
+            self::assertIsArray($missingCart['ucp']);
+            self::assertSame('error', $missingCart['ucp']['status']);
+
+            $oosCart = $this->jsonRequest($kernel, 'POST', 'https://merchant.ucp.test/ucp/v1/carts', 200, [
+                'line_items' => [['item' => ['id' => 'sku-out-of-stock'], 'quantity' => 1]],
+            ]);
+            self::assertIsArray($oosCart['ucp']);
+            self::assertSame('error', $oosCart['ucp']['status']);
+
+            // 4. Checkout (cart-to-checkout, payment handlers, 3DS2 action trigger, then capture -> order)
+            $checkout = $this->jsonRequest($kernel, 'POST', 'https://merchant.ucp.test/ucp/v1/checkout-sessions', 201, [
+                'cart_id' => $cartId,
+                'buyer' => ['email' => 'alex@example.com'],
+            ]);
+            self::assertIsString($checkout['id']);
+            $checkoutId = $checkout['id'];
+            self::assertIsArray($checkout['ucp']);
+            self::assertArrayHasKey('payment_handlers', $checkout['ucp']);
+
+            $challenge = $this->jsonRequest($kernel, 'POST', 'https://merchant.ucp.test/ucp/v1/checkout-sessions/' . $checkoutId . '/complete', 200, [
+                'payment' => [
+                    'instruments' => [[
+                        'id' => 'inst_1',
+                        'handler_id' => 'demo_card',
+                        'type' => 'card',
+                        'credential' => ['type' => 'token', 'token' => 'tok_3ds2_challenge'],
+                    ]],
+                ],
+            ]);
+            self::assertSame('requires_escalation', $challenge['status']);
+            self::assertIsArray($challenge['actions']);
+
+            $completed = $this->jsonRequest($kernel, 'POST', 'https://merchant.ucp.test/ucp/v1/checkout-sessions/' . $checkoutId . '/complete', 200, [
+                'payment' => [
+                    'instruments' => [[
+                        'id' => 'inst_1',
+                        'handler_id' => 'demo_card',
+                        'type' => 'card',
+                        'credential' => ['type' => 'token', 'token' => 'tok_ok'],
+                    ]],
+                ],
+            ]);
+            self::assertSame('completed', $completed['status']);
+            self::assertIsArray($completed['order']);
+            self::assertIsString($completed['order']['id']);
+            $orderId = $completed['order']['id'];
+
+            // 5. Order retrieval + simulation advance
+            $order = $this->jsonRequest($kernel, 'GET', 'https://merchant.ucp.test/ucp/v1/orders/' . $orderId, 200);
+            self::assertSame($orderId, $order['id']);
+
+            $sim = $kernel->handle(Request::create(
+                'https://merchant.ucp.test/simulation/orders/' . $orderId . '/advance',
+                'POST',
+                [],
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json', 'HTTP_X_SIMULATION_SECRET' => 'sim-secret'],
+                '{"event_type":"shipped"}',
+            ));
+            self::assertSame(200, $sim->getStatusCode(), (string) $sim->getContent());
+
+            // 6. Optional capabilities: locations, permalink, embedded, MCP
+            $locations = $this->jsonRequest($kernel, 'POST', 'https://merchant.ucp.test/ucp/v1/locations/search', 200, ['query' => 'Berlin']);
+            self::assertIsArray($locations['locations']);
+            self::assertCount(1, $locations['locations']);
+
+            $permalink = $kernel->handle(Request::create('https://merchant.ucp.test/ucp/v1/permalink/sku-jacket-m:1', 'GET'));
+            self::assertSame(303, $permalink->getStatusCode());
+
+            $embedded = $kernel->handle(Request::create('https://merchant.ucp.test/ucp/embedded/checkout/' . $checkoutId, 'GET'));
+            self::assertSame(200, $embedded->getStatusCode());
+            self::assertStringContainsString('frame-ancestors', (string) $embedded->headers->get('Content-Security-Policy'));
+            self::assertFalse($embedded->headers->has('X-Frame-Options'));
+
+            // 7. AP2 negotiation: create_checkout seals merchant_authorization and complete without mandate refuses
+            $ap2AgentUri = 'https://127.0.0.1/ap2-agent.json';
+            $this->seedAgentProfile($sqlitePath, '2026-08-25', $ap2AgentUri, true);
+            $ap2Checkout = $this->jsonRequest($kernel, 'POST', 'https://merchant.ucp.test/ucp/v1/checkout-sessions', 201, [
+                'line_items' => [['item' => ['id' => 'sku-jacket-m'], 'quantity' => 1]],
+            ], $ap2AgentUri);
+            self::assertIsArray($ap2Checkout['ap2'] ?? null);
+            self::assertIsString($ap2Checkout['ap2']['merchant_authorization'] ?? null);
+            self::assertIsString($ap2Checkout['id'] ?? null);
+            self::assertSame('incomplete', $ap2Checkout['status']);
+            self::assertSame([[
+                'type' => 'error',
+                'code' => 'field_required',
+                'path' => '$.buyer.email',
+                'content' => 'Buyer email is required',
+                'severity' => 'recoverable',
+            ]], $ap2Checkout['messages']);
+
+            $ap2Refused = $this->jsonRequest($kernel, 'POST', 'https://merchant.ucp.test/ucp/v1/checkout-sessions/' . $ap2Checkout['id'] . '/complete', 200, [
+                'payment' => [
+                    'instruments' => [[
+                        'id' => 'inst_1',
+                        'handler_id' => 'demo_card',
+                        'type' => 'card',
+                        'credential' => ['type' => 'token', 'token' => 'tok_ok'],
+                    ]],
+                ],
+            ], $ap2AgentUri);
+            self::assertIsArray($ap2Refused['ucp'] ?? null);
+            self::assertSame('error', $ap2Refused['ucp']['status'] ?? null);
+
+            $mcpList = $this->jsonRequest($kernel, 'POST', 'https://merchant.ucp.test/ucp/mcp', 200, [
+                'jsonrpc' => '2.0',
+                'id' => 1,
+                'method' => 'tools/list',
+                'params' => [],
+            ]);
+            self::assertIsArray($mcpList['result']);
+            self::assertIsArray($mcpList['result']['tools']);
+            self::assertNotEmpty($mcpList['result']['tools']);
+
+            $mcpCall = $this->jsonRequest($kernel, 'POST', 'https://merchant.ucp.test/ucp/mcp', 200, [
+                'jsonrpc' => '2.0',
+                'id' => 2,
+                'method' => 'tools/call',
+                'params' => ['name' => 'search_catalog', 'arguments' => ['payload' => ['query' => 'socks']]],
+            ]);
+            self::assertIsArray($mcpCall['result']);
+            self::assertFalse($mcpCall['result']['isError']);
+        } finally {
+            $kernel->shutdown();
+        }
+    }
+
+    private function seedAgentProfile(
+        string $sqlitePath,
+        string $version,
+        string $uri = self::AGENT_PROFILE_URI,
+        bool $includeAp2 = false,
+    ): void {
+        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $sqlitePath]);
+        $repo = new DoctrineDbalPlatformProfileCacheRepository($connection);
+        $capabilities = [];
+
+        foreach (UcpCapability::cases() as $cap) {
+            if (! $includeAp2 && in_array($cap, [UcpCapability::PaymentAp2Mandate, UcpCapability::Ap2MandateLegacy], true)) {
+                continue;
+            }
+
+            if ($version === '2026-04-08' && in_array($cap, [UcpCapability::LocationSearch, UcpCapability::LocationLookup, UcpCapability::PaymentAp2Mandate], true)) {
+                continue;
+            }
+
+            if ($version === '2026-08-25' && $cap === UcpCapability::Ap2MandateLegacy) {
+                continue;
+            }
+
+            $capabilities[$cap->value] = [[
+                'version' => $version,
+                'spec' => sprintf('https://ucp.dev/%s/specification/reference', $version),
+                'schema' => sprintf('https://ucp.dev/%s/schemas/shopping/checkout.json', $version),
+            ]];
+        }
+
+        $doc = [
+            'ucp' => [
+                'version' => $version,
+                'services' => new \stdClass(),
+                'capabilities' => $capabilities,
+                'payment_handlers' => new \stdClass(),
+            ],
+        ];
+
+        $repo->save(new CachedDocument($uri, json_encode($doc, \JSON_THROW_ON_ERROR), time() + 3600));
+        $connection->close();
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     */
+    private function runCommand(Application $app, string $name, array $input = []): void
+    {
+        $tester = new CommandTester($app->find($name));
+        self::assertSame(0, $tester->execute($input), $tester->getDisplay());
+    }
+
+    /**
+     * @param array<string, mixed>|null $payload
+     *
+     * @return array<string, mixed>
+     */
+    private function jsonRequest(
+        MerchantKernel $kernel,
+        string $method,
+        string $uri,
+        int $expectedStatus,
+        ?array $payload = null,
+        string $agentProfileUri = self::AGENT_PROFILE_URI,
+    ): array {
+        $content = $payload !== null ? json_encode($payload, \JSON_THROW_ON_ERROR) : '';
+        $response = $kernel->handle(Request::create(
+            $uri,
+            $method,
+            [],
+            [],
+            [],
+            [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_UCP_AGENT' => sprintf('profile="%s"', $agentProfileUri),
+            ],
+            $content,
+        ));
+        self::assertSame($expectedStatus, $response->getStatusCode(), sprintf('%s %s => %s', $method, $uri, (string) $response->getContent()));
+
+        $decoded = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
+
+        /** @var array<string, mixed> $decoded */
+        return $decoded;
+    }
+
+    private function removeDirectory(string $dir): void
+    {
+        if (! is_dir($dir)) {
+            return;
+        }
+
+        $items = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST,
+        );
+
+        foreach ($items as $item) {
+            if (! $item instanceof \SplFileInfo) {
+                continue;
+            }
+
+            if ($item->isDir()) {
+                rmdir($item->getPathname());
+            } else {
+                unlink($item->getPathname());
+            }
+        }
+
+        rmdir($dir);
+    }
+}

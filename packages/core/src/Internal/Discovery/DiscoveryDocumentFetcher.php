@@ -56,12 +56,25 @@ final readonly class DiscoveryDocumentFetcher
      */
     public function fetch(string $uri, RuntimeConfig $config, ?array $allowedHosts = null): array
     {
+        return $this->decode($this->fetchPayload($uri, $config, $allowedHosts));
+    }
+
+    /**
+     * Returns the raw JSON payload after SSRF validation, caching, and budget enforcement so
+     * schema validators preserve the distinction between empty JSON objects (`{}`) and arrays (`[]`).
+     *
+     * @param list<string>|null $allowedHosts
+     */
+    public function fetchPayload(string $uri, RuntimeConfig $config, ?array $allowedHosts = null): string
+    {
         $validated = (new UrlSafetyValidator($config->security, $config->discovery->developmentMode, $this->dnsResolver))->validate($uri, $allowedHosts);
         $now = $this->clock->now()->getTimestamp();
         $cached = $this->cache->find($uri, $config->tenantId);
 
         if ($cached !== null && $cached->isFresh($now)) {
-            return $this->decode($cached->payload);
+            $this->decode($cached->payload);
+
+            return $cached->payload;
         }
 
         $unlisted = $this->isUnlisted($validated->host, $config, $allowedHosts);
@@ -84,9 +97,9 @@ final readonly class DiscoveryDocumentFetcher
     }
 
     /**
-     * @return array<string, mixed>|null cached payload if the budget is spent and stale cache can serve
+     * @return string|null cached payload if the budget is spent and stale cache can serve
      */
-    private function enforceBudget(string $uri, RuntimeConfig $config, bool $unlisted, ?CachedDocument $cached, int $now): ?array
+    private function enforceBudget(string $uri, RuntimeConfig $config, bool $unlisted, ?CachedDocument $cached, int $now): ?string
     {
         if (! $unlisted) {
             return null;
@@ -99,16 +112,15 @@ final readonly class DiscoveryDocumentFetcher
         }
 
         if ($cached !== null) {
-            return $this->decode($cached->payload);
+            $this->decode($cached->payload);
+
+            return $cached->payload;
         }
 
         throw new UcpProtocolException(ProtocolErrorCode::ServiceUnavailable, 'Platform discovery is rate limited; retry later.', null, $retryIn);
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function fetchFromOrigin(string $uri, ValidatedProfileUri $validated, RuntimeConfig $config, bool $unlisted, ?CachedDocument $cached): array
+    private function fetchFromOrigin(string $uri, ValidatedProfileUri $validated, RuntimeConfig $config, bool $unlisted, ?CachedDocument $cached): string
     {
         try {
             $response = $this->http->get(
@@ -125,40 +137,37 @@ final readonly class DiscoveryDocumentFetcher
         }
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function handleResponse(string $uri, DiscoveryHttpResponse $response, RuntimeConfig $config, bool $unlisted, ?CachedDocument $cached): array
+    private function handleResponse(string $uri, DiscoveryHttpResponse $response, RuntimeConfig $config, bool $unlisted, ?CachedDocument $cached): string
     {
         if ($response->statusCode === 304 && $cached !== null) {
             $this->store($uri, $cached->payload, $response, $config, $cached->etag);
             $this->clearFailures($unlisted, $uri, $config->tenantId);
+            $this->decode($cached->payload);
 
-            return $this->decode($cached->payload);
+            return $cached->payload;
         }
 
         if ($response->statusCode !== 200) {
             throw new UcpProtocolException(ProtocolErrorCode::ProfileUnreachable, sprintf('The profile server answered with HTTP %d.', $response->statusCode));
         }
 
-        $document = $this->decode($response->body);
+        $this->decode($response->body);
         $this->store($uri, $response->body, $response, $config, null);
         $this->clearFailures($unlisted, $uri, $config->tenantId);
 
-        return $document;
+        return $response->body;
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function handleFailure(string $uri, UcpProtocolException $failure, RuntimeConfig $config, bool $unlisted, ?CachedDocument $cached): array
+    private function handleFailure(string $uri, UcpProtocolException $failure, RuntimeConfig $config, bool $unlisted, ?CachedDocument $cached): string
     {
         if ($unlisted) {
             $this->recordFailure($uri, $config->discovery, $config->tenantId, $this->clock->now()->getTimestamp());
         }
 
         if ($cached !== null && $failure->errorCode === ProtocolErrorCode::ProfileUnreachable) {
-            return $this->decode($cached->payload);
+            $this->decode($cached->payload);
+
+            return $cached->payload;
         }
 
         throw $failure;

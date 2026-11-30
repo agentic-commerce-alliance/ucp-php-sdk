@@ -50,7 +50,9 @@
     "autoload-dev": {
         "psr-4": {
             "Ucp\\Sdk\\Tests\\": "packages/core/tests/",
-            "Ucp\\Sdk\\Symfony\\Tests\\": "packages/symfony-bundle/tests/"
+            "Ucp\\Sdk\\Symfony\\Tests\\": "packages/symfony-bundle/tests/",
+            "Ucp\\Example\\Merchant\\": "examples/merchant-symfony-app/src/",
+            "Ucp\\Example\\Bootstrap\\": "examples/bootstrap-symfony-app/src/"
         },
         "files": [
             "tools/InternalClassReferenceScanner.php",

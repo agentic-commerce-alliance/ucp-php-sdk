@@ -265,7 +265,7 @@ final class DiscoveryFetcherTest extends TestCase
         $validator->expects(self::once())->method('validate')->with(
             UcpProtocolVersion::V20260825,
             self::callback(static fn (SchemaReference $ref): bool => $ref->path === 'profile.json#/$defs/platform_schema'),
-            self::isArray(),
+            self::isInstanceOf(\stdClass::class),
         )->willReturn([]);
 
         $profile = (new DefaultAgentProfileFetcher($this->fetcher, $validator))->fetch(self::PROFILE_URI, $this->config(), new ProfileCodec());
