@@ -33,3 +33,14 @@ Newest entries go at the bottom of each section.
 | A7 | Web Bot Auth draft appendix A.2.2 is pinned as rejected. Its signature is genuine only over the unquoted dictionary value, which contradicts RFC 9421 section 2.1.2 and the draft's own printed base. | P4: the RFC wins. `WebBotAuthDraftVectorsTest` proves it with libsodium. |
 | A8 | RFC 9530 section 2's `sha-256` example digest does not match the body it is printed next to; the tests use computed and independently produced digests. | Verified with an independent SHA-256 of the exact bytes. |
 | A9 | `JcsCanonicalizer` sorts member names by UTF-16 code units through a dedicated comparison. | PHP's `<=>` on arrays compares length first; the RFC 8785 vectors caught it. |
+
+## H01 foundation
+
+| # | Decision | Reason |
+|---|---|---|
+| H01-1 | `UcpCapability` has 18 cases, not the plan's 17: `PaymentAp2Mandate` (`dev.ucp.common.payment.ap2_mandate`) plus `Ap2MandateLegacy` (`dev.ucp.shopping.ap2_mandate`). `EnumsTest` checks every case against the pinned schema tree. | The pinned 2026-04-08 tree names the AP2 capability `dev.ucp.shopping.ap2_mandate`; 2026-08-25 moved it to `dev.ucp.common.payment.ap2_mandate`. Both versions are servable, so both ids must exist. |
+| H01-2 | No `dev.ucp.shopping.catalog` case, and no capability cases for `three_ds_challenge` or `device_data_collection`. | No pinned release defines an umbrella catalog id. The other two are action keys inside `common/payment_authentication.json`, not capabilities. |
+| H01-3 | `UcpResponseStatus` has exactly `success` and `error`. | `ucp.json` (2026-08-25) restricts `ucp.status` to that enum. |
+| H01-4 | `WebhookConfig::$maxRetries` defaults to `3` and counts redeliveries after the first attempt; `0` disables retrying. | The plan names the field but not its default or its meaning. |
+| H01-5 | The BC job in `ci.yml` runs with `continue-on-error` when the PR targets `v1`. `conformance.yml` skips the upstream suite for PRs into `v1` and pushes to `v1` until H11 brings back a merchant app. | Implements A3. The upstream suite needs the merchant example, which H01 removes. |
+| H01-6 | Temporary gate relaxations, to be undone in H12: shipmonk dead-code ignores in `phpstan-dead-code.neon.dist`, coverage report skipping groups with zero statements (the bundle runtime is empty), Infection sources pointed at the new directories. `docker-compose.yml` and `scripts/run-conformance*.sh` still reference the removed merchant example (H11). | The foundation has almost no runtime yet. Gates calibrated for 0.0.x would fail on emptiness, not on defects. |
