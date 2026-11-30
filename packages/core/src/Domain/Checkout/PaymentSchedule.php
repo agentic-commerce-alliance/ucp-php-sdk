@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Domain\Checkout;
 
+use Ucp\Sdk\Domain\Common\Description;
+
 /**
  * One instalment of a payment term (`common/types/payment_schedule.json`).
  */
@@ -17,7 +19,7 @@ final readonly class PaymentSchedule
     public function __construct(
         public string $id,
         public string $type,
-        public string $description,
+        public Description $description,
         public int $amount,
         public ?string $dueAt = null,
     ) {

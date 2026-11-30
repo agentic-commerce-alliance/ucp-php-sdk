@@ -8,6 +8,7 @@ use Ucp\Sdk\Domain\Checkout\Payment;
 use Ucp\Sdk\Domain\Checkout\PaymentInstrument;
 use Ucp\Sdk\Domain\Checkout\PaymentTerm;
 use Ucp\Sdk\Domain\Checkout\PostalAddress;
+use Ucp\Sdk\Domain\Common\Description;
 
 /**
  * Writes the response `payment` object. A credential is never echoed back: it is the platform's
@@ -109,11 +110,11 @@ final readonly class CheckoutPaymentWriter
     {
         $wire = ['id' => $term->id, 'title' => $term->title];
         if ($term->description !== null) {
-            $wire['description'] = $term->description;
+            $wire['description'] = self::description($term->description);
         }
 
         $wire['schedules'] = array_map(static function ($schedule): array {
-            $entry = ['id' => $schedule->id, 'type' => $schedule->type, 'description' => $schedule->description];
+            $entry = ['id' => $schedule->id, 'type' => $schedule->type, 'description' => self::description($schedule->description)];
             if ($schedule->dueAt !== null) {
                 $entry['due_at'] = $schedule->dueAt;
             }
@@ -122,5 +123,15 @@ final readonly class CheckoutPaymentWriter
         }, $term->schedules);
 
         return $wire;
+    }
+
+    /**
+     * `common/types/description.json`: an object of plain, html and markdown renderings.
+     *
+     * @return array<string, string>
+     */
+    private static function description(Description $description): array
+    {
+        return array_filter(['plain' => $description->plain, 'html' => $description->html, 'markdown' => $description->markdown], static fn (?string $value): bool => $value !== null);
     }
 }
