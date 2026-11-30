@@ -12,8 +12,8 @@
 ## Transport Model
 
 - `Transport` supports `rest`, `mcp`, `a2a`, and `embedded`.
-- `RuntimeConfiguration` and `ProfileBuildInput` carry the enabled transports.
-- `transportEndpoints` can override default endpoint generation per transport.
+- `RuntimeConfig::$transport` (`TransportConfig`) carries the enabled transports.
+- `TransportConfig::$endpoints` (bundle key `transport.endpoints`) can override default endpoint generation per transport.
 - Default endpoint generation remains generic for SDK-owned runtime transports: `/ucp/v1`, `/ucp/a2a`, and `/ucp/embedded`.
 - MCP is metadata-only in the shared SDK and requires an explicit `mcp` transport endpoint supplied by the adopter.
 - REST remains the default enabled transport. A2A and embedded routes must return not found unless the transport is explicitly enabled in bundle config.
@@ -23,11 +23,13 @@
 
 The shared SDK publishes MCP profile metadata but does not implement an MCP server.
 Adopters provide the runtime, authentication, session lifecycle and streamable-HTTP
-transport, and configure its public endpoint through `transportEndpoints`.
+transport, and configure its public endpoint through `transport.endpoints.mcp`.
 
 Operations should continue through the shared capability layer so additional
-transports reuse negotiation, payload mapping and validation. A reusable tool-descriptor
-generator can derive metadata from the operation registry without adding a transport.
+transports reuse payload mapping and validation through `UcpOperationBus`.
+`ToolDescriptorGenerator` derives tool metadata from the `OperationRegistry` without adding a
+transport; [ReferenceMcpController](../examples/merchant-symfony-app/src/Controller/ReferenceMcpController.php)
+shows both together.
 See the "Explicitly out of scope" section of
 [ucp-2026-08-25-upgrade.md](ucp-2026-08-25-upgrade.md).
 
