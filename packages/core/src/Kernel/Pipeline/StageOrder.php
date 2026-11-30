@@ -17,6 +17,9 @@ final class StageOrder
     public const TRANSPORT_AVAILABILITY = 100;
     public const BODY_SIZE = 200;
     public const PROTOCOL_VERSION = 300;
+    public const AGENT_PROFILE = 400;
+    public const IDEMPOTENCY = 600;
+    public const NEGOTIATION = 700;
     public const DISPATCH = 800;
 
     private function __construct()
