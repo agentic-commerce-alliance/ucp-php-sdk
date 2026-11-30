@@ -11,8 +11,12 @@ use Ucp\Sdk\Config\ProtocolConfig;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
 use Ucp\Sdk\Protocol\ProtocolPackInterface;
 use Ucp\Sdk\Protocol\ProtocolPackRegistry;
+use Ucp\Sdk\Protocol\ProtocolSpecMetadata;
+use Ucp\Sdk\Protocol\SchemaReference;
 
 #[CoversClass(ProtocolPackRegistry::class)]
+#[CoversClass(SchemaReference::class)]
+#[CoversClass(ProtocolSpecMetadata::class)]
 final class ProtocolPackRegistryTest extends TestCase
 {
     #[Test]

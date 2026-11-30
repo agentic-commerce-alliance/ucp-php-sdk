@@ -22,17 +22,20 @@ use Ucp\Sdk\Error\JsonRpcErrorRenderer;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\ResourceNotFoundException;
 use Ucp\Sdk\Error\RestErrorRenderer;
+use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Event\VersionNegotiationObservedEvent;
 use Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface;
 use Ucp\Sdk\Kernel\Operation\OperationCall;
 use Ucp\Sdk\Kernel\Operation\OperationDefinition;
 use Ucp\Sdk\Kernel\Operation\OperationRegistry;
+use Ucp\Sdk\Kernel\Operation\OperationResult;
 use Ucp\Sdk\Kernel\Operation\RestTransportBinding;
 use Ucp\Sdk\Kernel\Operation\UcpOperationBus;
 use Ucp\Sdk\Kernel\Pipeline\BodySizeLimitStage;
 use Ucp\Sdk\Kernel\Pipeline\OperationDispatchStage;
 use Ucp\Sdk\Kernel\Pipeline\PipelineStageInterface;
 use Ucp\Sdk\Kernel\Pipeline\ProtocolVersionStage;
+use Ucp\Sdk\Kernel\Pipeline\StageOrder;
 use Ucp\Sdk\Kernel\Pipeline\TransportAvailabilityStage;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Kernel\ResponseEnvelopeAssembler;
@@ -59,6 +62,11 @@ use Ucp\Sdk\Tests\Support\WireJson;
 #[CoversClass(ProtocolVersionStage::class)]
 #[CoversClass(ResponseEnvelopeAssembler::class)]
 #[CoversClass(RequestContext::class)]
+#[CoversClass(OperationCall::class)]
+#[CoversClass(OperationResult::class)]
+#[CoversClass(OperationDefinition::class)]
+#[CoversClass(StageOrder::class)]
+#[CoversClass(ResourceNotFoundException::class)]
 final class UcpKernelTest extends TestCase
 {
     private const BASE = 'https://shop.example';
@@ -73,12 +81,21 @@ final class UcpKernelTest extends TestCase
 
     private DiagnosticLoggerInterface&MockObject $logger;
 
+    private bool $encoderSupportsObjects = false;
+
+    private ?\Throwable $uriFailure = null;
+
+    private bool $withDefaultStages = true;
+
     protected function setUp(): void
     {
         $this->config = RuntimeConfig::builder(self::BASE)->build();
         $this->events = [];
         $this->extraStages = [];
         $this->logger = $this->createMock(DiagnosticLoggerInterface::class);
+        $this->encoderSupportsObjects = false;
+        $this->uriFailure = null;
+        $this->withDefaultStages = true;
     }
 
     #[Test]
@@ -268,6 +285,98 @@ final class UcpKernelTest extends TestCase
         self::assertSame(['negotiated.cap' => [['version' => '2026-08-25']]], WireJson::at($body, 'ucp', 'capabilities'));
     }
 
+    #[Test]
+    public function itAnswers404ForAPathOutsideTheUcpPrefix(): void
+    {
+        $response = $this->handle('GET', '/other/gift-wraps/1');
+
+        self::assertSame(404, $response->response->statusCode);
+        self::assertSame('endpoint_not_found', WireJson::at(WireJson::object($response->response->body), 'code'));
+    }
+
+    #[Test]
+    public function itAnswersAMalformedJsonBodyWithParseError(): void
+    {
+        $response = $this->handle('POST', '/ucp/v1/gift-wraps', '{"note":');
+        $body = WireJson::object($response->response->body);
+
+        self::assertSame(400, $response->response->statusCode);
+        self::assertSame('parse_error', WireJson::at($body, 'code'));
+    }
+
+    #[Test]
+    public function itRefusesABodyThatIsAJsonListInsteadOfAnObject(): void
+    {
+        $response = $this->handle('POST', '/ucp/v1/gift-wraps', '["a","b"]');
+        $body = WireJson::object($response->response->body);
+
+        self::assertSame(422, $response->response->statusCode);
+        self::assertSame('invalid_request', WireJson::at($body, 'code'));
+        self::assertSame('The request body must be a JSON object.', WireJson::at($body, 'content'));
+    }
+
+    #[Test]
+    public function itRefusesABodyThatIsAJsonScalar(): void
+    {
+        $response = $this->handle('POST', '/ucp/v1/gift-wraps', '"text"');
+
+        self::assertSame(422, $response->response->statusCode);
+    }
+
+    #[Test]
+    public function itTreatsABlankBodyAsAnEmptyPayload(): void
+    {
+        $response = $this->handle('POST', '/ucp/v1/gift-wraps', "  \n");
+
+        self::assertSame(201, $response->response->statusCode);
+        self::assertSame('', WireJson::at(WireJson::object($response->response->body), 'note'));
+    }
+
+    #[Test]
+    public function itEncodesAnObjectResultThroughTheProtocolPackEncoder(): void
+    {
+        $this->encoderSupportsObjects = true;
+
+        $body = WireJson::object($this->handle('POST', '/ucp/v1/gift-wraps/object', '{}')->response->body);
+
+        self::assertSame('encoded', WireJson::at($body, 'note'));
+        self::assertSame('2026-08-25', WireJson::at($body, 'ucp', 'version'));
+    }
+
+    #[Test]
+    public function itFailsWithAnInternalErrorWhenAnObjectResultHasNoEncoder(): void
+    {
+        $this->logger->expects(self::once())->method('log')->with('error');
+
+        $response = $this->handle('POST', '/ucp/v1/gift-wraps/object', '{}');
+
+        self::assertSame(500, $response->response->statusCode);
+        self::assertStringNotContainsString('no encoder', $response->response->body);
+    }
+
+    #[Test]
+    public function itRendersAFailureToResolveThePublicUriBeforeAnyStageRuns(): void
+    {
+        $this->uriFailure = new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'The Host header is missing.');
+
+        $response = $this->handle('GET', '/ucp/v1/gift-wraps/1');
+        $body = WireJson::object($response->response->body);
+
+        self::assertSame(422, $response->response->statusCode);
+        self::assertSame('The Host header is missing.', WireJson::at($body, 'content'));
+    }
+
+    #[Test]
+    public function itAnswers404WhenNoStageHandlesTheRequest(): void
+    {
+        $this->withDefaultStages = false;
+
+        $response = $this->handle('GET', '/ucp/v1/gift-wraps/1');
+
+        self::assertSame(404, $response->response->statusCode);
+        self::assertSame('endpoint_not_found', WireJson::at(WireJson::object($response->response->body), 'code'));
+    }
+
     /**
      * @param array<string, string> $headers
      */
@@ -286,7 +395,10 @@ final class UcpKernelTest extends TestCase
         $decoder = $this->createMock(WireDecoderInterface::class);
         $decoder->method('supports')->willReturn(false);
         $pack->method('wireDecoder')->willReturn($decoder);
-        $pack->method('wireEncoder')->willReturn($this->createMock(WireEncoderInterface::class));
+        $encoder = $this->createMock(WireEncoderInterface::class);
+        $encoder->method('supports')->willReturn($this->encoderSupportsObjects);
+        $encoder->method('encode')->willReturn(['note' => 'encoded']);
+        $pack->method('wireEncoder')->willReturn($encoder);
         $pack->method('spec')->willReturn(new ProtocolSpecMetadata(UcpProtocolVersion::V20260825, 'https://ucp.dev', 'keys', false, 'wba', [], 'dev.ucp.payment.'));
         $pack->method('profileCodec')->willReturn($this->createMock(ProfileWireCodecInterface::class));
 
@@ -298,7 +410,13 @@ final class UcpKernelTest extends TestCase
         });
 
         $uris = $this->createMock(PublicRequestUriResolverInterface::class);
-        $uris->method('resolve')->willReturnCallback(static fn (HttpRequest $request): string => $request->absoluteUri);
+        $uris->method('resolve')->willReturnCallback(function (HttpRequest $request): string {
+            if ($this->uriFailure !== null) {
+                throw $this->uriFailure;
+            }
+
+            return $request->absoluteUri;
+        });
         $configs = $this->createMock(RuntimeConfigResolverInterface::class);
         $configs->method('resolve')->willReturnCallback(fn (): RuntimeConfig => $this->config);
         $validator = $this->createMock(SchemaValidatorInterface::class);
@@ -306,13 +424,13 @@ final class UcpKernelTest extends TestCase
 
         $envelopes = new ResponseEnvelopeAssembler();
         $registry = new OperationRegistry([new GiftWrapModule()]);
-        $stages = [
+        $stages = $this->withDefaultStages ? [
             new TransportAvailabilityStage(),
             new BodySizeLimitStage(),
             new ProtocolVersionStage(new ProtocolPackRegistry([$pack]), $events),
             new OperationDispatchStage(new UcpOperationBus($registry, $validator, $envelopes), [new RestTransportBinding($registry)]),
             ...$this->extraStages,
-        ];
+        ] : $this->extraStages;
 
         return new UcpKernel($stages, $uris, $configs, $envelopes, new RestErrorRenderer(), new JsonRpcErrorRenderer(), $this->logger);
     }
@@ -358,11 +476,16 @@ final class GiftWrapModule implements CapabilityModuleInterface
         return [
             new OperationDefinition('create_gift_wrap', 'com.example.gift_wrap', 'POST', '/gift-wraps', successStatus: 201),
             new OperationDefinition('get_gift_wrap', 'com.example.gift_wrap', 'GET', '/gift-wraps/{id}', hasPayload: false),
+            new OperationDefinition('create_gift_wrap_object', 'com.example.gift_wrap', 'POST', '/gift-wraps/object'),
         ];
     }
 
-    public function execute(OperationCall $call, object|array $command, RequestContext $context): array
+    public function execute(OperationCall $call, object|array $command, RequestContext $context): object|array
     {
+        if ($call->operation === 'create_gift_wrap_object') {
+            return new \stdClass();
+        }
+
         if ($call->operation === 'get_gift_wrap') {
             if ($call->resourceId === 'missing') {
                 throw ResourceNotFoundException::forResource('gift wrap', 'missing');

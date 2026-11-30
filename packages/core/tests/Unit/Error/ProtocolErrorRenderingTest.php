@@ -8,10 +8,14 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Ucp\Sdk\Error\BusinessOutcomeException;
 use Ucp\Sdk\Error\JsonRpcErrorRenderer;
 use Ucp\Sdk\Error\ProtocolError;
 use Ucp\Sdk\Error\ProtocolErrorCatalog;
+use Ucp\Sdk\Error\ProtocolErrorDescriptor;
 use Ucp\Sdk\Error\RestErrorRenderer;
+use Ucp\Sdk\Error\UcpProtocolException;
+use Ucp\Sdk\Internal\ErrorMessages;
 use Ucp\Sdk\Internal\Json;
 use Ucp\Sdk\Tests\Support\WireJson;
 
@@ -23,6 +27,11 @@ use Ucp\Sdk\Tests\Support\WireJson;
 #[CoversClass(RestErrorRenderer::class)]
 #[CoversClass(JsonRpcErrorRenderer::class)]
 #[CoversClass(Json::class)]
+#[CoversClass(ProtocolErrorDescriptor::class)]
+#[CoversClass(ProtocolError::class)]
+#[CoversClass(UcpProtocolException::class)]
+#[CoversClass(BusinessOutcomeException::class)]
+#[CoversClass(ErrorMessages::class)]
 final class ProtocolErrorRenderingTest extends TestCase
 {
     /**
@@ -195,5 +204,43 @@ final class ProtocolErrorRenderingTest extends TestCase
 
         self::assertSame('internal_error', $error->descriptor->ucpCode);
         self::assertStringNotContainsString('SQLSTATE', $error->content);
+    }
+
+    #[Test]
+    public function itCarriesTheContinueUrlAndSchemaViolationsInTheJsonRpcErrorData(): void
+    {
+        $descriptor = ProtocolErrorCatalog::forCode('invalid_request');
+        $error = new ProtocolError($descriptor, 'Invalid.', 'https://shop.example/help', null, [['path' => '$.note', 'content' => 'Too long.'], ['path' => null, 'content' => 'Unknown field.']]);
+
+        $body = WireJson::object((new JsonRpcErrorRenderer())->render($error, 'req-1')->body);
+
+        self::assertSame('req-1', WireJson::at($body, 'id'));
+        self::assertSame(-32602, WireJson::at($body, 'error', 'code'));
+        self::assertSame('Invalid.', WireJson::at($body, 'error', 'message'));
+        self::assertSame('https://shop.example/help', WireJson::at($body, 'error', 'data', 'continue_url'));
+        self::assertSame(
+            [
+                ['type' => 'error', 'code' => 'invalid_request', 'content' => 'Too long.', 'severity' => 'unrecoverable', 'path' => '$.note'],
+                ['type' => 'error', 'code' => 'invalid_request', 'content' => 'Unknown field.', 'severity' => 'unrecoverable'],
+            ],
+            WireJson::at($body, 'error', 'data', 'messages'),
+        );
+    }
+
+    #[Test]
+    public function itRendersABusinessOutcomeAsAJsonRpcResultWithStructuredContentAndATextMirror(): void
+    {
+        $envelope = ['ucp' => ['version' => '2026-08-25', 'status' => 'error'], 'messages' => [['type' => 'error', 'code' => 'not_found']]];
+
+        $response = (new JsonRpcErrorRenderer())->renderBusinessOutcome($envelope, 7);
+        $body = WireJson::object($response->body);
+
+        self::assertSame(200, $response->statusCode);
+        self::assertSame('2.0', WireJson::at($body, 'jsonrpc'));
+        self::assertSame(7, WireJson::at($body, 'id'));
+        self::assertFalse(WireJson::has($body, 'error'));
+        self::assertSame($envelope, WireJson::at($body, 'result', 'structuredContent'));
+        self::assertSame('text', WireJson::at($body, 'result', 'content', 0, 'type'));
+        self::assertSame(Json::encode($envelope), WireJson::at($body, 'result', 'content', 0, 'text'));
     }
 }

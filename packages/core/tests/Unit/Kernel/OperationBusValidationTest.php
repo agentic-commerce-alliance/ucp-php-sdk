@@ -18,6 +18,7 @@ use Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface;
 use Ucp\Sdk\Kernel\Operation\OperationCall;
 use Ucp\Sdk\Kernel\Operation\OperationDefinition;
 use Ucp\Sdk\Kernel\Operation\OperationRegistry;
+use Ucp\Sdk\Kernel\Operation\OperationResult;
 use Ucp\Sdk\Kernel\Operation\UcpOperationBus;
 use Ucp\Sdk\Kernel\Pipeline\PlatformVersionGuard;
 use Ucp\Sdk\Kernel\RequestContext;
@@ -34,6 +35,9 @@ use Ucp\Sdk\Tests\Support\WireJson;
 #[CoversClass(UcpOperationBus::class)]
 #[CoversClass(PlatformVersionGuard::class)]
 #[CoversClass(ResponseEnvelopeAssembler::class)]
+#[CoversClass(SchemaViolation::class)]
+#[CoversClass(OperationCall::class)]
+#[CoversClass(OperationResult::class)]
 final class OperationBusValidationTest extends TestCase
 {
     private ProtocolPackInterface $pack;

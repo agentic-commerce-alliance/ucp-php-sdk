@@ -11,6 +11,7 @@ use Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface;
 use Ucp\Sdk\Kernel\Operation\OperationCall;
 use Ucp\Sdk\Kernel\Operation\OperationDefinition;
 use Ucp\Sdk\Kernel\Operation\OperationRegistry;
+use Ucp\Sdk\Kernel\Operation\ToolDescriptor;
 use Ucp\Sdk\Kernel\Operation\ToolDescriptorGenerator;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Tests\Support\WireJson;
@@ -18,6 +19,7 @@ use Ucp\Sdk\Tests\Support\WireJson;
 #[CoversClass(OperationRegistry::class)]
 #[CoversClass(OperationDefinition::class)]
 #[CoversClass(ToolDescriptorGenerator::class)]
+#[CoversClass(ToolDescriptor::class)]
 final class OperationRegistryTest extends TestCase
 {
     #[Test]
@@ -102,6 +104,64 @@ final class OperationRegistryTest extends TestCase
         self::assertSame('object', WireJson::at($tools[0]->inputSchema, 'properties', 'payload', 'type'));
         self::assertSame(['payload'], WireJson::at($tools[1]->inputSchema, 'required'));
         self::assertFalse(WireJson::at($tools[1]->inputSchema, 'additionalProperties'));
+    }
+
+    #[Test]
+    public function itLooksUpAnOperationByNameAndReturnsTheModuleThatOwnsIt(): void
+    {
+        $definition = new OperationDefinition('one', 'cap.a', 'GET', '/one', hasPayload: false);
+        $module = $this->module([$definition]);
+        $registry = new OperationRegistry([$module]);
+
+        self::assertSame($definition, $registry->get('one'));
+        self::assertNull($registry->get('missing'));
+        self::assertSame($module, $registry->moduleFor($definition));
+    }
+
+    #[Test]
+    public function itListsCapabilitiesAModuleDeclaresEvenWithoutOperations(): void
+    {
+        $module = $this->createMock(CapabilityModuleInterface::class);
+        $module->method('capabilities')->willReturn(['cap.declared']);
+        $module->method('operations')->willReturn([]);
+
+        self::assertSame(['cap.declared'], (new OperationRegistry([$module]))->capabilityIds());
+    }
+
+    #[Test]
+    public function itRejectsAnOperationWithoutAName(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('An operation needs a name and a capability.');
+
+        new OperationDefinition(' ', 'cap.a', 'GET', '/one');
+    }
+
+    #[Test]
+    public function itRejectsAnOperationWithoutACapability(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('An operation needs a name and a capability.');
+
+        new OperationDefinition('one', '', 'GET', '/one');
+    }
+
+    #[Test]
+    public function itRejectsAPathThatDoesNotStartWithASlash(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Operation "one" path must start with "/".');
+
+        new OperationDefinition('one', 'cap.a', 'GET', 'one');
+    }
+
+    #[Test]
+    public function itRejectsASuccessStatusOutsideTwoHundred(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Operation "one" success status must be 2xx.');
+
+        new OperationDefinition('one', 'cap.a', 'GET', '/one', successStatus: 302);
     }
 
     #[Test]
