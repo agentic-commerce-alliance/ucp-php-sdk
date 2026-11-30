@@ -150,4 +150,21 @@ final class EcdsaSignatureCodecTest extends TestCase
 
         self::fail('The malformed DER was accepted.');
     }
+
+    public function testLongFormDerLengthOfAP521SignatureMatchesOpenssl(): void
+    {
+        // A P-521 signature is longer than 127 bytes, so its DER header uses the long length form.
+        // openssl writes that header itself, which makes it the reference for both directions.
+        $key = openssl_pkey_new(['curve_name' => 'secp521r1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+        self::assertNotFalse($key);
+        $der = '';
+        self::assertTrue(openssl_sign('p-521 payload', $der, $key, OPENSSL_ALGO_SHA512));
+        self::assertIsString($der);
+        self::assertSame("\x81", $der[1], 'openssl is expected to use the long length form here');
+
+        $raw = $this->codec->derToRaw($der, 66);
+
+        self::assertSame(132, strlen($raw));
+        self::assertSame($der, $this->codec->rawToDer($raw, 66));
+    }
 }

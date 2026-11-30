@@ -99,6 +99,23 @@ final class SignatureVerificationServiceTest extends TestCase
         self::assertSame('signature_invalid', $result->failureCode);
     }
 
+    public function testLogForASignatureThatNamesNoKeyHasNoKeyId(): void
+    {
+        $this->policy = SignaturePolicy::Log;
+        $this->logger->expects(self::once())->method('log')->with('warning', self::anything(), self::callback(
+            static fn (array $context): bool => $context['keyid'] === null,
+        ));
+        $request = new HttpRequest('GET', 'https://shop.test/x', [
+            'Signature-Input' => 'sig1=("@method");created=1',
+            'Signature' => 'sig1=:AAAA:',
+        ]);
+
+        $result = $this->service()->verify($request, [$this->public]);
+
+        self::assertFalse($result->verified);
+        self::assertNull($result->kid);
+    }
+
     public function testLogForARequestWithoutSignatureHeadersHasNoKeyId(): void
     {
         $this->policy = SignaturePolicy::Log;

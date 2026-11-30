@@ -348,6 +348,14 @@ final class SdJwtMandateVerifierTest extends TestCase
         self::assertSame(['visible', 'hidden'], $result->claims['list']);
     }
 
+    public function testArrayElementWithoutADisclosureStaysHidden(): void
+    {
+        $result = $this->verify($this->build(claims: ['list' => ['visible', ['...' => 'digest-nobody-disclosed']]]));
+
+        self::assertTrue($result->verified, (string) $result->failureReason);
+        self::assertSame(['visible'], $result->claims['list']);
+    }
+
     public function testSdClaimThatIsNotAnArrayIsRejected(): void
     {
         $this->assertRejected('mandate_invalid_signature', '_sd claim', $this->verify($this->build(claims: ['_sd' => 'x'])));

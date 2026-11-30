@@ -122,6 +122,19 @@ final class JcsCanonicalizerRfc8785Test extends TestCase
         (new JcsCanonicalizer())->canonicalize("\xED\xA0\x80");
     }
 
+    public function testKeyThatIsAPrefixOfAnotherSortsFirst(): void
+    {
+        self::assertSame('{"a":2,"ab":1,"abc":3}', (new JcsCanonicalizer())->canonicalizeJson('{"abc":3,"ab":1,"a":2}'));
+    }
+
+    public function testInvalidUtf8InAnObjectKeyIsRefused(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('JCS requires valid UTF-8.');
+
+        (new JcsCanonicalizer())->canonicalize(["\xff" => 1, 'b' => 2]);
+    }
+
     public function testControlCharactersUseLowercaseUnicodeEscapes(): void
     {
         self::assertSame('"\u0000\u001f\b\t\n\f\r"', (new JcsCanonicalizer())->canonicalize("\x00\x1f\x08\x09\x0a\x0c\x0d"));

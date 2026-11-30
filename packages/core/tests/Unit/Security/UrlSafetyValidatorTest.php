@@ -309,6 +309,26 @@ final class UrlSafetyValidatorTest extends TestCase
         }
     }
 
+    public function testSystemResolverResolvesLocalhostToALoopbackAddress(): void
+    {
+        $validator = new UrlSafetyValidator(new SecurityConfig(platformPolicy: PlatformPolicy::Listed), true);
+
+        $validated = $validator->validate('http://localhost:8080/p');
+
+        self::assertContains($validated->resolvedIp, ['127.0.0.1', '::1']);
+        self::assertTrue($validated->usesDnsResolution);
+    }
+
+    public function testSystemResolverRejectsAHostThatDoesNotExist(): void
+    {
+        $validator = new UrlSafetyValidator(new SecurityConfig(platformPolicy: PlatformPolicy::All));
+
+        $this->expectException(UnsafeUrlException::class);
+        $this->expectExceptionMessage('Profile host "no-such-host.invalid" did not resolve to any IP address.');
+
+        $validator->validate('https://no-such-host.invalid/p');
+    }
+
     private function validator(): UrlSafetyValidator
     {
         return new UrlSafetyValidator(
