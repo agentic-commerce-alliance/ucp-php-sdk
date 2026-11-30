@@ -58,6 +58,64 @@ final class SymfonyPublicRequestUriResolverTest extends TestCase
     }
 
     #[Test]
+    public function itDoesNotRepeatAPrefixThePathAlreadyCarries(): void
+    {
+        $request = new HttpRequest('GET', 'http://backend/de/ucp/v1/carts/c1', ['X-Forwarded-Prefix' => '/de/']);
+
+        self::assertSame('http://backend/de/ucp/v1/carts/c1', (new SymfonyPublicRequestUriResolver())->resolve($request));
+    }
+
+    #[Test]
+    public function itIgnoresForwardedPairsWithoutAValue(): void
+    {
+        $request = new HttpRequest('GET', 'http://backend/ucp/v1/carts/c1', ['Forwarded' => 'for;proto=https;host=shop.example']);
+
+        self::assertSame('https://shop.example/ucp/v1/carts/c1', (new SymfonyPublicRequestUriResolver())->resolve($request));
+    }
+
+    #[Test]
+    public function itKeepsTheBracketsAndPortOfAForwardedIpv6Host(): void
+    {
+        $request = new HttpRequest('GET', 'http://backend/ucp/v1/carts/c1', ['X-Forwarded-Proto' => 'https', 'X-Forwarded-Host' => '[2001:db8::1]:8443']);
+
+        self::assertSame('https://[2001:db8::1]:8443/ucp/v1/carts/c1', (new SymfonyPublicRequestUriResolver())->resolve($request));
+    }
+
+    #[Test]
+    public function itPassesAMalformedBracketedHostThroughWithoutAPort(): void
+    {
+        $request = new HttpRequest('GET', 'http://backend:8080/ucp/v1/carts/c1', ['X-Forwarded-Host' => '[2001:db8::1']);
+
+        self::assertSame('http://[2001:db8::1/ucp/v1/carts/c1', (new SymfonyPublicRequestUriResolver())->resolve($request));
+    }
+
+    #[Test]
+    public function itFallsBackToHttpsLocalhostForAnUnparseableUri(): void
+    {
+        self::assertSame('https://localhost/', (new SymfonyPublicRequestUriResolver())->resolve(new HttpRequest('GET', 'http:///ucp')));
+    }
+
+    #[Test]
+    public function rawRequestUriKeepsAnAbsoluteRequestTarget(): void
+    {
+        $request = Request::create('http://internal.local/ucp/v1/carts');
+        $request->server->set('REQUEST_URI', 'https://shop.example/de/ucp/v1/carts');
+
+        self::assertSame('https://shop.example/de/ucp/v1/carts', SymfonyPublicRequestUriResolver::rawRequestUri($request));
+    }
+
+    #[Test]
+    public function rawRequestUriFallsBackToPathInfoAndQueryStringWithoutRequestUri(): void
+    {
+        // CGI-style servers report the path in ORIG_PATH_INFO instead of REQUEST_URI.
+        $request = Request::create('http://internal.local/ucp/v1/carts?currency=EUR');
+        $request->server->remove('REQUEST_URI');
+        $request->server->set('ORIG_PATH_INFO', '/ucp/v1/carts');
+
+        self::assertSame('http://internal.local/ucp/v1/carts?currency=EUR', SymfonyPublicRequestUriResolver::rawRequestUri($request));
+    }
+
+    #[Test]
     public function originMatcherSupportsExactWildcardAndFrameAncestorsPolicy(): void
     {
         $allowed = ['https://host.example', '*.agent.example'];
