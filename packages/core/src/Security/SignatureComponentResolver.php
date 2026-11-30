@@ -126,17 +126,17 @@ final class SignatureComponentResolver
     private function dictionaryMember(CoveredComponent $component, string $value, string $key): string
     {
         foreach (StructuredFields::splitDictionary($value) as $member) {
-            $separator = strpos($member, '=');
-            $name = $separator === false ? $member : substr($member, 0, $separator);
-            $semicolon = strpos($name, ';');
-            $name = trim($semicolon === false ? $name : substr($name, 0, $semicolon));
-            if ($name !== $key) {
+            // The key ends at the first "=" or ";": in `e; flag=1` the "=" belongs to the
+            // parameter of the bare member `e`, not to a value of `e`.
+            $end = strcspn($member, '=;');
+            if (trim(substr($member, 0, $end)) !== $key) {
                 continue;
             }
 
             // RFC 9421 section 2.1.2: the member's value serialised with its parameters, without
             // the dictionary key. A bare member is the boolean true, serialised as "?1".
-            $serialised = $separator === false ? '?1' . ($semicolon === false ? '' : substr($member, $semicolon)) : trim(substr($member, $separator + 1));
+            $rest = substr($member, $end);
+            $serialised = str_starts_with($rest, '=') ? trim(substr($rest, 1)) : '?1' . $rest;
 
             return $this->normaliseParameters($serialised);
         }
@@ -144,10 +144,15 @@ final class SignatureComponentResolver
         throw new SignatureInvalidException(sprintf('Dictionary member "%s" is not in header "%s".', $key, $component->name));
     }
 
+    /**
+     * Serialises a member value the strict way: whitespace runs inside an inner list collapse to
+     * one space and disappear around `;`, `=` and the list brackets. Quoted strings are untouched.
+     */
     private function normaliseParameters(string $value): string
     {
         $out = '';
         $quoted = false;
+        $space = false;
         $length = strlen($value);
         for ($i = 0; $i < $length; ++$i) {
             $char = $value[$i];
@@ -162,12 +167,17 @@ final class SignatureComponentResolver
                 continue;
             }
 
-            if ($char === '"') {
-                $quoted = true;
-            } elseif ($char === ' ' || $char === "\t") {
+            if ($char === ' ' || $char === "\t") {
+                $space = true;
                 continue;
             }
 
+            if ($space && $out !== '' && ! in_array($out[-1], ['(', ';', '='], true) && ! in_array($char, [')', ';', '='], true)) {
+                $out .= ' ';
+            }
+
+            $space = false;
+            $quoted = $char === '"';
             $out .= $char;
         }
 

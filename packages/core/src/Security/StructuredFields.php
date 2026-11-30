@@ -17,21 +17,18 @@ final class StructuredFields
     private const PARAMETER = '/;([a-z*][a-z0-9_.*-]*)(?:=("(?:[^"\\\\]|\\\\.)*"|[^;\s"]+))?/';
 
     /**
-     * @return list<string> the members of a dictionary, trimmed
+     * @return non-empty-list<string> the members of a dictionary, trimmed
      */
     public static function splitDictionary(string $value): array
     {
-        $members = [];
-        foreach (self::split($value, ',') as $member) {
+        return array_map(static function (string $member): string {
             $member = trim($member);
             if ($member === '') {
                 throw new SignatureInvalidException('A structured dictionary has an empty member.');
             }
 
-            $members[] = $member;
-        }
-
-        return $members;
+            return $member;
+        }, self::split($value, ','));
     }
 
     /**
@@ -79,7 +76,7 @@ final class StructuredFields
     }
 
     /**
-     * @return list<string>
+     * @return non-empty-list<string>
      */
     private static function split(string $value, string $separator): array
     {

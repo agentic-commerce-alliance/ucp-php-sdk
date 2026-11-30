@@ -33,16 +33,10 @@ final class SignatureHeaderParser
 
         $signatures = $this->parseSignatures($headers['signature'] ?? '');
 
-        $parsed = [];
-        foreach (StructuredFields::splitDictionary($input) as $member) {
-            $parsed[] = $this->parseMember($member, $signatures);
-        }
-
-        if ($parsed === []) {
-            throw new MissingSignatureException('The request carries no Signature-Input header.');
-        }
-
-        return $parsed;
+        return array_map(
+            fn (string $member): ParsedSignature => $this->parseMember($member, $signatures),
+            StructuredFields::splitDictionary($input),
+        );
     }
 
     public static function parseComponent(string $item): CoveredComponent
