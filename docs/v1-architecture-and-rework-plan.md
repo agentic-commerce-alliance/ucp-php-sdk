@@ -345,7 +345,7 @@ flowchart TD
 - **REST (`/ucp/v1/*` and `/ucp/{version}/v1/*`):** Enforces `Transport::Rest` (`#242`), serves `POST /catalog/search`, `POST /catalog/lookup`, `POST /catalog/product`, `POST/GET/PUT/DELETE /carts`, `POST/GET/PUT/POST-complete/POST-cancel /checkout-sessions`, `GET /orders/{id}`, `POST /tokenize`, `POST /permalinks`, `POST /locations/search`, `POST /locations/lookup`.
 - **A2A (`/.well-known/agent-card.json` + `/ucp/a2a`, plus versioned mounts) (`#239`, `#254`):**
   - Profile `services.dev.ucp.shopping` `a2a` transport advertises `endpoint: "<base>/.well-known/agent-card.json"` (the agent card URL, per spec!).
-  - Agent card includes `capabilities.extensions` declaring the UCP extension URI (`https://ucp.dev/specification/reference?v={version}`) and JSON-RPC `url: "<base>/ucp/a2a"`.
+  - Agent card includes `capabilities.extensions` declaring the UCP extension URI (`https://ucp.dev/{version}/specification/reference`) and JSON-RPC `url: "<base>/ucp/a2a"`.
   - `POST /ucp/a2a` handles `X-A2A-Extensions`, parses JSON-RPC 2.0 `message/send` (mapping UCP A2A data-part actions like `create_checkout`, `add_to_checkout`, `update_checkout`, `complete_checkout`, `get_checkout`, `search_catalog`, `create_cart`, etc. onto `UcpOperationBus` and returning A2A `Message`/`Task` with `data` parts carrying the UCP response!).
   - **Every refusal** (including pre-body auth/profile/size failures) returns a **JSON-RPC 2.0 error envelope** with `id: null` and `error.code` from `ProtocolErrorCatalog` (`#254`).
 - **Embedded (`/ucp/embedded/{cart|checkout|payment-action}/{id}`) (`#263`, `#275`):**
