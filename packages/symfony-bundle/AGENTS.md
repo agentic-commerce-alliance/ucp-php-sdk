@@ -4,105 +4,99 @@ This package is the Symfony transport and default storage layer for the SDK.
 
 ## Main Responsibilities
 
-- load bundle configuration
-- expose public aliases for stable core service interfaces
-- autoconfigure extension contracts as tagged services
-- map HTTP requests into SDK DTOs
-- build request context and idempotency state
-- map responses and exceptions back to HTTP JSON
-- provide default storage adapters for SDK state
+- load bundle configuration and build the container's `RuntimeConfig` (`RuntimeConfigFactory`)
+- alias the core service interfaces to their default implementations
+- autoconfigure extension interfaces as tagged services
+- register a capability module for every provider service (`RegisterCapabilityModulesPass`)
+- mount routes for every enabled protocol version (`Routing\DynamicVersionRouteLoader`)
+- bridge Symfony requests and responses to the core kernel (`Bridge\SymfonyHttpBridge`)
+- validate against the pinned schemas (`Validation\OpisSchemaValidator`)
+- provide default DBAL storage for SDK state and the console commands
 
 ## Tagged Extension Points
 
-- `CapabilityInterface` -> `ucp_sdk.capability`
-- `PaymentHandlerInterface` -> `ucp_sdk.payment_handler`
-- `ProfileContributorInterface` -> `ucp_sdk.profile_contributor`
-- `ProfileSigningKeyProviderInterface` -> `ucp_sdk.profile_signing_key_provider`
-- `CheckoutRequestValidatorInterface` -> `ucp_sdk.checkout_request_validator`
-- `CheckoutResponseAugmenterInterface` -> `ucp_sdk.checkout_response_augmenter`
-- `PaymentMandateVerifierInterface` -> `ucp_sdk.payment_mandate_verifier`
-- `OrderWebhookEnricherInterface` -> `ucp_sdk.order_webhook_enricher`
-- `EmbeddedPageRendererInterface` -> `ucp_sdk.embedded_renderer`
+Autoconfigured by `UcpSdkExtension`:
 
-Adapter tags reserved for platform packages:
+- `Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface` -> `ucp_sdk.capability_module`
+- `Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface` -> `ucp_sdk.checkout_extension`
+- `Ucp\Sdk\Kernel\ResponseSealerInterface` -> `ucp_sdk.response_sealer`
+- `Ucp\Sdk\Kernel\Pipeline\PipelineStageInterface` -> `ucp_sdk.pipeline_stage`
+- `Ucp\Sdk\Kernel\Operation\TransportBindingInterface` -> `ucp_sdk.transport_binding`
+- `Ucp\Sdk\Provider\PaymentHandlerInterface` -> `ucp_sdk.payment_handler`
+- `Ucp\Sdk\Provider\Extension\OrderWebhookEnricherInterface` -> `ucp_sdk.webhook_enricher`
+- `Ucp\Sdk\Symfony\Bridge\EmbeddedPageRendererInterface` -> `ucp_sdk.embedded_renderer`
 
-- `ucp_sdk.adapter.catalog`
-- `ucp_sdk.adapter.cart`
-- `ucp_sdk.adapter.checkout`
-- `ucp_sdk.adapter.order`
-- `ucp_sdk.adapter.discount`
-- `ucp_sdk.adapter.identity_linking`
-- `ucp_sdk.adapter.payment`
+Provider services (`Ucp\Sdk\Provider\*ProviderInterface` and
+`Provider\Extension\CheckoutAp2KeysInterface`) need no tag: `RegisterCapabilityModulesPass`
+finds them by interface and registers the matching module. `TokenizationModule` is not
+registered automatically.
 
 ## Public Service Aliases
 
-These are the main stable bundle-level service entry points:
+Each of these interface ids is an alias a host can replace with its own service:
 
-- `RuntimeConfigurationResolverInterface`
-- `HttpRequestContextFactoryInterface`
-- `CapabilityNegotiatorInterface`
-- `ProtocolValidatorInterface`
-- `RequestSignatureServiceInterface`
-- `MerchantAuthorizationServiceInterface`
-- `OrderWebhookPublisherInterface`
-- repository interfaces in `Ucp\Sdk\Repository`
+- `RuntimeConfigResolverInterface` -> `StaticRuntimeConfigResolver`
+- `PublicRequestUriResolverInterface` -> `SymfonyPublicRequestUriResolver`
+- `SigningKeyManagerInterface` -> `DefaultSigningKeyManager`
+- `SchemaValidatorInterface` -> `OpisSchemaValidator`
+- `CapabilityNegotiatorInterface`, `ProfileBuilderInterface`, `AgentProfileFetcherInterface`,
+  `AgentKeyDirectoryFetcherInterface`, `OrderWebhookPublisherInterface`
+- `ClockInterface`, `EventDispatcherInterface`, `DiagnosticLoggerInterface`,
+  `DiscoveryHttpClientInterface`, `WebhookTransportInterface`, `SecretEncryptorInterface`
+- every repository interface in `Ucp\Sdk\Repository` -> its `DoctrineDbal*Repository`
 
 ## Config Shape
 
-Current config keys:
+Groups under `ucp_sdk` (see `DependencyInjection/Configuration.php`):
 
-- `version`
-- `base_uri`
-- `allowed_profile_hosts`
-- `platform_policy`
-- `platform_profile_cache_max_entries`
-- `allowed_agent_domains`
-- `profile_fetching_development_mode`
-- `discovery.max_fetches_per_window`, `discovery.window_seconds`, `discovery.backoff_base_seconds`, `discovery.backoff_max_seconds`
-- `signature_policy`
-- `idempotency_required`
-- `idempotency_ttl`
-- `max_request_body_bytes`
-- `platform_profile_cache_ttl`
-- `negotiation_session_ttl`
-- `signature_max_lifetime_seconds`
-- `oauth.authorization_code_ttl`
-- `supported_versions`
-- `enabled_capabilities`
-- `transports`
-- `transport_endpoints`
-- `signing_keys.*`
-- `idempotency.max_stored_response_bytes`
-- `webhooks.timeout`
-- `ap2.enabled`
-- `storage.dsn`
+- `tenant_id`
+- `protocol`: `base_uri`, `primary_version`, `enabled_versions`, `enabled_capabilities`,
+  `external_supported_versions`
+- `security`: `signature_policy`, `response_signing_enabled`, `signature_max_lifetime_seconds`,
+  `platform_policy`, `allowed_profile_hosts`, `allowed_agent_domains`, `max_request_body_bytes`,
+  `ap2_enabled`
+- `transport`: `enabled`, `endpoints`, `allowed_embedded_origins`
+- `discovery`: `profile_cache_max_age`, `platform_profile_cache_ttl`,
+  `platform_profile_cache_max_entries`, `negotiation_session_ttl`, `development_mode`, `budget.*`
+- `idempotency`: `required`, `ttl_seconds`, `max_stored_response_bytes`
+- `webhooks`: `timeout_seconds`, `max_response_body_bytes`, `max_retries`
+- `signing_keys`: `auto_generate`, `default_kid`, `algorithm`, `retire_after`, `retired_retention`
+- `oauth`: `authorization_code_ttl_seconds`, `issuer`
+- `storage`: `dsn`, `connection_service`, `encryption_secret`
+- `agent_card`: `name`, `description`
 
-`signature_policy` is restricted to `off`, `log`, or `strict`.
-`transports` is restricted to `rest`, `mcp`, `a2a`, and `embedded`.
+`security.signature_policy` takes the `SignaturePolicy` values (`strict`, `log`, `off`).
+`transport.enabled` takes the `Transport` values (`rest`, `mcp`, `a2a`, `embedded`).
+`security.ap2_enabled` is accepted but nothing reads it; AP2 is on when a
+`CheckoutAp2KeysInterface` service exists.
 
 ## Transport Runtime Rules
 
 - Keep REST, A2A, embedded, and MCP routing generic and configuration-driven.
-- A2A and embedded controllers must reject requests when the transport is not
-  enabled in runtime configuration.
-- Embedded controllers must enforce configured allowed origins and frame
-  ancestors. Missing or non-allowlisted `Origin` headers should receive a
-  controlled `403` when origin validation is required.
-- Generic MCP profile metadata may live here. Platform-specific MCP proxies,
-  tools, and platform API wiring belong in downstream integrations.
+- A2A and embedded requests must be rejected when the transport is not enabled in
+  runtime configuration.
+- `EmbeddedController` answers a non-allowlisted `Origin` with `403`, always sends a
+  `frame-ancestors` CSP, and never sends `X-Frame-Options`.
+- Generic MCP profile metadata may live here. The bundle serves no MCP endpoint;
+  platform-specific MCP proxies, tools, and platform API wiring belong in downstream
+  integrations.
 - MCP-facing write schemas should expose object payloads such as `payload` plus
   `id` where needed, not JSON-string payload arguments.
 
 ## Storage Boundary
 
-The `Bridge/DoctrineDbal` folder is the default Symfony storage adapter for SDK state:
+`src/Storage` is the default Symfony storage adapter for SDK state:
 
 - signing keys
 - idempotency records
 - OAuth state
-- platform-profile cache
+- platform-profile and agent-key-directory caches
 - negotiation sessions
 - signature replay nonces
+- discovery fetch budgets
+
+Every row is scoped by the tenant id. `SchemaBootstrapper` (and `ucp:storage:bootstrap`)
+creates missing tables, columns and indexes and never drops or alters anything.
 
 Do not describe this layer as the platform model. Downstream integrations can
 replace storage pieces when the default DBAL adapter is not enough.
@@ -118,25 +112,29 @@ $services->set(ManagedSigningKeyRepositoryInterface::class, PlatformSigningKeyRe
 - `ucp:signing-keys:generate`
 - `ucp:signing-keys:list`
 - `ucp:signing-keys:show-public`
+- `ucp:signing-keys:retire`
+- `ucp:signing-keys:delete`
+- `ucp:storage:bootstrap`
 - `ucp:storage:cleanup`
-- `ucp:storage:cleanup-signature-nonces`
+- `ucp:profile:validate`
+- `ucp:dev:request`
 
 ## QA Boundary
 
-- `Bridge`, `EventListener`, `Command`, and controller runtime code are inside the dead-code scan scope.
-- `DependencyInjection`, `UcpSdkBundle.php`, and `UcpSdkConfiguration.php` are treated as config glue and are not part of the internal coverage target band.
-- Keep bundle runtime code referenced through real service wiring, not through artificial test-only entrypoints.
-- Implementation classes, interfaces, traits, and enums under `src/Bridge`,
-  `src/Command`, `src/Controller`, `src/EventListener`, `src/Internal`, and
-  `src/Operation` must carry an `@internal` docblock. The public
-  `Bridge/EmbeddedPageRendererInterface.php` extension point is intentionally
-  excluded from this rule.
+- `Bridge`, `Command`, and `Controller` runtime code are inside the dead-code scan scope.
+- `DependencyInjection` and `UcpSdkBundle.php` are treated as config glue and are excluded from
+  the bundle runtime coverage band (`tools/report-internal-coverage.php`).
+- Keep bundle runtime code referenced through real service wiring, not through artificial
+  test-only entrypoints.
+- Mark classes that are not extension points `@internal`, as `Bridge`, `Storage`,
+  `Validation` and `DependencyInjection` already do for their helpers.
 
 ## Do Not Do This
 
 - Do not add Shopware entity mapping here.
-- Do not add Shopware-specific MCP runtime code here. Generic transport controllers and metadata are allowed when they stay platform-neutral and respect bundle configuration.
-- Do not turn `HttpPayloadMapper` into a platform mapper.
+- Do not add Shopware-specific MCP runtime code here. Generic transport controllers and
+  metadata are allowed when they stay platform-neutral and respect bundle configuration.
+- Do not put wire mapping here; it belongs in the core protocol packs.
 - Do not require consumers to subclass controllers to customize commerce behavior.
 
 ## Related Docs
