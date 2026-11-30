@@ -92,6 +92,7 @@ final class ProtocolConfigTest extends TestCase
     public function itRefusesABlankCapabilityId(): void
     {
         $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('ProtocolConfig::$enabledCapabilities must contain only non-empty strings.');
 
         new ProtocolConfig('https://shop.example', enabledCapabilities: ['dev.ucp.shopping.cart', ' ']);
     }
@@ -108,19 +109,31 @@ final class ProtocolConfigTest extends TestCase
         self::assertFalse($config->serves(UcpProtocolVersion::V20260408));
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function nonDateVersionKeys(): iterable
+    {
+        yield 'underscores' => ['2026_04_08'];
+        yield 'leading text' => ['v2026-04-08'];
+        yield 'trailing text' => ['2026-04-08-beta'];
+    }
+
     #[Test]
-    public function itRefusesAnExternalVersionKeyThatIsNotADate(): void
+    #[DataProvider('nonDateVersionKeys')]
+    public function itRefusesAnExternalVersionKeyThatIsNotADate(string $key): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YYYY-MM-DD');
+        $this->expectExceptionMessage(sprintf('ProtocolConfig::$externalSupportedVersions keys must be UCP version dates (YYYY-MM-DD), "%s" given.', $key));
 
-        new ProtocolConfig('https://shop.example', externalSupportedVersions: ['2026_04_08' => 'https://old.shop.example']);
+        new ProtocolConfig('https://shop.example', externalSupportedVersions: [$key => 'https://old.shop.example']);
     }
 
     #[Test]
     public function itRefusesAnEmptyExternalProfileUri(): void
     {
         $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('ProtocolConfig::$externalSupportedVersions["2026-04-08"] must not be empty.');
 
         new ProtocolConfig('https://shop.example', externalSupportedVersions: ['2026-04-08' => '']);
     }
