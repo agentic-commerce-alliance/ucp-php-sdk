@@ -36,6 +36,7 @@ final readonly class DemoCardPaymentHandler implements PaymentHandlerInterface
                 'supported_networks' => ['visa', 'mastercard', 'amex'],
                 'supports_3ds2' => true,
             ],
+            availableInstruments: [['type' => 'card']],
         );
     }
 

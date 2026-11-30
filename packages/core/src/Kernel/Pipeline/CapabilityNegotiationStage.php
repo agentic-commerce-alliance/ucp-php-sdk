@@ -17,8 +17,13 @@ use Ucp\Sdk\Service\ProfileBuilderInterface;
 
 /**
  * Intersects what this business serves with what the calling platform declared, and hands the
- * result to the response: `ucp.capabilities` carries the negotiated versions and
- * `ucp.payment_handlers` the handlers both sides share.
+ * negotiated versions to the response as `ucp.capabilities`.
+ *
+ * It leaves `ucp.payment_handlers` alone. The spec's intersection algorithm covers capabilities
+ * only; a business advertises its handlers, and a response carries the runtime configuration
+ * resolved for that request (`payment_handler.json#/$defs/response_schema`), which the envelope
+ * assembler takes from `PaymentHandlerSourceInterface`. Dropping every handler the platform's
+ * profile does not list would empty the map for any platform that lists none.
  *
  * An operation whose own capability did not survive the intersection is
  * `capabilities_incompatible`, a business outcome the kernel renders as HTTP 200 with
@@ -70,18 +75,8 @@ final class CapabilityNegotiationStage implements PipelineStageInterface
             );
         }
 
-        $handlers = [];
-
-        foreach ($result->paymentHandlers as $name => $entries) {
-            foreach ($entries as $entry) {
-                $handlers[$name][] = $entry->toArray();
-            }
-        }
-
         return $next(
-            $context
-                ->withAttribute(RequestContext::ATTR_NEGOTIATED_CAPABILITIES, new JsonObject($result->responseCapabilities($root)))
-                ->withAttribute(RequestContext::ATTR_PAYMENT_HANDLERS, new JsonObject($handlers)),
+            $context->withAttribute(RequestContext::ATTR_NEGOTIATED_CAPABILITIES, new JsonObject($result->responseCapabilities($root))),
         );
     }
 }

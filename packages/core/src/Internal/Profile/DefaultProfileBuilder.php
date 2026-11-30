@@ -6,13 +6,16 @@ namespace Ucp\Sdk\Internal\Profile;
 
 use Ucp\Sdk\Config\RuntimeConfig;
 use Ucp\Sdk\Domain\Common\JsonObject;
+use Ucp\Sdk\Domain\Http\HttpRequest;
 use Ucp\Sdk\Domain\Profile\BusinessProfile;
 use Ucp\Sdk\Domain\Profile\ProfileEntity;
 use Ucp\Sdk\Domain\Security\AgentKeyDirectory;
 use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Kernel\Operation\OperationRegistry;
+use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Protocol\ProtocolPackInterface;
+use Ucp\Sdk\Provider\PaymentHandlerInterface;
 use Ucp\Sdk\Service\ProfileBuilderInterface;
 
 /**
@@ -35,9 +38,10 @@ final readonly class DefaultProfileBuilder implements ProfileBuilderInterface
     ];
 
     /**
-     * @param array<string, list<ProfileEntity>> $paymentHandlers the handlers this business advertises; supplied by the host integration
+     * @param iterable<PaymentHandlerInterface> $paymentHandlers the handlers this business accepts; each one's
+     *                                                           descriptor becomes its `business_schema` entry
      */
-    public function __construct(private OperationRegistry $operations, private array $paymentHandlers = [])
+    public function __construct(private OperationRegistry $operations, private iterable $paymentHandlers = [])
     {
     }
 
@@ -64,10 +68,55 @@ final readonly class DefaultProfileBuilder implements ProfileBuilderInterface
             $version->value,
             [self::SERVICE => $this->services($config, $pack, $base)],
             $this->capabilities($config, $pack),
-            $this->paymentHandlers,
+            $this->paymentHandlers($config, $pack, $base),
             $supported,
             $keys,
         );
+    }
+
+    /**
+     * Asks every handler for the descriptor it publishes in discovery.
+     *
+     * A profile is not built for a request, so the handlers see a context for a `GET` of the
+     * profile itself: no cart, no buyer, no platform. A handler that filters on checkout context
+     * does that on the checkout response, where the envelope assembler asks it again.
+     *
+     * @return array<string, list<ProfileEntity>>
+     */
+    private function paymentHandlers(RuntimeConfig $config, ProtocolPackInterface $pack, string $base): array
+    {
+        $version = $pack->version();
+        $path = $version === $config->protocol->primaryVersion ? '/.well-known/ucp' : '/.well-known/ucp/' . $version->value;
+        $context = new RequestContext(
+            Transport::Rest,
+            new HttpRequest('GET', $base . $path),
+            $config,
+            'profile',
+            $version,
+            $pack,
+        );
+
+        $entries = [];
+
+        foreach ($this->paymentHandlers as $handler) {
+            $descriptor = $handler->descriptor($context);
+
+            if ($descriptor === null) {
+                continue;
+            }
+
+            $entries[$descriptor->name][] = new ProfileEntity(
+                $descriptor->name,
+                $descriptor->version,
+                $descriptor->id,
+                $descriptor->spec,
+                $descriptor->schema,
+                $descriptor->config !== [] ? new JsonObject($descriptor->config) : null,
+                members: $descriptor->availableInstruments !== [] ? ['available_instruments' => $descriptor->availableInstruments] : [],
+            );
+        }
+
+        return $entries;
     }
 
     /**
