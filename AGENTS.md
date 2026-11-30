@@ -46,6 +46,13 @@ consume the SDK.
 - Default OAuth state is security-sensitive SDK state. Codes are hashed, refresh tokens are encrypted, and cleanup is expected.
 - Default webhook publishing requires an active signing key already present in storage. Do not reintroduce lazy key generation on the publish path.
 - SDK-local canonical JSON (RFC 8785) is produced by `Ucp\Sdk\Security\JcsCanonicalizer`.
+- `packages/core/resources/schema/pinned/<version>` is the single source of truth for UCP schemas:
+  a byte-for-byte copy of the upstream release tag's `source/` tree, written only by
+  `scripts/sync-ucp-schemas.sh <version>` and checked weekly against its tag by
+  `tools/check-spec-drift.php`. Do not hand-edit it, and do not commit derived or flattened copies
+  of it next to it.
+- The upstream conformance suite (`Universal-Commerce-Protocol/conformance`) is no longer run here.
+  Do not reintroduce it or a second merchant stack for it; the conformance agent is the oracle.
 - Keep generic REST, A2A, embedded, and MCP profile support on the shared
   operation/capability layer. Platform-specific proxies, tools, authentication,
   and storage stay in downstream integrations.
@@ -258,18 +265,12 @@ the pass from registering that module.
 
 Layers 1 and 2 -- `composer qa` and the cross-slice invariants -- were fully green while this SDK
 emitted signatures no conformant peer could verify. They cannot catch that class of defect, because
-they ask our code about our code. Two external oracles exist and both are worth running before
-claiming a protocol change works.
-
-**The upstream conformance suite** (`Universal-Commerce-Protocol/conformance`, pinned by SHA in
-`.conformance-version`) drives shopping journeys against a live merchant. See
-[docs/conformance.md](docs/conformance.md). It cannot cover signature enforcement: it sends
-`request-signature: test` and its fixture has no slot for a signing key
-([conformance#105](https://github.com/Universal-Commerce-Protocol/conformance/issues/105)).
+they ask our code about our code. One external oracle is run here, and it is the bar before
+claiming a protocol change works; see [docs/conformance.md](docs/conformance.md).
 
 **[`shopware/ucp-conformance-agent`](https://github.com/shopware/ucp-conformance-agent)** derives
 its signer and its assertions from the published spec rather than from any server, and grades
-MUST/SHOULD/MAY. It is the stronger oracle for anything signature- or profile-shaped. CI runs it
+MUST/SHOULD/MAY, including signatures and profiles. CI runs it
 as the blocking `conformance-agent` job: grade **A** on every supported release against the HTTPS
 merchant stack, at the commit in `.conformance-agent-version` plus the patches in
 `docs/upstream/conformance-agent/`. The same run locally (the repository is private, so clone it

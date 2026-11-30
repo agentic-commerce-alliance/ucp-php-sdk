@@ -4,7 +4,8 @@ This folder holds small helper shell scripts.
 
 ## Current Scripts
 
-- `sync-ucp-schemas.sh` is an instructional helper, not a full sync pipeline
+- `sync-ucp-schemas.sh` mirrors one upstream release tag into `pinned/<version>`
+- `run-conformance-agent.sh` grades a business with the conformance agent, the one external oracle
 - `bc-check.sh` and `comment-bc-since-release.sh` run and report the backward-compatibility check
 - `require-check.sh` finds dependencies a published package uses but does not declare
 - `run-infection.sh` is the single funnel every mutation entry point execs into
@@ -15,9 +16,8 @@ See [README.md](README.md) for what each one does and why it exists.
 
 ## Important Decisions
 
-- The repo commits pinned schema snapshots and generated runtime artifacts
+- `packages/core/resources/schema/pinned/<version>` is the single schema source; nothing is generated from it
 - Runtime code must not depend on upstream schema tools
-- Schema sync work should run inside the repo Docker container
 - The container ships no `php.ini`, so per-tool ini settings belong on the `php -d` invocation in the
   script that runs that tool, not in a `conf.d/*.ini` in the image. A repo-wide ceiling would raise
   it for phpunit, cs-fixer and pdepend too, which all pass at the `128M` default today — masking the

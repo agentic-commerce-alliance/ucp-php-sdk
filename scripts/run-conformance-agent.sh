@@ -3,11 +3,9 @@
 # Grades a business with shopware/ucp-conformance-agent, once per UCP release, and fails unless
 # every release grades A.
 #
-# The second of the two external oracles (see *External Validation* in AGENTS.md). The upstream
-# suite in run-conformance.sh cannot cover signatures: it sends `request-signature: test` and has
-# no slot for a signing key. This agent signs every request with its own keys, publishes its own
-# profile, and derives each assertion from the text of the negotiated release rather than from
-# any server, so it is the oracle for anything signature- or profile-shaped.
+# The one external oracle (see *External Validation* in AGENTS.md and docs/conformance.md). The
+# agent signs every request with its own keys, publishes its own profile, and derives each
+# assertion from the text of the negotiated release rather than from any server.
 #
 # Built for the `conformance-agent` compose service, which runs it against the HTTPS merchant
 # stack (`merchant-https`, Caddy with its internal CA). Every endpoint is an environment variable,

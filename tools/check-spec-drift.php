@@ -6,8 +6,8 @@ declare(strict_types=1);
  * Notices that upstream moved, which nothing else in this repository does.
  *
  * The `2026-08-25` release sat unnoticed for weeks. Every gate here answers "is this repository
- * self-consistent", and the answer stayed yes the whole time -- the pinned schemas matched the
- * generated ones, the tests passed, and the protocol had moved on without us. This is the check
+ * self-consistent", and the answer stayed yes the whole time -- the tests passed against the pinned
+ * schemas, and the protocol had moved on without us. This is the check
  * whose question is about the outside world.
  *
  * Two independent things can drift, and they need different answers:
@@ -18,23 +18,20 @@ declare(strict_types=1);
  *
  * The second is the quieter and worse one, which is why it is checked rather than assumed.
  *
- * Four upstreams are tracked: the specification itself, and the three tools this repository pins
- * to judge itself against it -- the schema validator, the conformance suite and the conformance
- * agent. A tool that moved on is drift as much as a protocol release is, because a pinned oracle
+ * Three upstreams are tracked: the specification itself, and the two tools this repository pins
+ * to judge itself against it -- the schema validator and the conformance agent. A tool that moved on is drift as much as a protocol release is, because a pinned oracle
  * that upstream has since corrected keeps grading us by the old answer.
  */
 const REPO_UCP = 'Universal-Commerce-Protocol/ucp';
 const REPO_SCHEMA = 'Universal-Commerce-Protocol/ucp-schema';
-const REPO_CONFORMANCE = 'Universal-Commerce-Protocol/conformance';
 const REPO_AGENT = 'shopware/ucp-conformance-agent';
 
 /**
  * Pin file => [repository, what it is, where to read before bumping]. A pin is either a commit
- * SHA (upstream publishes no tags, as with the conformance suite) or a release tag.
+ * SHA (as with the conformance agent) or a release tag.
  */
 const PINS = [
     '.ucp-schema-version' => [REPO_SCHEMA, 'The `ucp-schema` CLI', 'Bump it once `scripts/validate-golden-fixtures.sh` passes against the new release.'],
-    '.conformance-version' => [REPO_CONFORMANCE, 'The conformance suite', 'See `docs/conformance.md` before bumping.'],
     '.conformance-agent-version' => [REPO_AGENT, 'The conformance agent', 'See *External Validation* in `AGENTS.md` before bumping.'],
 ];
 
@@ -221,9 +218,10 @@ function printNotes(array $notes): void
 /**
  * The check nothing else performs: is the pinned copy still what the tag serves?
  *
- * `composer sync:verify` proves the generated schemas follow from the pinned copy. It cannot
- * prove the pinned copy still follows from upstream, because it never looks upstream. A retag
- * would leave both green while the artifacts describe a specification that no longer exists.
+ * `pinned/<version>` is the single source of truth for every schema the SDK reads, and
+ * `scripts/sync-ucp-schemas.sh` writes it as a byte-for-byte copy of the tag's `source/` tree.
+ * Nothing in CI looks upstream except this check, so a retag would otherwise leave every gate
+ * green while the pinned copy describes a specification that no longer exists.
  *
  * @return list<string>
  */

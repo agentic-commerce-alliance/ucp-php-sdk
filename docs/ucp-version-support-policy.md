@@ -206,6 +206,6 @@ What remains true from the 0.0.x analysis: the upstream conformance suite takes 
 ## Related
 
 - [ucp-2026-08-25-upgrade.md](ucp-2026-08-25-upgrade.md) — the bump this policy grew out of
-- [conformance.md](conformance.md) — the upstream suite and its single `ucp_version`
+- [conformance.md](conformance.md) — the conformance agent, run once per served version
 - [release-process.md](release-process.md) — how a version bump is released
 - `SwagAgenticCommerce/docs/ucp-version-support.md` — the plugin-side note for integrators
