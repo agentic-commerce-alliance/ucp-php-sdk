@@ -27,12 +27,12 @@ use Ucp\Sdk\Domain\Checkout\PaymentInstrument;
 use Ucp\Sdk\Domain\Checkout\PaymentInstrumentDisplay;
 use Ucp\Sdk\Domain\Checkout\PaymentSchedule;
 use Ucp\Sdk\Domain\Checkout\PaymentTerm;
-use Ucp\Sdk\Domain\Checkout\PostalAddress;
 use Ucp\Sdk\Domain\Checkout\Total;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Kernel\Operation\OperationDefinition;
 use Ucp\Sdk\Module\CheckoutModule;
+use Ucp\Sdk\Protocol\Version\Checkout\AbstractCheckoutCodec;
 use Ucp\Sdk\Protocol\Version\Checkout\CheckoutBuyerReader;
 use Ucp\Sdk\Protocol\Version\Checkout\CheckoutBuyerWriter;
 use Ucp\Sdk\Protocol\Version\Checkout\CheckoutPaymentReader;
@@ -52,6 +52,7 @@ use Ucp\Sdk\Tests\Support\PinnedSchema;
  * validated against the pinned upstream schema of the version, so the writer is judged by the
  * published contract and not by our reader.
  */
+#[CoversClass(AbstractCheckoutCodec::class)]
 #[CoversClass(Codec20260825::class)]
 #[CoversClass(Codec20260408::class)]
 #[CoversClass(CheckoutRequestReader::class)]
@@ -331,14 +332,16 @@ final class CheckoutCodecTest extends TestCase
 
         self::assertInstanceOf(CheckoutUpdateCommand::class, $new);
         self::assertInstanceOf(CheckoutUpdateCommand::class, $old);
-        self::assertSame('net30', $new->payment?->selectedTermId);
-        self::assertSame(700, $new->payment?->instruments[0]->amount);
-        self::assertNull($old->payment?->selectedTermId);
+        self::assertNotNull($new->payment);
+        self::assertNotNull($old->payment);
+        self::assertSame('net30', $new->payment->selectedTermId);
+        self::assertSame(700, $new->payment->instruments[0]->amount);
+        self::assertNull($old->payment->selectedTermId);
         self::assertNull($old->payment->instruments[0]->amount);
     }
 
     /**
-     * @return iterable<string, array{string, array<string, mixed>, string}>
+     * @return iterable<string, array{array<string, mixed>, string}>
      */
     public static function invalidCreates(): iterable
     {
@@ -439,7 +442,6 @@ final class CheckoutCodecTest extends TestCase
             $this->decode($version, $operation, $payload);
         } catch (UcpProtocolException $exception) {
             self::assertSame(ProtocolErrorCode::InvalidRequest, $exception->errorCode);
-            self::assertIsArray($exception->details);
             self::assertSame($path, $exception->details[0]['path'] ?? null, $version . ': ' . $exception->getMessage());
 
             return;

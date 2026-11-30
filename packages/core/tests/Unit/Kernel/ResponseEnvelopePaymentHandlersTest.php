@@ -106,7 +106,9 @@ final class ResponseEnvelopePaymentHandlersTest extends TestCase
         $first->expects(self::once())->method('seal')->with($this->checkout, self::callback(static fn (array $envelope): bool => isset($envelope['ucp'], $envelope['id']) && ! isset($envelope['sealed'])), $this->context)->willReturnCallback(static fn (OperationDefinition $operation, array $envelope): array => $envelope + ['sealed' => ['first']]);
         $second = $this->createMock(ResponseSealerInterface::class);
         $second->expects(self::once())->method('seal')->with($this->checkout, self::callback(static fn (array $envelope): bool => ($envelope['sealed'] ?? null) === ['first']), $this->context)->willReturnCallback(static function (OperationDefinition $operation, array $envelope): array {
-            $envelope['sealed'][] = 'second';
+            $sealed = is_array($envelope['sealed'] ?? null) ? $envelope['sealed'] : [];
+            $sealed[] = 'second';
+            $envelope['sealed'] = $sealed;
 
             return $envelope;
         });

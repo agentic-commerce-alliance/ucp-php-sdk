@@ -35,16 +35,17 @@ final readonly class CheckoutRequestReader
     {
         $body = WireInput::object($payload, '');
         $cartId = WireInput::optString($body, 'cart_id', '');
+        [$buyer, $context, $signals, $attribution, $payment, $extensions] = $this->envelopeFields($body);
 
         return new CheckoutCreateCommand(
             $this->lineItems($body, $cartId === null),
             $cartId,
-            $this->buyers->read($body, ''),
-            WireInput::optObject($body, 'context', ''),
-            WireInput::optObject($body, 'signals', ''),
-            WireInput::optObject($body, 'attribution', ''),
-            $this->payments->read($body, false),
-            $this->extensions($body, ['cart_id', 'ap2']),
+            $buyer,
+            $context,
+            $signals,
+            $attribution,
+            $payment,
+            $extensions,
         );
     }
 
@@ -56,17 +57,35 @@ final readonly class CheckoutRequestReader
     public function update(array $payload): CheckoutUpdateCommand
     {
         $body = WireInput::object($payload, '');
+        [$buyer, $context, $signals, $attribution, $payment, $extensions] = $this->envelopeFields($body);
 
         return new CheckoutUpdateCommand(
             WireInput::optString($body, 'id', '') ?? '',
             $this->lineItems($body, true),
+            $buyer,
+            $context,
+            $signals,
+            $attribution,
+            $payment,
+            $extensions,
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     *
+     * @return array{?\Ucp\Sdk\Domain\Checkout\Buyer, ?array<string, mixed>, ?array<string, mixed>, ?array<string, mixed>, ?\Ucp\Sdk\Domain\Checkout\Payment, array<string, mixed>}
+     */
+    private function envelopeFields(array $body): array
+    {
+        return [
             $this->buyers->read($body, ''),
             WireInput::optObject($body, 'context', ''),
             WireInput::optObject($body, 'signals', ''),
             WireInput::optObject($body, 'attribution', ''),
             $this->payments->read($body, false),
             $this->extensions($body, ['cart_id', 'ap2']),
-        );
+        ];
     }
 
     /**

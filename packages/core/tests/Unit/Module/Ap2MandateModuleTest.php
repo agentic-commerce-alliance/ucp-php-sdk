@@ -13,6 +13,7 @@ use Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand;
 use Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand;
 use Ucp\Sdk\Domain\Checkout\Payment;
 use Ucp\Sdk\Domain\Checkout\PaymentInstrument;
+use Ucp\Sdk\Domain\Common\JsonObject;
 use Ucp\Sdk\Domain\Http\HttpRequest;
 use Ucp\Sdk\Domain\Security\ManagedSigningKey;
 use Ucp\Sdk\Domain\Security\MandateVerificationResult;
@@ -23,7 +24,6 @@ use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
 use Ucp\Sdk\Error\BusinessOutcomeException;
 use Ucp\Sdk\Error\MessageSeverity;
-use Ucp\Sdk\Domain\Common\JsonObject;
 use Ucp\Sdk\Kernel\Operation\OperationCall;
 use Ucp\Sdk\Kernel\Operation\OperationDefinition;
 use Ucp\Sdk\Kernel\RequestContext;
@@ -63,7 +63,7 @@ final class Ap2MandateModuleTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->fixture = json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/Fixtures/Checkout/ap2-checkout-mandate.json'), true, flags: JSON_THROW_ON_ERROR);
+        $this->fixture = $this->arr(json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/Fixtures/Checkout/ap2-checkout-mandate.json'), true, flags: JSON_THROW_ON_ERROR));
         $this->now = $this->int($this->fixture['minted_at']);
         $this->platformKeys = [PublicSigningKey::fromJwk($this->arr($this->fixture['platform_jwk']))];
         $this->businessKeys = [PublicSigningKey::fromJwk($this->arr($this->fixture['business_jwk']))];
@@ -181,7 +181,11 @@ final class Ap2MandateModuleTest extends TestCase
     public function itRefusesAGenuineMandateForOtherLineItems(): void
     {
         $session = $this->session();
-        $session['line_items'][0]['quantity'] = 5;
+        $lineItems = is_array($session['line_items'] ?? null) ? $session['line_items'] : [];
+        $first = $this->arr($lineItems[0] ?? null);
+        $first['quantity'] = 5;
+        $lineItems[0] = $first;
+        $session['line_items'] = $lineItems;
 
         $exception = $this->assertRefused('mandate_scope_mismatch', MessageSeverity::Unrecoverable, fn () => $this->module()->guard($this->complete('valid'), $session, $this->context));
 
@@ -249,7 +253,9 @@ final class Ap2MandateModuleTest extends TestCase
         $sealed = $this->arr($this->fixture['sealed_response']);
         $body = $this->arr($sealed['body']);
         // The assembler holds the empty handler map as a JsonObject; decoded JSON would lose it as [].
-        $body['ucp']['payment_handlers'] = JsonObject::empty();
+        $ucp = $this->arr($body['ucp'] ?? null);
+        $ucp['payment_handlers'] = JsonObject::empty();
+        $body['ucp'] = $ucp;
         $definition = new OperationDefinition('get_checkout', UcpCapability::Checkout->value, 'GET', '/checkout-sessions/{id}');
 
         $result = $this->module()->seal($definition, $body, $this->context);
@@ -363,8 +369,13 @@ final class Ap2MandateModuleTest extends TestCase
     private function arr(mixed $value): array
     {
         self::assertIsArray($value);
+        $result = [];
 
-        return $value;
+        foreach ($value as $key => $item) {
+            $result[(string) $key] = $item;
+        }
+
+        return $result;
     }
 
     private function str(mixed $value): string

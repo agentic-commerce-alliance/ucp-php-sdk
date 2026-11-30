@@ -140,7 +140,6 @@ final class TokenizationModuleTest extends TestCase
             self::fail('Expected the request to be refused.');
         } catch (UcpProtocolException $exception) {
             self::assertSame(ProtocolErrorCode::InvalidRequest, $exception->errorCode);
-            self::assertIsArray($exception->details);
             self::assertSame($path, $exception->details[0]['path'] ?? null);
         }
     }

@@ -6,6 +6,7 @@ namespace Ucp\Sdk\Tests\Unit\Module;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Ucp\Sdk\Config\RuntimeConfig;
 use Ucp\Sdk\Domain\Checkout\Checkout;
@@ -32,6 +33,7 @@ use Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface;
 #[CoversClass(CheckoutModule::class)]
 final class CheckoutModuleTest extends TestCase
 {
+    /** @var CheckoutProviderInterface&MockObject */
     private CheckoutProviderInterface $provider;
 
     private RequestContext $context;
@@ -135,7 +137,6 @@ final class CheckoutModuleTest extends TestCase
             self::fail('Expected a protocol exception.');
         } catch (UcpProtocolException $exception) {
             self::assertSame(ProtocolErrorCode::InvalidRequest, $exception->errorCode);
-            self::assertIsArray($exception->details);
             self::assertSame('/id', $exception->details[0]['path'] ?? null);
         }
     }
