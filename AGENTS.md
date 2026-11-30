@@ -392,7 +392,9 @@ checked out on the host is what the lane runs, and the SDK is never edited insid
   `CoreComposerDependencySurfaceTest` asserts it rather than trusting it: phpseclib was the last
   runtime package, and it turned a routine Dependabot constraint bump into a red pipeline the day
   its 4.0 renamed its root namespace (#130). Reach for `ext-openssl` before a package.
-- Mutation report and gate: `docker compose run --rm php composer mutation`
+- Mutation report and gate: `docker compose run --rm php composer mutation`. Not part of `composer qa`:
+  pull requests run `mutation:changed` against their base branch, and `.github/workflows/mutation.yml`
+  runs `mutation:gate`, `mutation:security` and `mutation:full` weekly and opens an issue when one fails.
 - Local diff-based mutation run: `docker compose run --rm php composer mutation:changed`
 - Explicit mutation gate target: `docker compose run --rm php composer mutation:gate`
 - Full broad mutation run: `docker compose run --rm php composer mutation:full`
@@ -402,7 +404,7 @@ Dead-code rules:
 - Do not treat public SDK namespaces as dead just because the repo does not use them directly.
 - Hard gates focus on `Ucp\Sdk\Internal`, bundle bridge code, runtime commands and controllers, and the realistic merchant example.
 - The allowlist for internal reference scanning lives in [tools/internal-class-allowlist.php](tools/internal-class-allowlist.php).
-- The default mutation gate is intentionally fast. It targets protocol-critical classes first instead of the wider runtime tree while keeping a hard floor of `79%` MSI and `79%` covered MSI.
+- The default mutation gate (`composer mutation`, alias `mutation:protocol`) is intentionally fast. It targets the protocol-critical kernel (`packages/core/src/Kernel` and `packages/core/src/Internal`) instead of the wider runtime tree, with a hard floor of `80%` MSI and `80%` covered MSI. `composer mutation:security` covers `packages/core/src/Security` at `85%`.
 - Local mutation runs default to `7` Infection workers through `MUTATION_THREADS`. CI and release workflows pin `MUTATION_THREADS=4`, matching the runner's 4 vCPUs. Over-subscribing is not merely slower: Infection counts a timed-out mutant as detected, so it inflates the MSI the gate enforces.
 - `MUTATION_THREADS` and `MUTATION_BASE` reach the container only because `docker-compose.yml` declares them in its `environment:` map. Compose does not forward host variables it has not been told about, so a workflow `env:` entry without a matching line there is silently ignored — which is how the `4` pin read as true in four documents while CI ran `7`.
 - `scripts/run-infection.sh` runs Infection with `-d memory_limit=512M`. The container ships no `php.ini`, so the compiled-in `128M` default would otherwise apply, and Infection's teardown hands the whole mutant `tmpDir` to Symfony's `Filesystem::remove()` — a 96MB spike for 4000 mutant directories, landing *after* the sweep has produced its verdict. The full sweep was peaking at exactly `128M`, so teardown turned a passing sweep into `exit 255` at random. The limit is finite rather than `-1` so that a real leak still fails as a PHP fatal naming a file and line.

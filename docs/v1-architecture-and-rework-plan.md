@@ -571,7 +571,7 @@ flowchart BT
   - Line coverage gate on internal/runtime namespaces: **≥ 90%** (recalibrated once Wave 5 merges — never calibrated on a single branch).
   - `mutation:security` (RFC 9421, digests, JWK, URL safety, AP2 SD-JWT): **≥ 85% MSI / ≥ 85% Covered MSI** (`MUTATION_THREADS=4` in CI).
   - `mutation:protocol` (negotiation, idempotency, pipeline stages, error catalog): **≥ 80% MSI / ≥ 80% Covered MSI**.
-  - `mutation:changed` fast local/PR feedback loop; `mutation:full` on `main` pushes.
+  - `mutation:changed` on pull requests; `mutation:protocol`, `mutation:security` and `mutation:full` weekly, opening an issue on failure (decision G5).
 
 ### Tier 3 — External Black-Box Conformance Oracles (THE PROOF!)
 
@@ -675,7 +675,7 @@ flowchart TD
 
 ---
 
-## 8. Subagent Handoff Packets (`H01`–`H13`)
+## 8. Subagent Handoff Packets (`H01`–`H14`)
 
 Each handoff below is a **self-contained brief** that can be assigned directly to a subagent in its own git worktree.
 
@@ -1012,6 +1012,19 @@ Each handoff below is a **self-contained brief** that can be assigned directly t
   - Following `docs/getting-started.md` verbatim boots a passing merchant.
 
 ---
+
+### Handoff `H14` — Architecture Rules with `phpat`
+
+- **Wave:** 5 (After `H12`; any time before the `1.0.0` tag)
+- **Depends on:** `H12`
+- **Owned Paths:**
+  - `phpstan.neon.dist`, `tests/Architecture/*` (or `packages/*/tests/Architecture/*`), `composer.json` (`require-dev`)
+- **Deliverables:**
+  1. Add `carlosas/phpat` (a PHPStan extension; `0.12.x` requires `phpstan/phpstan ^2.1`) so the rules run inside `composer phpstan` with no new CI step.
+  2. Encode the v1 layering as rules, starting with: `packages/core` depends on nothing outside `Ucp\Sdk` and PHP itself; `Enum` and `Event` depend only on `Enum`; no stable namespace (`Config`, `Domain`, `Enum`, `Error`, `Event`, `Provider`, `Repository`, `Service`) depends on `Kernel\Pipeline` or `Module`; `Protocol\Version\<v>` packs do not depend on each other; only the bundle's `Bridge`, `Controller` and DI layer touch `Symfony\Component\HttpFoundation`.
+  3. Decide the two existing exceptions explicitly instead of by blanket rule: stable code using `Internal` helpers in method bodies (`Config/*` → `Internal\Config\ConfigAssert`; `Error/*ErrorRenderer` → `Internal\Json`, `Internal\ErrorMessages`), and the `Domain` ↔ `Error` import cycle.
+- **Acceptance Criteria:**
+  - `composer phpstan` is green with the rules on, and a planted violation of each rule fails it.
 
 ## 9. Phase 2: Seamless Shopware Integration Blueprint (`SwagAgenticCommerce`)
 

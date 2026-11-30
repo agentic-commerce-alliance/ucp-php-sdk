@@ -106,6 +106,9 @@
         "mutation:gate": [
             "@mutation"
         ],
+        "mutation:protocol": [
+            "@mutation"
+        ],
         "mutation:security": [
             "@reports:prepare",
             "Composer\\Config::disableProcessTimeout",
@@ -127,7 +130,6 @@
             "@sync:verify",
             "@test",
             "@coverage:gate",
-            "@mutation:gate",
             "@public-api:check",
             "@metrics:pdepend",
             "@complexity:gate"

@@ -10,13 +10,39 @@ parameters:
         - packages/symfony-bundle/tests
     tmpDir: var/phpstan-dead-code
     treatPhpDocTypesAsCertain: true
-    # RELAXED for the v1 foundation (H01): the tree holds contracts, enums and value objects whose
-    # consumers land in later handoffs, so everything outside the tests reads as unreachable.
-    # Reinstate the strict gate once the runtime lands (H12) by deleting this block.
+    # Every rule is on (the H01 foundation switched three of them off; H12 reinstated them). What
+    # is ignored below is ignored by location, for one of two reasons, and phpstan's unmatched-ignore
+    # check fails the gate if an entry stops being needed.
     ignoreErrors:
-        -
-            identifier: shipmonk.deadMethod
-        -
-            identifier: shipmonk.deadEnumCase
+        # The published surface. Adopters construct these DTOs and read their properties, match
+        # these enum cases, and implement or call these interfaces; nothing in this repository has
+        # to. See "Dead-code rules" in AGENTS.md.
         -
             identifier: shipmonk.deadProperty.neverRead
+            path: packages/core/src/Domain/*
+        -
+            identifier: shipmonk.deadEnumCase
+            paths:
+                - packages/core/src/Domain/*
+                - packages/core/src/Enum/*
+                - packages/core/src/Error/*
+        -
+            identifier: shipmonk.deadMethod
+            paths:
+                - packages/core/src/Domain/*
+                - packages/core/src/Provider/*
+                - packages/core/src/Repository/*
+                - packages/core/src/Service/*
+                - packages/core/src/Protocol/ProtocolPackInterface.php
+        # Reached through the router and the service container, neither of which shipmonk reads:
+        # the bundle registers its services with `new Definition(...)` and its routes in
+        # Resources/config/routes.php.
+        -
+            identifier: shipmonk.deadMethod
+            path: packages/symfony-bundle/src/Controller/*
+        -
+            identifier: shipmonk.deadMethod
+            message: '#^Unused .+::__construct$#'
+            paths:
+                - packages/symfony-bundle/src/Bridge/*
+                - packages/symfony-bundle/tests/*

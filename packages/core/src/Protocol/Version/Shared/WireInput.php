@@ -78,18 +78,6 @@ final class WireInput
 
     /**
      * @param array<array-key, mixed> $data
-     */
-    public static function optionalBool(array $data, string $key, string $path): ?bool
-    {
-        if (! array_key_exists($key, $data)) {
-            return null;
-        }
-
-        return is_bool($data[$key]) ? $data[$key] : throw self::invalid($path . $key, 'a boolean');
-    }
-
-    /**
-     * @param array<array-key, mixed> $data
      *
      * @return list<mixed>
      */

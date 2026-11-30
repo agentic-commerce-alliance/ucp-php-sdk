@@ -133,12 +133,6 @@ if ($enforceTargets) {
             continue;
         }
 
-        // v1 reset (H01): a group with no statements has nothing to measure yet. The Internal
-        // and bundle runtime trees are empty until H02+ land; H12 recalibrates the targets.
-        if ($group['total_statements'] === 0) {
-            continue;
-        }
-
         if ($group['coverage'] < $group['target']) {
             $failedGroups[] = sprintf(
                 '%s is below target: %.2f%% < %.2f%%',
