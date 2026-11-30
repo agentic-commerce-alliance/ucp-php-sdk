@@ -16,9 +16,14 @@ That means the hard dead-code gates focus on:
 
 - `packages/core/src/Internal`
 - `packages/symfony-bundle/src/Bridge`
-- `packages/symfony-bundle/src/EventListener`
-- Symfony runtime concrete classes such as commands and controllers
+- `packages/symfony-bundle/src/Command`
+- `packages/symfony-bundle/src/Controller`
 - the realistic merchant example app
+
+The 0.0.x `packages/symfony-bundle/src/EventListener` directory no longer exists: v1 moved that work
+into kernel pipeline stages in `packages/core/src/Kernel/Pipeline`. The scanner in
+`tools/InternalClassReferenceScanner.php` still lists the path and skips it because the directory
+is missing.
 
 ## Main Commands
 

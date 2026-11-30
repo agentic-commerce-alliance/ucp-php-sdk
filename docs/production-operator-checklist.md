@@ -56,11 +56,14 @@ docker compose run --rm php php bin/console ucp:storage:cleanup
 - Treat `408`, `425`, `429`, and `5xx` responses as retryable unless the host integration documents a stricter policy.
 - Confirm webhook dispatch uses the correct active signing key for the tenant or deployment.
 
-## AP2 Boundary
+## AP2 Mandates
 
-- Treat AP2 merchant authorization as unsupported by default in the shared SDK.
-- Do not claim full AP2 credential-stack support unless a host app, platform plugin, or separate package replaces the default unsupported verifier.
-- Document AP2-related integration support in the platform-specific package, not in the shared SDK.
+- AP2 runs only when the host registers a `Provider\Extension\CheckoutAp2KeysInterface` service. The bundle then wires `Ap2MandateModule`, which signs `ap2.merchant_authorization` on checkout responses and verifies the SD-JWT checkout mandate, its key binding, and the business's own authorization before `complete_checkout`. See [security-model.md](security-model.md#ap2-mandates).
+- Make sure `signingKey()` returns the tenant's active key and `businessKeys()` includes retired keys still in their grace period, or mandates signed against a recently rotated key stop verifying.
+- `security.ap2_enabled` is not read by any SDK code. Do not rely on it to switch AP2 on or off.
+- The payment mandate at `payment.instruments[*].credential.token` is not verified by the SDK. Leave it to the payment handler or PSP, or register a `Provider\Extension\PaymentMandateVerifierInterface`.
+- The bundle does not check the key binding `aud`. Define `Ap2MandateModule` yourself with an audience if your deployment needs it.
+- The SDK does not resolve trust anchors for mandate issuers. Document AP2 trust decisions in the platform-specific package.
 
 ## Alpha And Release Caveats
 
