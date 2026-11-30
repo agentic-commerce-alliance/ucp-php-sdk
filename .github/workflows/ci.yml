@@ -67,6 +67,69 @@ jobs:
       - name: Run security mutation gate
         if: matrix.php == '8.2'
         run: docker compose run --rm php sh scripts/run-composer-in-ci.sh mutation:security
+  # The additive schema bootstrap and every DBAL repository, run against the databases the SDK
+  # claims to support. SQLite alone cannot show a MySQL key-length or a PostgreSQL identifier
+  # problem, which is how the host column of #260 got dropped unnoticed.
+  #
+  # A DSN that is set but unreachable FAILS the test rather than skipping it, and
+  # UCP_STORAGE_REQUIRE_PLATFORMS makes a missing DSN fail too, so this job cannot go green
+  # by running SQLite three times.
+  storage-platforms:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ucp
+          MYSQL_DATABASE: ucp
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pucp"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: ucp
+          MARIADB_DATABASE: ucp
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ucp
+          POSTGRES_DB: ucp
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      UCP_STORAGE_MYSQL_DSN: mysql://root:ucp@127.0.0.1:3306/ucp
+      UCP_STORAGE_MARIADB_DSN: mariadb://root:ucp@127.0.0.1:3307/ucp
+      UCP_STORAGE_POSTGRES_DSN: postgres://postgres:ucp@127.0.0.1:5432/ucp
+      UCP_STORAGE_REQUIRE_PLATFORMS: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_sqlite, pdo_mysql, pdo_pgsql, openssl
+          coverage: none
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+      - name: Run the storage portability tests on every platform
+        run: composer test:storage-platforms
   # Two questions, and only one of them belongs to a pull request:
   #
   #   * does THIS pull request break compatibility?     -> blocking, baseline = target branch

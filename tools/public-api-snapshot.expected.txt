@@ -129,6 +129,72 @@ enum Ucp\Sdk\Enum\VersionNegotiationOutcome
   - static cases(): array
   - static from(string|int $value): static
   - static tryFrom(string|int $value): ?static
+interface Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface
+  - delete(string $uri, ?string $tenantId = null): bool
+  - find(string $uri, ?string $tenantId = null): ?Ucp\Sdk\Repository\Record\CachedDocument
+  - purgeExpired(int $olderThanUnixTimestamp): void
+  - save(Ucp\Sdk\Repository\Record\CachedDocument $document, ?string $tenantId = null): void
+interface Ucp\Sdk\Repository\DiscoveryBudgetRepositoryInterface
+  - clearFailures(string $uri, ?string $tenantId = null): void
+  - countFetch(int $windowStart, ?string $tenantId = null): int
+  - extendBackoff(string $uri, int $retryAfter, ?string $tenantId = null): void
+  - purgeExpired(int $olderThanUnixTimestamp): void
+  - recordFailure(string $uri, int $retryAfter, ?string $tenantId = null): int
+  - retryAfter(string $uri, ?string $tenantId = null): ?int
+interface Ucp\Sdk\Repository\IdempotencyRepositoryInterface
+  - claimPending(Ucp\Sdk\Repository\Record\IdempotencyKey $key, string $fingerprint, ?string $tenantId = null): bool
+  - delete(Ucp\Sdk\Repository\Record\IdempotencyKey $key, ?string $tenantId = null): void
+  - find(Ucp\Sdk\Repository\Record\IdempotencyKey $key, ?string $tenantId = null): ?Ucp\Sdk\Repository\Record\IdempotencyRecord
+  - purgeExpired(int $olderThanUnixTimestamp): void
+  - save(Ucp\Sdk\Repository\Record\IdempotencyRecord $record, ?string $tenantId = null): void
+interface Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface
+  - active(?string $tenantId = null): array
+  - all(?string $tenantId = null): array
+  - delete(string $kid, ?string $tenantId = null): bool
+  - find(string $kid, ?string $tenantId = null): ?Ucp\Sdk\Repository\Record\SigningKeyRecord
+  - purgeRetired(int $olderThanUnixTimestamp): void
+  - save(Ucp\Sdk\Repository\Record\SigningKeyRecord $key, ?string $tenantId = null): void
+interface Ucp\Sdk\Repository\NegotiationSessionRepositoryInterface
+  - find(string $id, ?string $tenantId = null): ?Ucp\Sdk\Repository\Record\NegotiationSessionRecord
+  - findByProfileUri(string $platformProfileUri, ?string $tenantId = null): ?Ucp\Sdk\Repository\Record\NegotiationSessionRecord
+  - purgeExpired(int $olderThanUnixTimestamp): void
+  - save(Ucp\Sdk\Repository\Record\NegotiationSessionRecord $session, ?string $tenantId = null): void
+interface Ucp\Sdk\Repository\OAuthStateRepositoryInterface
+  - consume(string $code, ?string $tenantId = null): ?Ucp\Sdk\Repository\Record\OAuthStateRecord
+  - purgeExpired(int $olderThanUnixTimestamp): void
+  - save(Ucp\Sdk\Repository\Record\OAuthStateRecord $state, ?string $tenantId = null): void
+interface Ucp\Sdk\Repository\PlatformProfileCacheRepositoryInterface
+  - delete(string $uri, ?string $tenantId = null): bool
+  - find(string $uri, ?string $tenantId = null): ?Ucp\Sdk\Repository\Record\CachedDocument
+  - purgeExpired(int $olderThanUnixTimestamp): void
+  - save(Ucp\Sdk\Repository\Record\CachedDocument $document, ?string $tenantId = null): void
+class Ucp\Sdk\Repository\Record\CachedDocument
+  - __construct(string $uri, string $payload, int $expiresAt, ?string $etag = null)
+  - isFresh(int $now): bool
+class Ucp\Sdk\Repository\Record\IdempotencyKey
+  - __construct(string $agentProfileHash, string $operation, string $key)
+class Ucp\Sdk\Repository\Record\IdempotencyRecord
+  - __construct(Ucp\Sdk\Repository\Record\IdempotencyKey $key, string $fingerprint, Ucp\Sdk\Repository\Record\IdempotencyStatus $status, ?int $statusCode = null, ?string $responseBody = null, bool $replayable = true)
+  - isInFlight(): bool
+enum Ucp\Sdk\Repository\Record\IdempotencyStatus
+  - static cases(): array
+  - static from(string|int $value): static
+  - static tryFrom(string|int $value): ?static
+class Ucp\Sdk\Repository\Record\NegotiationSessionRecord
+  - __construct(string $id, string $platformProfileUri, string $protocolVersion, array $activeCapabilities, array $paymentHandlerIds = [], ?int $lastUsedAt = null)
+class Ucp\Sdk\Repository\Record\OAuthStateRecord
+  - __construct(string $code, string $clientId, string $subject, ?string $refreshToken = null, ?int $expiresAt = null)
+class Ucp\Sdk\Repository\Record\SigningKeyRecord
+  - __construct(string $kid, string $publicKeyPem, string $privateKeyPem, string $algorithm, string $keyType = 'EC', string $use = 'sig', Ucp\Sdk\Repository\Record\SigningKeyStatus $status = Ucp\Sdk\Repository\Record\SigningKeyStatus::Active, ?string $curve = null, ?int $createdAt = null, ?int $retireAt = null)
+enum Ucp\Sdk\Repository\Record\SigningKeyStatus
+  - static cases(): array
+  - static from(string|int $value): static
+  - isPublished(): bool
+  - static tryFrom(string|int $value): ?static
+interface Ucp\Sdk\Repository\SignatureNonceRepositoryInterface
+  - has(string $scope, string $kid, string $signatureHash, ?string $tenantId = null): bool
+  - purgeExpired(int $olderThanUnixTimestamp): void
+  - saveIfNew(string $scope, string $kid, string $signatureHash, ?int $createdAt = null, ?string $tenantId = null): bool
 interface Ucp\Sdk\Service\ClockInterface
   - now(): DateTimeImmutable
 interface Ucp\Sdk\Service\DiagnosticLoggerInterface
