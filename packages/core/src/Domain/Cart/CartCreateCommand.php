@@ -18,7 +18,7 @@ final readonly class CartCreateCommand
 {
     /**
      * @param list<LineItem> $lineItems
-     * @param list<string>             $discountCodes
+     * @param list<string> $discountCodes
      */
     public function __construct(
         public array $lineItems,

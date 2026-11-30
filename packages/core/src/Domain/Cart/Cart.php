@@ -49,4 +49,28 @@ final readonly class Cart
             throw new \InvalidArgumentException('A cart needs an id.');
         }
     }
+
+    /**
+     * The same cart carrying the discounts a discount provider resolved for it.
+     */
+    public function withDiscounts(Discounts $discounts): self
+    {
+        return new self(
+            $this->id,
+            $this->lineItems,
+            $this->currency,
+            $this->totals,
+            $this->context,
+            $this->signals,
+            $this->attribution,
+            $this->buyer,
+            $discounts,
+            $this->actions,
+            $this->messages,
+            $this->links,
+            $this->policies,
+            $this->continueUrl,
+            $this->expiresAt,
+        );
+    }
 }

@@ -27,7 +27,7 @@ interface CartProviderInterface
     /**
      * @throws \Ucp\Sdk\Error\ResourceNotFoundException
      */
-    public function update(CartUpdateCommand $command, RequestContext $context): Cart;
+    public function update(string $id, CartUpdateCommand $command, RequestContext $context): Cart;
 
     /**
      * @throws \Ucp\Sdk\Error\ResourceNotFoundException

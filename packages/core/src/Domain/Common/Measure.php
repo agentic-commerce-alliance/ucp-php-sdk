@@ -12,7 +12,7 @@ final readonly class Measure
 {
     public function __construct(
         public Unit $unit,
-        public int|float $value,
+        public int $value,
     ) {
     }
 }
