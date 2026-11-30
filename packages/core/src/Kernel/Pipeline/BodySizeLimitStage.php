@@ -25,7 +25,7 @@ final class BodySizeLimitStage implements PipelineStageInterface
         $limit = $context->config->security->maxRequestBodyBytes;
         $declared = $context->header('Content-Length');
 
-        if (($declared !== null && ctype_digit($declared) && (int) $declared > $limit) || strlen($context->request->body) > $limit) {
+        if (($declared !== null && preg_match('/^[0-9]+$/D', $declared) === 1 && (int) $declared > $limit) || strlen($context->request->body) > $limit) {
             throw new UcpProtocolException(ProtocolErrorCode::PayloadTooLarge, sprintf('The request body exceeds the limit of %d bytes.', $limit));
         }
 

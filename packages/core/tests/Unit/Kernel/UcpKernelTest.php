@@ -162,6 +162,17 @@ final class UcpKernelTest extends TestCase
     }
 
     #[Test]
+    public function itIgnoresADeclaredContentLengthThatIsNotAPlainNumber(): void
+    {
+        $this->config = RuntimeConfig::builder(self::BASE)->withSecurity(new SecurityConfig(maxRequestBodyBytes: 10))->build();
+
+        // (int) '999999abc' is 999999: only the digit check keeps this small body from a 413.
+        $response = $this->handle('POST', '/ucp/v1/gift-wraps', '{}', ['Content-Length' => '999999abc']);
+
+        self::assertNotSame(413, $response->response->statusCode);
+    }
+
+    #[Test]
     public function itAnswers404ForARouteVersionTheConfigurationDoesNotServeAndReportsTheRejection(): void
     {
         $response = $this->handle('GET', '/ucp/2026-04-08/v1/gift-wraps/1', routeVersion: UcpProtocolVersion::V20260408);
