@@ -223,6 +223,25 @@ services:
       timeout: 5s
       retries: 30
 
+  # shopware/ucp-conformance-agent at the pin in .conformance-agent-version, grading the HTTPS
+  # merchant on every release it supports. It trusts Caddy's internal CA through the shared
+  # volume, and publishes its profile under var/ucp-agent, which Caddy serves to the merchant
+  # as https://localhost.
+  conformance-agent:
+    image: python:3.12
+    working_dir: /workspace
+    depends_on:
+      merchant-https:
+        condition: service_healthy
+    volumes:
+      - .:/workspace
+      - caddy-data:/caddy:ro
+    environment:
+      # The agent repository is private; see scripts/run-conformance-agent.sh.
+      UCP_AGENT_TOKEN: ${UCP_AGENT_TOKEN:-}
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+    command: ["sh", "scripts/run-conformance-agent.sh"]
+
   mysql:
     image: mysql:8.4
     environment:

@@ -53,7 +53,7 @@ final class IdempotencyStage implements PipelineStageInterface
 
     public function process(RequestContext $context, \Closure $next): TransportResponse
     {
-        $call = $this->dispatch->binding($context->transport)?->resolve($context);
+        $call = $this->dispatch->resolve($context);
         $definition = $call instanceof OperationCall ? $this->operations->get($call->operation) : null;
 
         if ($call === null || $definition === null || ! $definition->idempotent) {

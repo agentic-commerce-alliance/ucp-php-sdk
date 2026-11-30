@@ -267,7 +267,18 @@ claiming a protocol change works.
 
 **[`shopware/ucp-conformance-agent`](https://github.com/shopware/ucp-conformance-agent)** derives
 its signer and its assertions from the published spec rather than from any server, and grades
-MUST/SHOULD/MAY. It is the stronger oracle for anything signature- or profile-shaped:
+MUST/SHOULD/MAY. It is the stronger oracle for anything signature- or profile-shaped. CI runs it
+as the blocking `conformance-agent` job: grade **A** on every supported release against the HTTPS
+merchant stack, at the commit in `.conformance-agent-version` plus the patches in
+`docs/upstream/conformance-agent/`. The same run locally (the repository is private, so clone it
+to `var/conformance-agent` with your own credentials or set `UCP_AGENT_TOKEN`):
+
+```bash
+docker compose up -d --wait merchant-https
+docker compose run --rm conformance-agent
+```
+
+By hand, against any business:
 
 ```bash
 python3 -m venv var/ucp-agent-venv

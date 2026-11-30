@@ -121,3 +121,72 @@ jobs:
       - name: Stop the merchant
         if: always()
         run: docker compose down --remove-orphans
+
+  conformance-agent:
+    name: conformance agent (grade A)
+    # Not skipped on `v1`: this oracle targets the HTTPS merchant stack the v1 example brought back
+    # (H11), and grade A on both releases is the v1 acceptance bar (H12).
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install PHP dependencies
+        run: docker compose run --rm php composer install --no-interaction --no-progress
+
+      # Blocking. Fails unless every release in UCP_AGENT_VERSIONS grades A; the agent's own exit
+      # code is 0 for grade B too, so the script reads the grade from the verdicts file.
+      # shopware/ucp-conformance-agent is private, so the clone needs UCP_AGENT_TOKEN. Pull requests
+      # from forks get no secrets; the step says so instead of failing on a clone it cannot do.
+      - name: Grade the HTTPS merchant
+        env:
+          UCP_AGENT_TOKEN: ${{ secrets.UCP_AGENT_TOKEN }}
+        run: |
+          if [ -z "${UCP_AGENT_TOKEN}" ]; then
+            echo "::warning::UCP_AGENT_TOKEN is not available; the conformance agent did not run."
+            exit 0
+          fi
+          docker compose run --rm conformance-agent
+
+      - name: Summarise
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+          print("## Conformance agent\n")
+          reports = sorted(Path("var/reports/conformance-agent").glob("verdicts-*.json"))
+          if not reports:
+              print("No verdicts were produced; the agent did not run.")
+              raise SystemExit(0)
+          print("| Release | Grade | Passed | Required failures | Recommended not met | Blocked | N/A |")
+          print("| --- | :---: | ---: | ---: | ---: | ---: | ---: |")
+          notes = []
+          for path in reports:
+              report = json.loads(path.read_text())
+              s = report["summary"]
+              version = report.get("spec_version") or path.stem.removeprefix("verdicts-")
+              print(f"| `{version}` | **{s['grade']}** | {s['passed']} | {s['required_failures']} "
+                    f"| {s['recommended_not_met']} | {s['blocked']} | {s['not_applicable']} |")
+              for j in report["journeys"]:
+                  if j["verdict"] not in ("CONFORMS", "N-A"):
+                      notes.append(f"- `{version}` {j['verdict']} `{j['step']}`: {str(j.get('observed'))[:160]}")
+          if notes:
+              print("\n" + "\n".join(notes))
+          PY
+
+      - name: Upload verdicts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: conformance-agent-verdicts
+          path: var/reports/conformance-agent/
+          if-no-files-found: warn
+
+      - name: Merchant log on failure
+        if: failure()
+        run: docker compose logs merchant-https-app merchant-https | tail -80
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --remove-orphans

@@ -28,6 +28,7 @@ use Ucp\Sdk\Domain\Checkout\PaymentInstrumentDisplay;
 use Ucp\Sdk\Domain\Checkout\PaymentSchedule;
 use Ucp\Sdk\Domain\Checkout\PaymentTerm;
 use Ucp\Sdk\Domain\Checkout\Total;
+use Ucp\Sdk\Domain\Common\Description;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Kernel\Operation\OperationDefinition;
@@ -73,17 +74,22 @@ final class CheckoutCodecTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string, string, \Closure(): Checkout}>
+     * The last element names the extension schemas the scenario exercises. Each extension's
+     * `dev.ucp.shopping.checkout` definition composes the base checkout with its own fields, so
+     * validating against it checks `buyer.consent` or `payment.terms` instead of letting them pass
+     * as unknown members of the open base schema.
+     *
+     * @return iterable<string, array{string, string, \Closure(): Checkout, list<string>}>
      */
     public static function goldenResponses(): iterable
     {
         foreach (['2026-08-25', '2026-04-08'] as $version) {
-            yield 'standard ' . $version => ['standard', $version, static fn (): Checkout => self::standard(self::buyer($version === '2026-08-25'))];
+            yield 'standard ' . $version => ['standard', $version, static fn (): Checkout => self::standard(self::buyer($version === '2026-08-25')), ['shopping/buyer_consent.json']];
             yield 'discount and fulfillment ' . $version => ['discount_fulfillment', $version, static fn (): Checkout => self::standard(null, extensions: [
                 'discounts' => ['codes' => ['SAVE10'], 'applied' => [['code' => 'SAVE10', 'title' => '10% off', 'amount' => 250]]],
                 'fulfillment' => ['methods' => [['id' => 'ship', 'type' => 'shipping', 'line_item_ids' => ['li_1']]]],
-            ], messages: [])];
-            yield 'ap2 ' . $version => ['ap2', $version, static fn (): Checkout => self::standard(null, ap2: new Ap2Data('eyJhbGciOiJFZERTQSIsImtpZCI6ImJ1c2luZXNzLTEifQ..c2ln'), messages: [])];
+            ], messages: []), ['shopping/discount.json', 'shopping/fulfillment.json']];
+            yield 'ap2 ' . $version => ['ap2', $version, static fn (): Checkout => self::standard(null, ap2: new Ap2Data('eyJhbGciOiJFZERTQSIsImtpZCI6ImJ1c2luZXNzLTEifQ..c2ln'), messages: []), [$version === '2026-08-25' ? 'common/payment_ap2_mandate.json' : 'shopping/ap2_mandate.json']];
         }
 
         yield 'three ds action 2026-08-25' => ['three_ds_action', '2026-08-25', static fn (): Checkout => self::standard(
@@ -91,7 +97,7 @@ final class CheckoutCodecTest extends TestCase
             actions: new Actions([Action::threeDsChallenge('act_1', 'pi_1', 'https://acs.example/challenge')]),
             payment: new Payment([new PaymentInstrument('pi_1', 'psp', 'card', display: new PaymentInstrumentDisplay('visa', '4242', 12, 2030))]),
             messages: [],
-        )];
+        ), ['common/payment_authentication.json']];
         yield 'split payments 2026-08-25' => ['split_payments', '2026-08-25', static fn (): Checkout => self::standard(
             null,
             payment: new Payment([
@@ -99,23 +105,24 @@ final class CheckoutCodecTest extends TestCase
                 new PaymentInstrument('pi_gift', 'giftcards', 'gift_card', selected: true, amount: 500),
             ]),
             messages: [],
-        )];
+        ), ['common/payment_split_payments.json']];
         yield 'payment terms 2026-08-25' => ['payment_terms', '2026-08-25', static fn (): Checkout => self::standard(
             null,
             payment: new Payment([], [
-                new PaymentTerm('now', 'Pay now', [new PaymentSchedule('s1', 'immediate', 'Charged at once', 2500)]),
-                new PaymentTerm('net30', 'Net 30', [new PaymentSchedule('s2', 'net', 'Due in 30 days', 2500, '2026-12-30T00:00:00Z')], 'Invoice due in 30 days'),
+                new PaymentTerm('now', 'Pay now', [new PaymentSchedule('s1', 'immediate', Description::plain('Charged at once'), 2500)]),
+                new PaymentTerm('net30', 'Net 30', [new PaymentSchedule('s2', 'net', Description::plain('Due in 30 days'), 2500, '2026-12-30T00:00:00Z')], Description::plain('Invoice due in 30 days')),
             ], 'net30'),
             messages: [],
-        )];
+        ), ['common/payment_terms.json']];
     }
 
     /**
      * @param \Closure(): Checkout $checkout
+     * @param list<string>         $extensions
      */
     #[Test]
     #[DataProvider('goldenResponses')]
-    public function itWritesTheGoldenResponseAndSatisfiesThePinnedSchema(string $scenario, string $version, \Closure $checkout): void
+    public function itWritesTheGoldenResponseAndSatisfiesThePinnedSchema(string $scenario, string $version, \Closure $checkout, array $extensions): void
     {
         $wire = $this->encoder($version)->encode($this->get, $checkout());
 
@@ -125,6 +132,9 @@ final class CheckoutCodecTest extends TestCase
 
         $envelope = ['ucp' => ['version' => $version, 'capabilities' => ['dev.ucp.shopping.checkout' => [['version' => $version]]], 'payment_handlers' => new \stdClass()]] + $wire;
         self::assertSame([], PinnedSchema::violations($version, 'shopping/checkout.json', json_encode($envelope, JSON_THROW_ON_ERROR)));
+        foreach ($extensions as $extension) {
+            self::assertSame([], PinnedSchema::violations($version, $extension . '#/$defs/dev.ucp.shopping.checkout', json_encode($envelope, JSON_THROW_ON_ERROR)), $extension);
+        }
     }
 
     #[Test]
@@ -133,7 +143,7 @@ final class CheckoutCodecTest extends TestCase
         $checkout = self::standard(
             null,
             actions: new Actions([Action::threeDsChallenge('act_1', 'pi_1', 'https://acs.example/challenge')]),
-            payment: new Payment([new PaymentInstrument('pi_1', 'psp', 'card', amount: 2500)], [new PaymentTerm('now', 'Pay now', [new PaymentSchedule('s1', 'immediate', 'now', 2500)])], 'now'),
+            payment: new Payment([new PaymentInstrument('pi_1', 'psp', 'card', amount: 2500)], [new PaymentTerm('now', 'Pay now', [new PaymentSchedule('s1', 'immediate', Description::plain('now'), 2500)])], 'now'),
             policies: [['type' => 'return']],
             messages: [],
         );
@@ -305,7 +315,7 @@ final class CheckoutCodecTest extends TestCase
     {
         $rich = $this->decode('2026-08-25', CheckoutModule::CREATE, [
             'cart_id' => 'c',
-            'buyer' => ['consent' => ['analytics' => ['granted' => true, 'source' => 'checkbox', 'description' => 'Analytics', 'links' => [['type' => 'privacy_policy', 'url' => 'https://shop.example/p', 'title' => 'Privacy']], 'segments' => ['eu' => true]]]],
+            'buyer' => ['consent' => ['dev.ucp.consent.marketing' => ['granted' => true, 'source' => 'platform', 'description' => 'Promotions', 'links' => [['type' => 'privacy_policy', 'url' => 'https://shop.example/p', 'title' => 'Privacy']], 'segments' => ['dev.ucp.consent.marketing.sms' => ['granted' => false, 'source' => 'platform']]]]],
         ]);
         $legacy = $this->decode('2026-04-08', CheckoutModule::CREATE, [
             'cart_id' => 'c',
@@ -316,7 +326,7 @@ final class CheckoutCodecTest extends TestCase
         self::assertInstanceOf(CheckoutCreateCommand::class, $legacy);
         self::assertNotNull($rich->buyer?->consent);
         $purpose = $rich->buyer->consent->purposes[0];
-        self::assertSame(['analytics', true, 'checkbox', 'Analytics', ['eu' => true]], [$purpose->key, $purpose->granted, $purpose->source, $purpose->description, $purpose->segments]);
+        self::assertSame(['dev.ucp.consent.marketing', true, 'platform', 'Promotions', ['dev.ucp.consent.marketing.sms' => ['granted' => false, 'source' => 'platform']]], [$purpose->key, $purpose->granted, $purpose->source, $purpose->description, $purpose->segments]);
         self::assertSame('Privacy', $purpose->links[0]->title);
         self::assertNotNull($legacy->buyer?->consent);
         self::assertEquals([new ConsentPurpose('analytics', true), new ConsentPurpose('marketing', false)], $legacy->buyer->consent->purposes);
@@ -371,7 +381,7 @@ final class CheckoutCodecTest extends TestCase
     #[Test]
     public function itRefusesConsentThatIsNotGrantedOrDeniedInEitherShape(): void
     {
-        $this->assertInvalid('2026-08-25', CheckoutModule::CREATE, ['cart_id' => 'c', 'buyer' => ['consent' => ['analytics' => ['source' => 'x']]]], '/buyer/consent/analytics/granted');
+        $this->assertInvalid('2026-08-25', CheckoutModule::CREATE, ['cart_id' => 'c', 'buyer' => ['consent' => ['dev.ucp.consent.analytics' => ['source' => 'platform']]]], '/buyer/consent/dev.ucp.consent.analytics/granted');
         $this->assertInvalid('2026-04-08', CheckoutModule::CREATE, ['cart_id' => 'c', 'buyer' => ['consent' => ['analytics' => ['granted' => true]]]], '/buyer/consent/analytics');
     }
 
@@ -383,10 +393,12 @@ final class CheckoutCodecTest extends TestCase
 
     private static function buyer(bool $rich): Buyer
     {
-        return new Buyer('Ada', 'Lovelace', 'ada@example.com', null, new BuyerConsent([
-            $rich ? new ConsentPurpose('analytics', true, 'checkbox', 'Analytics', [new Link('privacy_policy', 'https://shop.example/privacy')]) : new ConsentPurpose('analytics', true),
-            new ConsentPurpose('marketing', false),
-        ]));
+        $purposes = $rich ? [
+            new ConsentPurpose('dev.ucp.consent.analytics', true, 'platform', 'Usage analytics to improve the shop', [new Link('privacy_policy', 'https://shop.example/privacy')]),
+            new ConsentPurpose('dev.ucp.consent.marketing', false, 'business', 'Promotional communications across all channels'),
+        ] : [new ConsentPurpose('analytics', true), new ConsentPurpose('marketing', false)];
+
+        return new Buyer('Ada', 'Lovelace', 'ada@example.com', null, new BuyerConsent($purposes));
     }
 
     /**

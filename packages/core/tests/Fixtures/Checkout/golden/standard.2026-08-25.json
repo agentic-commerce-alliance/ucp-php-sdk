@@ -52,10 +52,10 @@
     "last_name": "Lovelace",
     "email": "ada@example.com",
     "consent": {
-      "analytics": {
+      "dev.ucp.consent.analytics": {
         "granted": true,
-        "source": "checkbox",
-        "description": "Analytics",
+        "source": "platform",
+        "description": "Usage analytics to improve the shop",
         "links": [
           {
             "type": "privacy_policy",
@@ -63,8 +63,10 @@
           }
         ]
       },
-      "marketing": {
-        "granted": false
+      "dev.ucp.consent.marketing": {
+        "granted": false,
+        "source": "business",
+        "description": "Promotional communications across all channels"
       }
     }
   }

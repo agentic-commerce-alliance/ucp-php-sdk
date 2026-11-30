@@ -30,5 +30,12 @@ Current scripts:
   schema tree. It downloads the release asset into `var/ucp-schema/` and checks it against the
   release's `SHA256SUMS`; set `UCP_SCHEMA_BIN` to use a binary you built yourself. Runs on the host
   (needs `curl` and `jq`, not PHP) and as the `golden-fixtures` CI job.
+- `run-conformance-agent.sh` grades a business with `shopware/ucp-conformance-agent` at the commit in
+  `.conformance-agent-version`, applying `docs/upstream/conformance-agent/*.patch`, once per release
+  in `UCP_AGENT_VERSIONS` (default `2026-08-25 2026-04-08`). It fails unless every release grades
+  **A**; the agent itself exits `0` for grade B too. Built for the `conformance-agent` compose
+  service against the HTTPS merchant stack, and the `conformance-agent` CI job. The agent repository
+  is private: set `UCP_AGENT_TOKEN`, or clone it to `var/conformance-agent` with your own credentials
+  first. Verdicts land in `var/reports/conformance-agent/`.
 
 For technical notes about why the scripts are intentionally small, see [AGENTS.md](AGENTS.md).
