@@ -129,6 +129,46 @@ enum Ucp\Sdk\Enum\VersionNegotiationOutcome
   - static cases(): array
   - static from(string|int $value): static
   - static tryFrom(string|int $value): ?static
+class Ucp\Sdk\Error\BusinessOutcomeException
+  - __construct(string $errorCode, string $content, Ucp\Sdk\Error\MessageSeverity $severity = Ucp\Sdk\Error\MessageSeverity::Unrecoverable, ?string $path = null, ?string $continueUrl = null)
+  - ucpErrorCode(): string
+class Ucp\Sdk\Error\JsonRpcErrorRenderer
+  - render(Ucp\Sdk\Error\ProtocolError $error, string|int|?null $id = null): Ucp\Sdk\Domain\Http\HttpResponse
+  - renderBusinessOutcome(array $envelope, string|int|?null $id = null): Ucp\Sdk\Domain\Http\HttpResponse
+enum Ucp\Sdk\Error\MessageSeverity
+  - static cases(): array
+  - static from(string|int $value): static
+  - static tryFrom(string|int $value): ?static
+class Ucp\Sdk\Error\ProtocolError
+  - __construct(Ucp\Sdk\Error\ProtocolErrorDescriptor $descriptor, string $content, ?string $continueUrl = null, ?string $path = null, array $details = [])
+class Ucp\Sdk\Error\ProtocolErrorCatalog
+  - static business(string $code, Ucp\Sdk\Error\MessageSeverity $severity = Ucp\Sdk\Error\MessageSeverity::Unrecoverable): Ucp\Sdk\Error\ProtocolErrorDescriptor
+  - static forCode(Ucp\Sdk\Error\ProtocolErrorCode|string $code): Ucp\Sdk\Error\ProtocolErrorDescriptor
+  - static internal(): Ucp\Sdk\Error\ProtocolError
+  - static resolve(Throwable $failure): Ucp\Sdk\Error\ProtocolError
+  - static tryForCode(Ucp\Sdk\Error\ProtocolErrorCode|string $code): ?Ucp\Sdk\Error\ProtocolErrorDescriptor
+enum Ucp\Sdk\Error\ProtocolErrorCode
+  - static cases(): array
+  - static from(string|int $value): static
+  - static tryFrom(string|int $value): ?static
+class Ucp\Sdk\Error\ProtocolErrorDescriptor
+  - __construct(string $ucpCode, int $httpStatus, ?int $jsonRpcCode, Ucp\Sdk\Error\MessageSeverity $severity, bool $isBusinessOutcome, string $defaultContent, ?int $retryAfterSeconds = null)
+  - withRetryAfter(int $seconds): self
+class Ucp\Sdk\Error\ResourceNotFoundException
+  - static forResource(string $type, string $id, ?string $continueUrl = null): self
+class Ucp\Sdk\Error\RestErrorRenderer
+  - render(Ucp\Sdk\Error\ProtocolError $error): Ucp\Sdk\Domain\Http\HttpResponse
+interface Ucp\Sdk\Error\UcpErrorCodeProviderInterface
+  - ucpErrorCode(): string
+class Ucp\Sdk\Error\UcpProtocolException
+  - __construct(Ucp\Sdk\Error\ProtocolErrorCode $errorCode, string $message = '', ?string $continueUrl = null, ?int $retryAfterSeconds = null, array $details = [], ?Throwable $previous = null)
+  - ucpErrorCode(): string
+class Ucp\Sdk\Event\OrderWebhookDispatchedEvent
+  - __construct(string $orderId, string $eventType, string $endpoint, bool $delivered, int $attempts)
+class Ucp\Sdk\Event\SignatureVerificationFailedEvent
+  - __construct(string $errorCode, string $reason, ?string $keyId, string $requestId)
+class Ucp\Sdk\Event\VersionNegotiationObservedEvent
+  - __construct(string $requestedVersion, string $servedVersion, Ucp\Sdk\Enum\VersionNegotiationOutcome $outcome, string $requestId)
 interface Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface
   - delete(string $uri, ?string $tenantId = null): bool
   - find(string $uri, ?string $tenantId = null): ?Ucp\Sdk\Repository\Record\CachedDocument
@@ -199,7 +239,19 @@ interface Ucp\Sdk\Service\ClockInterface
   - now(): DateTimeImmutable
 interface Ucp\Sdk\Service\DiagnosticLoggerInterface
   - log(string $level, string $message, array $context = []): void
+interface Ucp\Sdk\Service\EventDispatcherInterface
+  - dispatch(object $event): object
 class Ucp\Sdk\Service\NullDiagnosticLogger
   - log(string $level, string $message, array $context = []): void
+class Ucp\Sdk\Service\NullEventDispatcher
+  - dispatch(object $event): object
+interface Ucp\Sdk\Service\PublicRequestUriResolverInterface
+  - resolve(Ucp\Sdk\Domain\Http\HttpRequest $request): string
+interface Ucp\Sdk\Service\RuntimeConfigResolverInterface
+  - resolve(Ucp\Sdk\Domain\Http\HttpRequest $request): Ucp\Sdk\Config\RuntimeConfig
+interface Ucp\Sdk\Service\SchemaValidatorInterface
+  - validate(Ucp\Sdk\Enum\UcpProtocolVersion $version, Ucp\Sdk\Protocol\SchemaReference $schema, mixed $payload): array
+class Ucp\Sdk\Service\SchemaViolation
+  - __construct(string $path, string $message)
 class Ucp\Sdk\Service\SystemClock
   - now(): DateTimeImmutable
