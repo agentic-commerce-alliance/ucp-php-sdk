@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - v1
 
 permissions:
   contents: read
@@ -12,7 +13,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    # 8.5 is advisory: the published packages declare "php": "^8.1" with no upper bound, so
+    # 8.5 is advisory: the published packages declare "php": "^8.2" with no upper bound, so
     # forward compatibility deserves a real signal, but the dev toolchain is resolved against
     # config.platform.php = 8.2.0 and is not guaranteed to be deprecation-free on 8.5 yet.
     # A regression there should surface here without blocking unrelated pull requests.
@@ -63,21 +64,6 @@ jobs:
       - name: Run full mutation sweep
         if: matrix.php == '8.2'
         run: docker compose run --rm php sh scripts/run-composer-in-ci.sh mutation:full
-  lint-php81:
-    name: lint (php-8.1)
-    runs-on: ubuntu-latest
-    env:
-      PHP_VERSION: '8.1'
-    steps:
-      - uses: actions/checkout@v7
-      - name: Build PHP 8.1 container
-        run: docker compose build php
-      # The dev toolchain (PHPUnit 11, infection, ...) requires PHP >= 8.2, so the
-      # full qa suite cannot run on 8.1. The published packages declare "php": "^8.1",
-      # so lint their sources on 8.1 to guarantee they parse there and guard against
-      # 8.2-only syntax (e.g. readonly classes) creeping back in.
-      - name: Lint published sources on PHP 8.1
-        run: docker compose run --rm php sh -c 'find packages/core/src packages/symfony-bundle/src -name "*.php" -print0 | xargs -0 -n1 php -l'
   # Two questions, and only one of them belongs to a pull request:
   #
   #   * does THIS pull request break compatibility?     -> blocking, baseline = target branch
@@ -113,7 +99,10 @@ jobs:
       # request's own. HEAD already contains the base branch because `actions/checkout`
       # checks out the merge ref for `pull_request` events — if that is ever pinned to the
       # head SHA, this has to become `git merge-base origin/${{ github.base_ref }} HEAD`.
+      # Informational for pull requests into `v1` (decision A3): while v1 is pre-1.0 every change
+      # breaks the 0.0.x API by design. Blocking again once 1.0.0 is tagged and PRs target 1.x.
       - name: Backward compatibility check (this pull request)
+        continue-on-error: ${{ github.base_ref == 'v1' }}
         run: docker compose run --rm php sh scripts/bc-check.sh "origin/${{ github.base_ref }}"
       - name: Resolve the newest release tag
         id: baseline

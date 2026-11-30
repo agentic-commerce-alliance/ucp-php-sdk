@@ -12,8 +12,6 @@
         <include>
             <directory>packages/core/src</directory>
             <directory>packages/symfony-bundle/src</directory>
-            <directory>examples/bootstrap-symfony-app/src</directory>
-            <directory>examples/merchant-symfony-app/src</directory>
         </include>
     </source>
 </phpunit>

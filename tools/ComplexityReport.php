@@ -55,8 +55,6 @@ final class ComplexityReport
     public const DEFAULT_PATHS = [
         'packages/core/src',
         'packages/symfony-bundle/src',
-        'examples/bootstrap-symfony-app/src',
-        'examples/merchant-symfony-app/src',
     ];
 
     /**
@@ -68,8 +66,6 @@ final class ComplexityReport
         'Ucp\\Sdk\\Symfony\\Internal\\',
         'Ucp\\Sdk\\Symfony\\Bridge\\',
         'Ucp\\Sdk\\Symfony\\EventListener\\',
-        'BootstrapSymfonyApp\\',
-        'MerchantSymfonyApp\\',
     ];
 
     private readonly Parser $parser;
