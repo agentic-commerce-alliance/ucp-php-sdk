@@ -8,11 +8,39 @@ namespace Ucp\Sdk\Kernel\Operation;
  * Derives tool descriptors from the operation registry, so MCP tools never drift from the REST
  * operations they front.
  *
- * Writes take an object `payload` (plus `id` where the operation addresses a resource); they are
- * never modelled as JSON-encoded string arguments.
+ * Arguments follow the UCP MCP binding (the pinned `mcp.openrpc.json` files): every tool takes `meta`
+ * (the platform profile and, for retries, the idempotency key), `id` where the operation
+ * addresses a resource, and the request body as an object under the operation's
+ * {@see OperationDefinition::$toolArgument}, e.g. `checkout`. The body is never modelled as a
+ * JSON-encoded string.
  */
 final class ToolDescriptorGenerator
 {
+    /**
+     * The binding's `#/components/schemas/meta`; both keys map to the HTTP headers of the same name.
+     */
+    private const META_SCHEMA = [
+        'type' => 'object',
+        'description' => 'Request metadata.',
+        'required' => ['ucp-agent'],
+        'additionalProperties' => true,
+        'properties' => [
+            'ucp-agent' => [
+                'type' => 'object',
+                'description' => 'Platform agent identification. Maps to HTTP UCP-Agent header.',
+                'required' => ['profile'],
+                'properties' => [
+                    'profile' => ['type' => 'string', 'format' => 'uri', 'description' => "URL to the platform's UCP profile document."],
+                ],
+            ],
+            'idempotency-key' => [
+                'type' => 'string',
+                'format' => 'uuid',
+                'description' => 'Unique key for retry safety. Maps to HTTP Idempotency-Key header.',
+            ],
+        ],
+    ];
+
     /**
      * @param list<string>|null $capabilities only operations of these capability ids; null for all
      *
@@ -38,8 +66,8 @@ final class ToolDescriptorGenerator
      */
     private function inputSchema(OperationDefinition $definition): array
     {
-        $properties = [];
-        $required = [];
+        $properties = ['meta' => self::META_SCHEMA];
+        $required = ['meta'];
 
         if ($definition->takesId()) {
             $properties['id'] = ['type' => 'string', 'minLength' => 1];
@@ -47,13 +75,13 @@ final class ToolDescriptorGenerator
         }
 
         if ($definition->hasPayload) {
-            $properties['payload'] = $definition->payloadSchema !== [] ? $definition->payloadSchema : ['type' => 'object'];
-            $required[] = 'payload';
+            $properties[$definition->toolArgument] = $definition->payloadSchema !== [] ? $definition->payloadSchema : ['type' => 'object'];
+            $required[] = $definition->toolArgument;
         }
 
         return [
             'type' => 'object',
-            'properties' => $properties === [] ? new \stdClass() : $properties,
+            'properties' => $properties,
             'required' => $required,
             'additionalProperties' => false,
         ];

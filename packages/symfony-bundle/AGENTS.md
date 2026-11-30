@@ -80,8 +80,9 @@ Groups under `ucp_sdk` (see `DependencyInjection/Configuration.php`):
 - Generic MCP profile metadata may live here. The bundle serves no MCP endpoint;
   platform-specific MCP proxies, tools, and platform API wiring belong in downstream
   integrations.
-- MCP-facing write schemas should expose object payloads such as `payload` plus
-  `id` where needed, not JSON-string payload arguments.
+- MCP tool arguments follow the UCP MCP binding: `meta`, `id` where needed, and
+  the body as an object named after the resource (`checkout`, `cart`, ...), not
+  JSON-string payload arguments. See the root `AGENTS.md`.
 
 ## Storage Boundary
 

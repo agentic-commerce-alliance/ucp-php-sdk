@@ -26,6 +26,7 @@ use Ucp\Sdk\Internal\Webhook\DefaultOrderWebhookPublisher;
 use Ucp\Sdk\Internal\Webhook\WebhookDeliverer;
 use Ucp\Sdk\Kernel\Operation\A2aTransportBinding;
 use Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface;
+use Ucp\Sdk\Kernel\Operation\McpTransportBinding;
 use Ucp\Sdk\Kernel\Operation\OperationRegistry;
 use Ucp\Sdk\Kernel\Operation\RestTransportBinding;
 use Ucp\Sdk\Kernel\Operation\ToolDescriptorGenerator;
@@ -378,6 +379,7 @@ final class UcpSdkExtension extends Extension
 
         $container->setDefinition(RestTransportBinding::class, (new Definition(RestTransportBinding::class, [new Reference(OperationRegistry::class)]))->addTag(self::TAG_BINDING));
         $container->setDefinition(A2aTransportBinding::class, (new Definition(A2aTransportBinding::class, [new Reference(OperationRegistry::class)]))->addTag(self::TAG_BINDING));
+        $container->setDefinition(McpTransportBinding::class, (new Definition(McpTransportBinding::class, [new Reference(OperationRegistry::class)]))->addTag(self::TAG_BINDING));
 
         $this->registerPipelineStages($container);
 

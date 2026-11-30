@@ -8,11 +8,17 @@ use Ucp\Sdk\Domain\Http\TransportResponse;
 use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
+use Ucp\Sdk\Kernel\Operation\McpTransportBinding;
 use Ucp\Sdk\Kernel\RequestContext;
 
 /**
  * Extracts the JSON-RPC 2.0 request `id` (and validates basic JSON-RPC framing) early for
  * JSON-RPC transports (A2A and MCP) so that failures in downstream stages echo the request id.
+ *
+ * For an MCP `tools/call` it also lifts the UCP binding's `arguments.meta` into request
+ * attributes: `idempotency-key` and `ucp-agent.profile` are the MCP spelling of the
+ * `Idempotency-Key` and `UCP-Agent` headers, and the stages that read those headers fall back to
+ * these attributes.
  */
 final class JsonRpcEnvelopeStage implements PipelineStageInterface
 {
@@ -57,6 +63,39 @@ final class JsonRpcEnvelopeStage implements PipelineStageInterface
             throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'JSON-RPC request must declare "jsonrpc": "2.0" and a non-empty "method".');
         }
 
+        if ($context->transport === Transport::Mcp) {
+            $context = $this->withMcpMeta($context, $decoded);
+        }
+
         return $next($context);
+    }
+
+    /**
+     * @param array<array-key, mixed> $request
+     */
+    private function withMcpMeta(RequestContext $context, array $request): RequestContext
+    {
+        $params = $request['params'] ?? null;
+        $arguments = $request['method'] === McpTransportBinding::METHOD && is_array($params) ? ($params['arguments'] ?? null) : null;
+        $meta = is_array($arguments) ? ($arguments['meta'] ?? null) : null;
+
+        if (! is_array($meta)) {
+            return $context;
+        }
+
+        $key = $meta['idempotency-key'] ?? null;
+
+        if (is_string($key) && $key !== '') {
+            $context = $context->withAttribute(RequestContext::ATTR_IDEMPOTENCY_KEY, $key);
+        }
+
+        $agent = $meta['ucp-agent'] ?? null;
+        $profile = is_array($agent) ? ($agent['profile'] ?? null) : null;
+
+        if (is_string($profile) && $profile !== '') {
+            $context = $context->withAttribute(RequestContext::ATTR_AGENT_PROFILE_URI, $profile);
+        }
+
+        return $context;
     }
 }

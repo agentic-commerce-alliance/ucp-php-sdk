@@ -89,21 +89,33 @@ final class OperationRegistryTest extends TestCase
     }
 
     #[Test]
-    public function itGeneratesToolsWithAnObjectPayloadAndAnIdWhereTheRouteTakesOne(): void
+    public function itGeneratesToolsWithMetaAnIdWhereTheRouteTakesOneAndTheBodyUnderItsToolArgument(): void
     {
         $registry = new OperationRegistry([$this->module([
-            new OperationDefinition('update_cart', 'cap.a', 'PUT', '/carts/{id}', description: 'Update a cart.', payloadSchema: ['type' => 'object', 'properties' => ['x' => ['type' => 'string']]]),
+            new OperationDefinition('update_cart', 'cap.a', 'PUT', '/carts/{id}', description: 'Update a cart.', payloadSchema: ['type' => 'object', 'properties' => ['x' => ['type' => 'string']]], toolArgument: 'cart'),
             new OperationDefinition('create_cart', 'cap.a', 'POST', '/carts'),
+            new OperationDefinition('get_cart', 'cap.a', 'GET', '/carts/{id}', hasPayload: false),
         ])]);
 
         $tools = (new ToolDescriptorGenerator())->generate($registry);
 
         self::assertSame('update_cart', $tools[0]->name);
         self::assertSame('Update a cart.', $tools[0]->description);
-        self::assertSame(['id', 'payload'], WireJson::at($tools[0]->inputSchema, 'required'));
-        self::assertSame('object', WireJson::at($tools[0]->inputSchema, 'properties', 'payload', 'type'));
-        self::assertSame(['payload'], WireJson::at($tools[1]->inputSchema, 'required'));
+        self::assertSame(['meta', 'id', 'cart'], WireJson::at($tools[0]->inputSchema, 'required'));
+        self::assertSame('object', WireJson::at($tools[0]->inputSchema, 'properties', 'cart', 'type'));
+        self::assertSame(['ucp-agent'], WireJson::at($tools[0]->inputSchema, 'properties', 'meta', 'required'));
+        self::assertSame(['meta', 'payload'], WireJson::at($tools[1]->inputSchema, 'required'));
         self::assertFalse(WireJson::at($tools[1]->inputSchema, 'additionalProperties'));
+        self::assertSame(['meta', 'id'], WireJson::at($tools[2]->inputSchema, 'required'));
+    }
+
+    #[Test]
+    public function itRejectsAToolArgumentThatCollidesWithMetaOrId(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Operation "create_cart" tool argument must not be empty, "meta" or "id".');
+
+        new OperationDefinition('create_cart', 'cap.a', 'POST', '/carts', toolArgument: 'meta');
     }
 
     #[Test]
