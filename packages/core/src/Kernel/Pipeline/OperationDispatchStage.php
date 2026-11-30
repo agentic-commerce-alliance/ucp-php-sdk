@@ -9,6 +9,7 @@ use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Kernel\Operation\DirectReplyBindingInterface;
+use Ucp\Sdk\Kernel\Operation\OperationCall;
 use Ucp\Sdk\Kernel\Operation\TransportBindingInterface;
 use Ucp\Sdk\Kernel\Operation\UcpOperationBus;
 use Ucp\Sdk\Kernel\RequestContext;
@@ -44,6 +45,23 @@ final class OperationDispatchStage implements PipelineStageInterface
     public function binding(Transport $transport): ?TransportBindingInterface
     {
         return $this->bindings[$transport->value] ?? null;
+    }
+
+    /**
+     * The operation this request names, for the stages that run before dispatch. Null when no
+     * binding serves the transport or the binding answers the request itself: then no operation
+     * runs, so there is nothing to negotiate or deduplicate, and resolving would refuse a request
+     * this stage is about to answer.
+     */
+    public function resolve(RequestContext $context): ?OperationCall
+    {
+        $binding = $this->binding($context->transport);
+
+        if ($binding === null || ($binding instanceof DirectReplyBindingInterface && $binding->directReply($context) !== null)) {
+            return null;
+        }
+
+        return $binding->resolve($context);
     }
 
     public function process(RequestContext $context, \Closure $next): TransportResponse

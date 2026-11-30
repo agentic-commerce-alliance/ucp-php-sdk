@@ -71,6 +71,23 @@ final class A2aTransportBindingTest extends TestCase
     }
 
     #[Test]
+    public function aTextOnlyMessageNamesNoOperationToTheStagesBeforeDispatch(): void
+    {
+        $stage = new OperationDispatchStage(new UcpOperationBus(new OperationRegistry([$this->module]), $this->createMock(SchemaValidatorInterface::class), new ResponseEnvelopeAssembler()), [$this->binding]);
+
+        self::assertNull($stage->resolve($this->context([['kind' => 'text', 'text' => 'Do you sell shoes?']])));
+    }
+
+    #[Test]
+    public function aMessageWithAnActionNamesItsOperationToTheStagesBeforeDispatch(): void
+    {
+        $stage = new OperationDispatchStage(new UcpOperationBus(new OperationRegistry([$this->module]), $this->createMock(SchemaValidatorInterface::class), new ResponseEnvelopeAssembler()), [$this->binding]);
+        $context = $this->context([['kind' => 'data', 'data' => ['a2a.ucp.action' => 'create_checkout', 'a2a.ucp.payload' => ['currency' => 'EUR']]]]);
+
+        self::assertSame('create_checkout', $stage->resolve($context)?->operation);
+    }
+
+    #[Test]
     public function aMessageWithAnActionIsLeftToResolve(): void
     {
         $context = $this->context([
