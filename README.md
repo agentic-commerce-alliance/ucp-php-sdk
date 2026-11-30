@@ -140,7 +140,7 @@ For live deployments and release readiness, use the [production operator checkli
 ## Example Apps
 
 - [examples/bootstrap-symfony-app/README.md](examples/bootstrap-symfony-app/README.md) is the smallest useful bundle integration.
-- [examples/merchant-symfony-app/README.md](examples/merchant-symfony-app/README.md) is the more realistic merchant reference with catalog, checkout, order read, OAuth, tokenization, and webhook flows.
+- [examples/merchant-symfony-app/README.md](examples/merchant-symfony-app/README.md) is the more realistic merchant reference with catalog, cart, checkout, order read, identity linking, AP2 mandates, and order webhook flows. It does not implement tokenization.
 
 ## Architecture Docs
 

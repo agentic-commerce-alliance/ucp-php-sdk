@@ -1,10 +1,10 @@
 # Schema Layout
 
-This directory contains two schema views for the same pinned UCP version.
+This directory contains two schema views of the pinned UCP versions.
 
 ## `pinned/`
 
-`pinned/<version>` is the committed upstream schema snapshot with the original folder structure preserved. `pinned/2026-04-08` is kept alongside the active `pinned/2026-08-25` as a diffing reference for one release; only the active version has a `generated/` set.
+`pinned/<version>` is the committed upstream schema snapshot with the original folder structure preserved, one tree per servable version (`2026-08-25` and `2026-04-08`). This is the tree the runtime validates against: `Ucp\Sdk\Symfony\Validation\OpisSchemaValidator` loads it, and each protocol pack names its own version's root. Only `2026-08-25` has a `generated/` set.
 
 Use it when you need to inspect the source material as published by the protocol version itself.
 
@@ -15,9 +15,9 @@ Example:
 
 ## `generated/`
 
-`generated/2026-08-25` contains the flattened request and response validator files that the SDK runtime loads directly.
+`generated/2026-08-25` contains flattened request and response schemas, one file per operation. No runtime code loads them in v1; they are a derived artifact that `composer sync:verify` keeps reproducible from `pinned/`.
 
-Those files are intentionally arranged by operation name because `GeneratedSchemaValidator` resolves schema names such as:
+The files are named by operation, for example:
 
 - `catalog.search.request`
 - `catalog.search.response`
@@ -29,9 +29,9 @@ Those files are intentionally arranged by operation name because `GeneratedSchem
 They serve different jobs:
 
 - `pinned/` keeps the upstream snapshot recognizable and reviewable.
-- `generated/` keeps runtime validation lookup simple and fast.
+- `generated/` gives a flat per-operation view that is easy to diff.
 
-The SDK validates against `generated/` at runtime and keeps `pinned/` as the source snapshot that explains where those runtime files came from.
+The SDK validates against `pinned/` at runtime.
 
 ## Sync Workflow
 
@@ -71,5 +71,5 @@ The sync command:
 2. derives operation-specific request schemas from upstream named `$defs` and
    `ucp_request` annotations;
 3. derives response schemas from the corresponding upstream response objects;
-4. flattens relative `$ref` links so `GeneratedSchemaValidator` can validate
-   each operation file without loading external schema files.
+4. flattens relative `$ref` links so each operation file stands alone without
+   loading external schema files.
