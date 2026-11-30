@@ -22,13 +22,13 @@ final class PinnedSchema
     private static array $validators = [];
 
     /**
-     * @param string $schema path below `schemas/`, e.g. `shopping/cart.json`
+     * @param string $schema path below `schemas/`, e.g. `shopping/cart.json`; `discovery/profile.json#/...` names the 2026-04-08 profile schema
      *
      * @return list<string> one `pointer: message` line per violation, empty when valid
      */
     public static function violations(string $version, string $schema, string $json): array
     {
-        $result = self::validator($version)->validate(json_decode($json, false, 512, \JSON_THROW_ON_ERROR), 'https://ucp.dev/schemas/' . $schema);
+        $result = self::validator($version)->validate(json_decode($json, false, 512, \JSON_THROW_ON_ERROR), (str_starts_with($schema, 'discovery/') ? 'https://ucp.dev/' : 'https://ucp.dev/schemas/') . $schema);
         $error = $result->error();
 
         if ($error === null) {
@@ -59,6 +59,21 @@ final class PinnedSchema
             $validator->setMaxErrors(20);
             $validator->parser()->setDefaultDraftVersion('2020-12');
             $validator->resolver()?->registerPrefix('https://ucp.dev/schemas/', $directory);
+
+            // 2026-04-08 ships its profile schema under `discovery/`, outside `schemas/`. Its `$id`
+            // claims `https://ucp.dev/schemas/discovery/profile.json`, but its `$ref`s
+            // (`../schemas/ucp.json`) only resolve from `https://ucp.dev/discovery/`, so the two
+            // disagree upstream. It is registered under the location its `$ref`s assume.
+            $discovery = \dirname(__DIR__, 2) . '/resources/schema/pinned/' . $version . '/discovery/profile_schema.json';
+
+            if (is_file($discovery)) {
+                $document = json_decode((string) file_get_contents($discovery), true, 512, \JSON_THROW_ON_ERROR);
+                if (is_array($document)) {
+                    $document['$id'] = 'https://ucp.dev/discovery/profile.json';
+                    $validator->resolver()?->registerRaw(json_encode($document, \JSON_THROW_ON_ERROR), 'https://ucp.dev/discovery/profile.json');
+                }
+            }
+
             self::$validators[$version] = $validator;
         }
 

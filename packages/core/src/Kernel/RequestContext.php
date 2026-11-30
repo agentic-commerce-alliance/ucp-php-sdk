@@ -23,6 +23,10 @@ final readonly class RequestContext
     public const ATTR_NEGOTIATED_CAPABILITIES = 'ucp.negotiated_capabilities';
     public const ATTR_PAYMENT_HANDLERS = 'ucp.payment_handlers';
     public const ATTR_JSON_RPC_ID = 'ucp.json_rpc_id';
+    /** The calling platform's decoded profile, set by the agent-profile stage. */
+    public const ATTR_PLATFORM_PROFILE = 'ucp.platform_profile';
+    /** An idempotency key a transport carried outside the `Idempotency-Key` header (MCP `meta`). */
+    public const ATTR_IDEMPOTENCY_KEY = 'ucp.idempotency_key';
 
     /**
      * @param array<string, mixed> $attributes

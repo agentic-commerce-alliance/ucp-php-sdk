@@ -341,6 +341,18 @@ class Ucp\Sdk\Domain\Http\TransportRequest
   - __construct(Ucp\Sdk\Enum\Transport $transport, Ucp\Sdk\Domain\Http\HttpRequest $request, ?Ucp\Sdk\Enum\UcpProtocolVersion $routeVersion = null)
 class Ucp\Sdk\Domain\Http\TransportResponse
   - __construct(Ucp\Sdk\Enum\Transport $transport, Ucp\Sdk\Domain\Http\HttpResponse $response)
+class Ucp\Sdk\Domain\Negotiation\NegotiatedCapability
+  - __construct(string $name, string $version, Ucp\Sdk\Domain\Profile\ProfileEntity $business)
+class Ucp\Sdk\Domain\Negotiation\NegotiationResult
+  - __construct(string $protocolVersion, array $capabilities = [], array $paymentHandlers = [])
+  - has(string $capability): bool
+  - isEmpty(): bool
+  - responseCapabilities(?string $root = null): array
+class Ucp\Sdk\Domain\Negotiation\VersionConstraint
+  - __construct(string $min, ?string $max = null)
+  - accepts(string $version): bool
+class Ucp\Sdk\Domain\Negotiation\VersionRequirements
+  - __construct(?Ucp\Sdk\Domain\Negotiation\VersionConstraint $protocol = null, array $capabilities = [])
 class Ucp\Sdk\Domain\Order\Order
   - __construct(string $id, string $checkoutId, string $permalinkUrl, string $currency, array $lineItems, array $totals, array $expectations = [], array $events = [], array $adjustments = [], ?string $label = null, array $policies = [], array $messages = [], ?Ucp\Sdk\Domain\Common\JsonObject $attribution = null)
 class Ucp\Sdk\Domain\Order\OrderAdjustment
@@ -361,6 +373,31 @@ class Ucp\Sdk\Domain\Order\OrderQuantity
   - status(): Ucp\Sdk\Enum\OrderLineStatus
 class Ucp\Sdk\Domain\Order\OrderTotal
   - __construct(string $type, int $amount, ?string $displayText = null)
+class Ucp\Sdk\Domain\Profile\BusinessProfile
+  - __construct(string $version, array $services = [], array $capabilities = [], array $paymentHandlers = [], array $supportedVersions = [], Ucp\Sdk\Domain\Security\AgentKeyDirectory $keys = \Ucp\Sdk\Domain\Security\AgentKeyDirectory::__set_state(array(
+   'uri' => '',
+   'keys' => 
+  array (
+  ),
+   'unsupportedKeyIds' => 
+  array (
+  ),
+)))
+class Ucp\Sdk\Domain\Profile\PlatformProfile
+  - __construct(string $uri, string $version, array $services = [], array $capabilities = [], array $paymentHandlers = [], Ucp\Sdk\Domain\Security\AgentKeyDirectory $keys = \Ucp\Sdk\Domain\Security\AgentKeyDirectory::__set_state(array(
+   'uri' => '',
+   'keys' => 
+  array (
+  ),
+   'unsupportedKeyIds' => 
+  array (
+  ),
+)))
+  - scopeHash(): string
+class Ucp\Sdk\Domain\Profile\ProfileEntity
+  - __construct(string $name, string $version, ?string $id = null, ?string $spec = null, ?string $schema = null, ?Ucp\Sdk\Domain\Common\JsonObject $config = null, array $extends = [], array $members = [])
+  - member(string $name): mixed
+  - toArray(): array
 class Ucp\Sdk\Domain\Security\AgentKeyDirectory
   - __construct(string $uri, array $keys = [], array $unsupportedKeyIds = [])
   - static fromArray(string $uri, array $payload): self
@@ -594,10 +631,21 @@ interface Ucp\Sdk\Repository\SignatureNonceRepositoryInterface
   - has(string $scope, string $kid, string $signatureHash, ?string $tenantId = null): bool
   - purgeExpired(int $olderThanUnixTimestamp): void
   - saveIfNew(string $scope, string $kid, string $signatureHash, ?int $createdAt = null, ?string $tenantId = null): bool
+interface Ucp\Sdk\Service\AgentKeyDirectoryFetcherInterface
+  - fetch(string $keyDirectoryUri, Ucp\Sdk\Config\RuntimeConfig $config): Ucp\Sdk\Domain\Security\AgentKeyDirectory
+interface Ucp\Sdk\Service\AgentProfileFetcherInterface
+  - fetch(string $profileUri, Ucp\Sdk\Config\RuntimeConfig $config, Ucp\Sdk\Protocol\ProfileWireCodecInterface $codec): Ucp\Sdk\Domain\Profile\PlatformProfile
+interface Ucp\Sdk\Service\CapabilityNegotiatorInterface
+  - negotiate(Ucp\Sdk\Domain\Profile\BusinessProfile $business, Ucp\Sdk\Domain\Profile\PlatformProfile $platform, array $requirements = []): Ucp\Sdk\Domain\Negotiation\NegotiationResult
 interface Ucp\Sdk\Service\ClockInterface
   - now(): DateTimeImmutable
 interface Ucp\Sdk\Service\DiagnosticLoggerInterface
   - log(string $level, string $message, array $context = []): void
+interface Ucp\Sdk\Service\DiscoveryHttpClientInterface
+  - get(string $uri, array $headers, int $timeoutSeconds, int $maxBytes, array $resolve = []): Ucp\Sdk\Service\DiscoveryHttpResponse
+class Ucp\Sdk\Service\DiscoveryHttpResponse
+  - __construct(int $statusCode, array $headers, string $body)
+  - header(string $name): ?string
 interface Ucp\Sdk\Service\EventDispatcherInterface
   - dispatch(object $event): object
 class Ucp\Sdk\Service\NullDiagnosticLogger
@@ -606,6 +654,16 @@ class Ucp\Sdk\Service\NullEventDispatcher
   - dispatch(object $event): object
 interface Ucp\Sdk\Service\OrderWebhookPublisherInterface
   - publish(Ucp\Sdk\Domain\Order\Order $order, string $targetUrl, Ucp\Sdk\Config\RuntimeConfig $config, ?string $eventId = null, ?Ucp\Sdk\Enum\UcpProtocolVersion $targetVersion = null): Ucp\Sdk\Domain\Webhook\WebhookDispatchResult
+interface Ucp\Sdk\Service\ProfileBuilderInterface
+  - build(Ucp\Sdk\Config\RuntimeConfig $config, Ucp\Sdk\Protocol\ProtocolPackInterface $pack, Ucp\Sdk\Domain\Security\AgentKeyDirectory $keys = \Ucp\Sdk\Domain\Security\AgentKeyDirectory::__set_state(array(
+   'uri' => '',
+   'keys' => 
+  array (
+  ),
+   'unsupportedKeyIds' => 
+  array (
+  ),
+))): Ucp\Sdk\Domain\Profile\BusinessProfile
 interface Ucp\Sdk\Service\PublicRequestUriResolverInterface
   - resolve(Ucp\Sdk\Domain\Http\HttpRequest $request): string
 interface Ucp\Sdk\Service\RuntimeConfigResolverInterface
