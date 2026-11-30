@@ -13,6 +13,16 @@ Newest entries go at the bottom of each section.
 | P3 | `shopware/ucp-conformance-agent` changes go through their own PRs, merged and released by the coordinating agent so the SDK pins a real tag. | Agreed with the maintainer. |
 | P4 | Where the plan conflicts with the pinned spec or with the real behaviour of upstream tools, the spec and the tools win; the deviation is logged here. | Agreed with the maintainer. |
 
+## Early review fixes ([plan](v1-review-fix-plan.md))
+
+| # | Decision | Reason |
+|---|---|---|
+| E1 | The route loader mounts every version the SDK ships a pack for; `ProtocolVersionStage` answers `404 endpoint_not_found` per request for versions the resolved `RuntimeConfig` does not serve. This replaces H09's static `protocol.enabled_versions` routes. | The plan contradicted itself: §9 promises per-sales-channel version toggles, which static routes only allow when the container config already lists the union of all channels' versions. |
+| E2 | Request and response schemas are compiled with upstream `ucp-schema resolve --bundle` into `resources/schema/compiled/<version>/`, pinned by `ucp-lock.json`; `UcpRequestSchemaProjector` and `tools/sync-ucp-schemas.php` are retired. Supersedes the deferral in D1. | The projector reimplemented upstream's `ucp_request` rules and got `omit` wrong (it only dropped the field from `required`). Our own copy of protocol semantics is the failure mode `AGENTS.md` warns about. |
+| E3 | `security.ap2_enabled` is an explicit opt-in read from the per-request `RuntimeConfig`; AP2 is advertised and dispatched only when it is on and a `CheckoutAp2KeysInterface` service exists. | Registering the key service alone turned AP2 on, and the documented flag did nothing. |
+| E4 | `signing_keys.auto_generate` is removed; Symfony rejects it as an unrecognised option. Keys are provisioned with `ucp:signing-key:generate`. | v1 ignored the option silently (W13 moved key creation to provisioning), while the migration guide called it unchanged. Failing at boot beats publishing a profile with no keys. |
+| E5 | A replayed signature nonce is rejected before idempotency replay; the agent re-signs a retry with a fresh nonce and the same `Idempotency-Key`. A2A retries deduplicate on the A2A `messageId`. | `signatures.md` §6: the nonce is transport anti-replay and `Idempotency-Key` "does not substitute"; `shopping/checkout/a2a.md` names `messageId` for A2A deduplication. `a2a.ucp.idempotency_key` is not defined upstream. |
+
 ## Verified plan assumptions
 
 | # | Assumption | Result |
