@@ -68,8 +68,10 @@ final class PinnedSchema
 
             if (is_file($discovery)) {
                 $document = json_decode((string) file_get_contents($discovery), true, 512, \JSON_THROW_ON_ERROR);
-                $document['$id'] = 'https://ucp.dev/discovery/profile.json';
-                $validator->resolver()?->registerRaw(json_encode($document, \JSON_THROW_ON_ERROR), 'https://ucp.dev/discovery/profile.json');
+                if (is_array($document)) {
+                    $document['$id'] = 'https://ucp.dev/discovery/profile.json';
+                    $validator->resolver()?->registerRaw(json_encode($document, \JSON_THROW_ON_ERROR), 'https://ucp.dev/discovery/profile.json');
+                }
             }
 
             self::$validators[$version] = $validator;

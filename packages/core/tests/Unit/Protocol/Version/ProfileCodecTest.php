@@ -99,7 +99,8 @@ final class ProfileCodecTest extends TestCase
     #[Test]
     public function the2026082XProfileUsesKeysAndThe20260408ProfileUsesSigningKeys(): void
     {
-        $keys = new \Ucp\Sdk\Domain\Security\AgentKeyDirectory('', [\Ucp\Sdk\Domain\Security\PublicSigningKey::tryFromJwk($this->jwk())]);
+        $key = \Ucp\Sdk\Domain\Security\PublicSigningKey::fromJwk($this->jwk());
+        $keys = new \Ucp\Sdk\Domain\Security\AgentKeyDirectory('', [$key]);
         $config = RuntimeConfig::builder('https://shop.example')->build();
 
         $new = (new ProfileCodec20260825())->encode($this->builder()->build($config, $this->pack(UcpProtocolVersion::V20260825), $keys));
@@ -153,7 +154,9 @@ final class ProfileCodecTest extends TestCase
         self::assertNull($gpay->config);
         self::assertSame([], $gpay->extends);
         self::assertSame(['version' => '2024-12-03', 'id' => 'gpay_1234', 'spec' => $gpay->spec, 'schema' => $gpay->schema], $gpay->toArray());
-        self::assertSame(['shop_pay'], array_column($profile->paymentHandlers['dev.shopify.shop_pay'][0]->member('available_instruments'), 'type'));
+        $instruments = $profile->paymentHandlers['dev.shopify.shop_pay'][0]->member('available_instruments');
+        self::assertIsArray($instruments);
+        self::assertSame(['shop_pay'], array_column($instruments, 'type'));
     }
 
     #[Test]

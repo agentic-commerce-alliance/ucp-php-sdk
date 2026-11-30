@@ -6,6 +6,7 @@ namespace Ucp\Sdk\Tests\Unit\Kernel;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Ucp\Sdk\Config\RuntimeConfig;
 use Ucp\Sdk\Domain\Common\JsonObject;
@@ -46,13 +47,14 @@ final class CapabilityNegotiationStageTest extends TestCase
 
     private ProfileBuilderInterface $profiles;
 
+    /** @var CapabilityNegotiatorInterface&MockObject */
     private CapabilityNegotiatorInterface $negotiator;
 
     private CapabilityNegotiationStage $stage;
 
     private RequestContext $context;
 
-    private ?OperationCall $call;
+    private OperationCall $call;
 
     protected function setUp(): void
     {
@@ -68,7 +70,7 @@ final class CapabilityNegotiationStageTest extends TestCase
         $this->call = new OperationCall('create_checkout');
         $binding = $this->createMock(TransportBindingInterface::class);
         $binding->method('transport')->willReturn(Transport::Rest);
-        $binding->method('resolve')->willReturnCallback(fn (): OperationCall => $this->call ?? throw new UcpProtocolException(ProtocolErrorCode::EndpointNotFound));
+        $binding->method('resolve')->willReturnCallback(fn (): OperationCall => $this->call);
 
         $dispatch = new OperationDispatchStage(new UcpOperationBus($registry, $this->createMock(SchemaValidatorInterface::class), new ResponseEnvelopeAssembler()), [$binding]);
         $this->stage = new CapabilityNegotiationStage($this->profiles, $this->negotiator, $dispatch, $registry);

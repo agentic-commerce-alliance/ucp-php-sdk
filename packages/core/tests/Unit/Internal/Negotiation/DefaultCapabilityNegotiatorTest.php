@@ -42,6 +42,10 @@ final class DefaultCapabilityNegotiatorTest extends TestCase
         self::assertSame('2026-08-25', $result->capabilities[self::CHECKOUT]->version);
     }
 
+    /**
+     * @param list<string> $business
+     * @param list<string> $platform
+     */
     #[Test]
     #[DataProvider('versionsThatDoNotMeet')]
     public function aCapabilityWithoutAnExactSharedVersionIsExcluded(array $business, array $platform): void
@@ -198,22 +202,29 @@ final class DefaultCapabilityNegotiatorTest extends TestCase
      */
     private function negotiate(array $business, array $platform, array $extends = [], array $requirements = [], string $version = '2026-08-25'): NegotiationResult
     {
-        $entries = static function (array $capabilities, array $extends): array {
-            $registry = [];
-
-            foreach ($capabilities as $name => $versions) {
-                foreach ($versions as $entryVersion) {
-                    $registry[$name][] = new ProfileEntity($name, $entryVersion, null, null, null, null, $extends[$name] ?? []);
-                }
-            }
-
-            return $registry;
-        };
-
         return $this->negotiator->negotiate(
-            new BusinessProfile($version, [], $entries($business, $extends)),
-            new PlatformProfile('https://agent.example/profile', $version, [], $entries($platform, [])),
+            new BusinessProfile($version, [], $this->toRegistry($business, $extends)),
+            new PlatformProfile('https://agent.example/profile', $version, [], $this->toRegistry($platform, [])),
             $requirements,
         );
+    }
+
+    /**
+     * @param array<string, list<string>> $capabilities
+     * @param array<string, list<string>> $extendsMap
+     *
+     * @return array<string, list<ProfileEntity>>
+     */
+    private function toRegistry(array $capabilities, array $extendsMap): array
+    {
+        $registry = [];
+
+        foreach ($capabilities as $name => $versions) {
+            foreach ($versions as $entryVersion) {
+                $registry[$name][] = new ProfileEntity($name, $entryVersion, null, null, null, null, $extendsMap[$name] ?? []);
+            }
+        }
+
+        return $registry;
     }
 }

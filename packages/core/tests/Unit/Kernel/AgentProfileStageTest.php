@@ -7,6 +7,7 @@ namespace Ucp\Sdk\Tests\Unit\Kernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Ucp\Sdk\Config\RuntimeConfig;
 use Ucp\Sdk\Domain\Http\HttpRequest;
@@ -30,6 +31,7 @@ use Ucp\Sdk\Service\EventDispatcherInterface;
 #[CoversClass(StageOrder::class)]
 final class AgentProfileStageTest extends TestCase
 {
+    /** @var AgentProfileFetcherInterface&MockObject */
     private AgentProfileFetcherInterface $fetcher;
 
     private ProfileWireCodecInterface $codec;

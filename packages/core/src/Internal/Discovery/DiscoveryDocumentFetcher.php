@@ -15,6 +15,7 @@ use Ucp\Sdk\Repository\DiscoveryBudgetRepositoryInterface;
 use Ucp\Sdk\Repository\PlatformProfileCacheRepositoryInterface;
 use Ucp\Sdk\Repository\Record\CachedDocument;
 use Ucp\Sdk\Security\UrlSafetyValidator;
+use Ucp\Sdk\Security\ValidatedProfileUri;
 use Ucp\Sdk\Service\ClockInterface;
 use Ucp\Sdk\Service\DiscoveryHttpClientInterface;
 use Ucp\Sdk\Service\DiscoveryHttpResponse;
@@ -36,13 +37,16 @@ final readonly class DiscoveryDocumentFetcher
     private const TIMEOUT_SECONDS = 5;
     private const MAX_BYTES = 1048576;
 
+    private DiscoveryHttpClientInterface $http;
+
     public function __construct(
-        private DiscoveryHttpClientInterface $http,
+        ?DiscoveryHttpClientInterface $http,
         private PlatformProfileCacheRepositoryInterface|AgentKeyDirectoryCacheRepositoryInterface $cache,
         private DiscoveryBudgetRepositoryInterface $budget,
         private ClockInterface $clock,
         private ?\Closure $dnsResolver = null,
     ) {
+        $this->http = $http ?? new StreamDiscoveryHttpClient();
     }
 
     /**
@@ -52,29 +56,60 @@ final readonly class DiscoveryDocumentFetcher
      */
     public function fetch(string $uri, RuntimeConfig $config, ?array $allowedHosts = null): array
     {
-        $discovery = $config->discovery;
-        $tenant = $config->tenantId;
-        $validated = (new UrlSafetyValidator($config->security, $discovery->developmentMode, $this->dnsResolver))->validate($uri, $allowedHosts);
-
+        $validated = (new UrlSafetyValidator($config->security, $config->discovery->developmentMode, $this->dnsResolver))->validate($uri, $allowedHosts);
         $now = $this->clock->now()->getTimestamp();
-        $cached = $this->cache->find($uri, $tenant);
+        $cached = $this->cache->find($uri, $config->tenantId);
 
         if ($cached !== null && $cached->isFresh($now)) {
             return $this->decode($cached->payload);
         }
 
-        $unlisted = $config->security->platformPolicy === PlatformPolicy::All && ! $this->listed($validated->host, $allowedHosts ?? $config->security->allowedProfileHosts);
+        $unlisted = $this->isUnlisted($validated->host, $config, $allowedHosts);
+        $staleOrNull = $this->enforceBudget($uri, $config, $unlisted, $cached, $now);
 
-        if ($unlisted) {
-            $retryIn = $this->budgetDelay($uri, $discovery, $tenant, $now);
-
-            if ($retryIn !== null) {
-                return $cached !== null
-                    ? $this->decode($cached->payload)
-                    : throw new UcpProtocolException(ProtocolErrorCode::ServiceUnavailable, 'Platform discovery is rate limited; retry later.', null, $retryIn);
-            }
+        if ($staleOrNull !== null) {
+            return $staleOrNull;
         }
 
+        return $this->fetchFromOrigin($uri, $validated, $config, $unlisted, $cached);
+    }
+
+    /**
+     * @param list<string>|null $allowedHosts
+     */
+    private function isUnlisted(string $host, RuntimeConfig $config, ?array $allowedHosts): bool
+    {
+        return $config->security->platformPolicy === PlatformPolicy::All
+            && ! $this->listed($host, $allowedHosts ?? $config->security->allowedProfileHosts);
+    }
+
+    /**
+     * @return array<string, mixed>|null cached payload if the budget is spent and stale cache can serve
+     */
+    private function enforceBudget(string $uri, RuntimeConfig $config, bool $unlisted, ?CachedDocument $cached, int $now): ?array
+    {
+        if (! $unlisted) {
+            return null;
+        }
+
+        $retryIn = $this->budgetDelay($uri, $config->discovery, $config->tenantId, $now);
+
+        if ($retryIn === null) {
+            return null;
+        }
+
+        if ($cached !== null) {
+            return $this->decode($cached->payload);
+        }
+
+        throw new UcpProtocolException(ProtocolErrorCode::ServiceUnavailable, 'Platform discovery is rate limited; retry later.', null, $retryIn);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function fetchFromOrigin(string $uri, ValidatedProfileUri $validated, RuntimeConfig $config, bool $unlisted, ?CachedDocument $cached): array
+    {
         try {
             $response = $this->http->get(
                 $uri,
@@ -84,33 +119,49 @@ final readonly class DiscoveryDocumentFetcher
                 $validated->resolveMap(),
             );
 
-            if ($response->statusCode === 304 && $cached !== null) {
-                $this->store($uri, $cached->payload, $response, $cached->etag, $now, $discovery, $tenant);
-                $this->clearFailures($unlisted, $uri, $tenant);
-
-                return $this->decode($cached->payload);
-            }
-
-            if ($response->statusCode !== 200) {
-                throw new UcpProtocolException(ProtocolErrorCode::ProfileUnreachable, sprintf('The profile server answered with HTTP %d.', $response->statusCode));
-            }
-
-            $document = $this->decode($response->body);
-            $this->store($uri, $response->body, $response, null, $now, $discovery, $tenant);
-            $this->clearFailures($unlisted, $uri, $tenant);
-
-            return $document;
+            return $this->handleResponse($uri, $response, $config, $unlisted, $cached);
         } catch (UcpProtocolException $failure) {
-            if ($unlisted) {
-                $this->recordFailure($uri, $discovery, $tenant, $now);
-            }
-
-            if ($cached !== null && $failure->errorCode === ProtocolErrorCode::ProfileUnreachable) {
-                return $this->decode($cached->payload);
-            }
-
-            throw $failure;
+            return $this->handleFailure($uri, $failure, $config, $unlisted, $cached);
         }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function handleResponse(string $uri, DiscoveryHttpResponse $response, RuntimeConfig $config, bool $unlisted, ?CachedDocument $cached): array
+    {
+        if ($response->statusCode === 304 && $cached !== null) {
+            $this->store($uri, $cached->payload, $response, $config, $cached->etag);
+            $this->clearFailures($unlisted, $uri, $config->tenantId);
+
+            return $this->decode($cached->payload);
+        }
+
+        if ($response->statusCode !== 200) {
+            throw new UcpProtocolException(ProtocolErrorCode::ProfileUnreachable, sprintf('The profile server answered with HTTP %d.', $response->statusCode));
+        }
+
+        $document = $this->decode($response->body);
+        $this->store($uri, $response->body, $response, $config, null);
+        $this->clearFailures($unlisted, $uri, $config->tenantId);
+
+        return $document;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function handleFailure(string $uri, UcpProtocolException $failure, RuntimeConfig $config, bool $unlisted, ?CachedDocument $cached): array
+    {
+        if ($unlisted) {
+            $this->recordFailure($uri, $config->discovery, $config->tenantId, $this->clock->now()->getTimestamp());
+        }
+
+        if ($cached !== null && $failure->errorCode === ProtocolErrorCode::ProfileUnreachable) {
+            return $this->decode($cached->payload);
+        }
+
+        throw $failure;
     }
 
     /**
@@ -167,11 +218,12 @@ final readonly class DiscoveryDocumentFetcher
         }
     }
 
-    private function store(string $uri, string $payload, DiscoveryHttpResponse $response, ?string $previousEtag, int $now, DiscoveryConfig $discovery, ?string $tenant): void
+    private function store(string $uri, string $payload, DiscoveryHttpResponse $response, RuntimeConfig $config, ?string $previousEtag): void
     {
         $etag = $response->header('etag') ?? $previousEtag;
+        $expiresAt = $this->clock->now()->getTimestamp() + $this->freshness($response->header('cache-control'), $config->discovery);
 
-        $this->cache->save(new CachedDocument($uri, $payload, $now + $this->freshness($response->header('cache-control'), $discovery), $etag === '' ? null : $etag), $tenant);
+        $this->cache->save(new CachedDocument($uri, $payload, $expiresAt, $etag === '' ? null : $etag), $config->tenantId);
     }
 
     /**
