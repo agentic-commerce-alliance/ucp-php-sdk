@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ucp\Sdk\Kernel;
+
+use Ucp\Sdk\Config\RuntimeConfig;
+use Ucp\Sdk\Domain\Http\HttpRequest;
+use Ucp\Sdk\Enum\Transport;
+use Ucp\Sdk\Enum\UcpProtocolVersion;
+use Ucp\Sdk\Protocol\ProtocolPackInterface;
+
+/**
+ * What every pipeline stage sees about the request in flight. Immutable: a stage that learns
+ * something passes a changed copy to `$next`.
+ *
+ * `$request` carries the public URI (as resolved behind proxies), which is the one signatures cover.
+ * `$attributes` is how stages hand results to later stages and to the response assembler without
+ * the context growing a field per stage.
+ */
+final readonly class RequestContext
+{
+    public const ATTR_NEGOTIATED_CAPABILITIES = 'ucp.negotiated_capabilities';
+    public const ATTR_PAYMENT_HANDLERS = 'ucp.payment_handlers';
+    public const ATTR_JSON_RPC_ID = 'ucp.json_rpc_id';
+
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    public function __construct(
+        public Transport $transport,
+        public HttpRequest $request,
+        public RuntimeConfig $config,
+        public string $requestId,
+        public ?UcpProtocolVersion $routeVersion = null,
+        public ?ProtocolPackInterface $pack = null,
+        public ?string $operationName = null,
+        public array $attributes = [],
+    ) {
+    }
+
+    public function withPack(ProtocolPackInterface $pack): self
+    {
+        return new self($this->transport, $this->request, $this->config, $this->requestId, $this->routeVersion, $pack, $this->operationName, $this->attributes);
+    }
+
+    public function withOperationName(?string $operationName): self
+    {
+        return new self($this->transport, $this->request, $this->config, $this->requestId, $this->routeVersion, $this->pack, $operationName, $this->attributes);
+    }
+
+    public function withAttribute(string $name, mixed $value): self
+    {
+        return new self($this->transport, $this->request, $this->config, $this->requestId, $this->routeVersion, $this->pack, $this->operationName, [...$this->attributes, $name => $value]);
+    }
+
+    public function attribute(string $name, mixed $default = null): mixed
+    {
+        return array_key_exists($name, $this->attributes) ? $this->attributes[$name] : $default;
+    }
+
+    /**
+     * A request header, matched case-insensitively.
+     */
+    public function header(string $name): ?string
+    {
+        foreach ($this->request->headers as $key => $value) {
+            if (strcasecmp((string) $key, $name) === 0) {
+                return $value;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @throws \LogicException when called before the protocol-version stage bound a pack
+     */
+    public function requirePack(): ProtocolPackInterface
+    {
+        return $this->pack ?? throw new \LogicException('No protocol pack is bound yet; the protocol version stage must run first.');
+    }
+
+    public function version(): UcpProtocolVersion
+    {
+        return $this->pack?->version() ?? $this->routeVersion ?? $this->config->protocol->primaryVersion;
+    }
+}

@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ucp\Sdk\Kernel\Pipeline;
+
+use Ucp\Sdk\Domain\Http\TransportResponse;
+use Ucp\Sdk\Enum\Transport;
+use Ucp\Sdk\Error\ProtocolErrorCode;
+use Ucp\Sdk\Error\UcpProtocolException;
+use Ucp\Sdk\Kernel\Operation\TransportBindingInterface;
+use Ucp\Sdk\Kernel\Operation\UcpOperationBus;
+use Ucp\Sdk\Kernel\RequestContext;
+
+/**
+ * The last stage: the transport's binding names the operation, the bus runs it, the binding
+ * renders the result. It is the only stage that touches capability modules.
+ */
+final class OperationDispatchStage implements PipelineStageInterface
+{
+    /**
+     * @var array<string, TransportBindingInterface>
+     */
+    private array $bindings = [];
+
+    /**
+     * @param iterable<TransportBindingInterface> $bindings
+     */
+    public function __construct(
+        private readonly UcpOperationBus $bus,
+        iterable $bindings,
+    ) {
+        foreach ($bindings as $binding) {
+            $this->bindings[$binding->transport()->value] = $binding;
+        }
+    }
+
+    public function order(): int
+    {
+        return StageOrder::DISPATCH;
+    }
+
+    public function binding(Transport $transport): ?TransportBindingInterface
+    {
+        return $this->bindings[$transport->value] ?? null;
+    }
+
+    public function process(RequestContext $context, \Closure $next): TransportResponse
+    {
+        $binding = $this->binding($context->transport) ?? throw new UcpProtocolException(ProtocolErrorCode::EndpointNotFound);
+
+        $call = $binding->resolve($context);
+        $result = $this->bus->execute($call, $context->withOperationName($call->operation));
+
+        return new TransportResponse($context->transport, $binding->render($context, $result));
+    }
+}

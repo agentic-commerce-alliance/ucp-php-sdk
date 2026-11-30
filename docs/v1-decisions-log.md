@@ -47,6 +47,18 @@ Newest entries go at the bottom of each section.
 | H01-5 | The BC job in `ci.yml` runs with `continue-on-error` when the PR targets `v1`. `conformance.yml` skips the upstream suite for PRs into `v1` and pushes to `v1` until H11 brings back a merchant app. | Implements A3. The upstream suite needs the merchant example, which H01 removes. |
 | H01-6 | Temporary gate relaxations, to be undone in H12: shipmonk dead-code ignores in `phpstan-dead-code.neon.dist`, coverage report skipping groups with zero statements (the bundle runtime is empty), Infection sources pointed at the new directories. `docker-compose.yml` and `scripts/run-conformance*.sh` still reference the removed merchant example (H11). | The foundation has almost no runtime yet. Gates calibrated for 0.0.x would fail on emptiness, not on defects. |
 
+## H02 kernel and error catalog
+
+| # | Decision | Reason |
+|---|---|---|
+| K1 | `UcpKernel` knows no stage by name. Stages implement `PipelineStageInterface` (`order()`, `process()`), are sorted by `order()`, and every stage boundary renders what is thrown below it. `StageOrder` reserves 400 agent profile, 500 signature, 550 response signing, 600 idempotency, 700 negotiation, 800 dispatch. | H03 and H04 register stages without touching the kernel. Response signing sits outside idempotency so a replay is signed afresh. |
+| K2 | `not_found` and `capabilities_incompatible` are business outcomes: HTTP 200 with a `messages[]` error envelope (REST) or a JSON-RPC `result` (A2A/MCP), never a JSON-RPC `error`. | Spec treats them as outcomes of a successful request; `JsonRpcErrorRenderer::render` throws for them to keep that invariant. |
+| K3 | Transport errors render as `{code, content, continue_url?, messages?}` on REST and as `error.data` of a JSON-RPC 2.0 error, with the descriptor's HTTP status. `withRetryAfter` keeps 429/503 and maps any other code to 503 / -32000. | Spec "Error Codes" table and the JSON-RPC 2.0 error object definition. |
+| K4 | Unknown throwables become `internal_error` with the default content and are logged at `error`; details never reach the wire. | Avoids leaking internals. |
+| K5 | `TransportBindingInterface` has `transport`, `resolve`, `render` only; H02 ships `RestTransportBinding`. Embedded, A2A and MCP bindings are left to H09. | Keeps H02 scoped; the kernel already renders A2A/MCP failures as JSON-RPC. |
+| K6 | `tools/complexity-baseline.json` was re-baselined for four constructor parameter-count hotspots: `OperationDefinition` (14), `ProtocolErrorDescriptor` (7), `UcpKernel` (7), `UcpProtocolException` (6). | They are readonly value objects or a composition root; splitting them adds indirection without reducing complexity. |
+| K7 | `invalid_profile_url` renders as HTTP `400`, not the `422` in plan §3.8. | The spec's error code table (`overview/index.md`, tag `v2026-08-25`) lists `invalid_profile_url` with HTTP `400` / JSON-RPC `-32001`. |
+
 ## H10 additive storage
 
 | # | Decision | Reason |
