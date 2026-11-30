@@ -18,6 +18,8 @@ final class StageOrder
     public const BODY_SIZE = 200;
     public const PROTOCOL_VERSION = 300;
     public const AGENT_PROFILE = 400;
+    public const SIGNATURE = 500;
+    public const RESPONSE_SIGNING = 550;
     public const IDEMPOTENCY = 600;
     public const NEGOTIATION = 700;
     public const DISPATCH = 800;

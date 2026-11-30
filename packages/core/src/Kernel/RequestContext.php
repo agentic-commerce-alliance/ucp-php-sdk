@@ -25,6 +25,8 @@ final readonly class RequestContext
     public const ATTR_JSON_RPC_ID = 'ucp.json_rpc_id';
     /** The calling platform's decoded profile, set by the agent-profile stage. */
     public const ATTR_PLATFORM_PROFILE = 'ucp.platform_profile';
+    /** The RFC 9421 verification outcome, set by the signature verification stage. */
+    public const ATTR_SIGNATURE_RESULT = 'ucp.signature_result';
     /** An idempotency key a transport carried outside the `Idempotency-Key` header (MCP `meta`). */
     public const ATTR_IDEMPOTENCY_KEY = 'ucp.idempotency_key';
 

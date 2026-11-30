@@ -1,0 +1,630 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ucp\Sdk\Symfony\Tests\Integration;
+
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
+use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
+use Symfony\Component\Config\Loader\LoaderInterface;
+use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Kernel;
+use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
+use Ucp\Sdk\Config\RuntimeConfig;
+use Ucp\Sdk\Domain\Capability\PermalinkIntent;
+use Ucp\Sdk\Domain\Capability\PermalinkRedirect;
+use Ucp\Sdk\Domain\Capability\PkceVerifier;
+use Ucp\Sdk\Domain\Cart\Cart;
+use Ucp\Sdk\Domain\Cart\CartCreateCommand;
+use Ucp\Sdk\Domain\Cart\CartUpdateCommand;
+use Ucp\Sdk\Domain\Common\Item;
+use Ucp\Sdk\Domain\Common\LineItem;
+use Ucp\Sdk\Domain\Common\Total;
+use Ucp\Sdk\Domain\Http\HttpRequest;
+use Ucp\Sdk\Domain\Profile\PlatformProfile;
+use Ucp\Sdk\Domain\Profile\ProfileEntity;
+use Ucp\Sdk\Domain\Security\AgentKeyDirectory;
+use Ucp\Sdk\Enum\SignatureAlgorithm;
+use Ucp\Sdk\Enum\UcpCapability;
+use Ucp\Sdk\Enum\UcpProtocolVersion;
+use Ucp\Sdk\Kernel\RequestContext;
+use Ucp\Sdk\Protocol\ProfileWireCodecInterface;
+use Ucp\Sdk\Protocol\SchemaDirection;
+use Ucp\Sdk\Protocol\SchemaReference;
+use Ucp\Sdk\Provider\CartProviderInterface;
+use Ucp\Sdk\Provider\PermalinkProviderInterface;
+use Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface;
+use Ucp\Sdk\Security\DefaultSigningKeyManager;
+use Ucp\Sdk\Security\Rfc9421RequestSigner;
+use Ucp\Sdk\Service\AgentProfileFetcherInterface;
+use Ucp\Sdk\Service\SchemaValidatorInterface;
+use Ucp\Sdk\Service\SystemClock;
+use Ucp\Sdk\Symfony\Command\DevRequestCommand;
+use Ucp\Sdk\Symfony\Command\ProfileValidateCommand;
+use Ucp\Sdk\Symfony\Command\SigningKeyDeleteCommand;
+use Ucp\Sdk\Symfony\Command\SigningKeyGenerateCommand;
+use Ucp\Sdk\Symfony\Command\SigningKeyListCommand;
+use Ucp\Sdk\Symfony\Command\SigningKeyRetireCommand;
+use Ucp\Sdk\Symfony\Command\SigningKeyShowPublicCommand;
+use Ucp\Sdk\Symfony\Command\StorageBootstrapCommand;
+use Ucp\Sdk\Symfony\Command\StorageCleanupCommand;
+use Ucp\Sdk\Symfony\Storage\SchemaBootstrapper;
+use Ucp\Sdk\Symfony\UcpSdkBundle;
+
+final class UcpSdkBundleKernelTest extends TestCase
+{
+    private ?BundleTestKernel $kernel = null;
+
+    protected function tearDown(): void
+    {
+        if ($this->kernel !== null) {
+            $cacheDir = $this->kernel->getCacheDir();
+            $this->kernel->shutdown();
+            $this->removeDirectory($cacheDir);
+            $this->kernel = null;
+        }
+    }
+
+    #[Test]
+    public function discoveryServesPrimaryAndNMinusOneProfilesAndValidatesAgainstPinnedSchemas(): void
+    {
+        $kernel = $this->bootKernel();
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $primaryResponse = $kernel->handle(Request::create('https://shop.example/.well-known/ucp', 'GET'));
+        self::assertSame(200, $primaryResponse->getStatusCode());
+        $primary = json_decode((string) $primaryResponse->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($primary);
+        self::assertIsArray($primary['ucp']);
+        self::assertSame('2026-08-25', $primary['ucp']['version']);
+        self::assertSame(['2026-04-08' => 'https://shop.example/.well-known/ucp/2026-04-08'], $primary['ucp']['supported_versions']);
+        self::assertArrayHasKey('keys', $primary);
+
+        $leafResponse = $kernel->handle(Request::create('https://shop.example/.well-known/ucp/2026-04-08', 'GET'));
+        self::assertSame(200, $leafResponse->getStatusCode());
+        $leaf = json_decode((string) $leafResponse->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($leaf);
+        self::assertIsArray($leaf['ucp']);
+        self::assertSame('2026-04-08', $leaf['ucp']['version']);
+        self::assertArrayNotHasKey('supported_versions', $leaf['ucp']);
+        self::assertArrayHasKey('signing_keys', $leaf);
+
+        $validator = $kernel->getContainer()->get(SchemaValidatorInterface::class);
+        self::assertInstanceOf(SchemaValidatorInterface::class, $validator);
+        self::assertSame([], $validator->validate(UcpProtocolVersion::V20260825, new SchemaReference('profile.json#/$defs/business_schema', SchemaDirection::Response), json_decode((string) $primaryResponse->getContent(), false, 512, \JSON_THROW_ON_ERROR)));
+        self::assertSame([], $validator->validate(UcpProtocolVersion::V20260408, new SchemaReference('discovery/profile.json#/$defs/business_profile', SchemaDirection::Response), json_decode((string) $leafResponse->getContent(), false, 512, \JSON_THROW_ON_ERROR)));
+    }
+
+    #[Test]
+    public function restRequestSignedOverHostRewrittenPublicUriVerifiesAndSignsResponse(): void
+    {
+        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
+        $agentPublic = (new DefaultSigningKeyManager())->toPublicKey($agentKey);
+        $kernel = $this->bootKernel(['agent_public_jwk' => $agentPublic->toJwk(), 'base_uri' => 'https://shop.example/de']);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $body = json_encode(['line_items' => [['item' => ['id' => 'sku-1'], 'quantity' => 1]]], \JSON_THROW_ON_ERROR);
+        $publicRequest = new HttpRequest(
+            'POST',
+            'https://shop.example/de/ucp/v1/carts',
+            [
+                'content-type' => 'application/json',
+                'ucp-agent' => 'profile="https://agent.example/.well-known/ucp"',
+                'idempotency-key' => 'idem-1',
+            ],
+            [],
+            $body,
+        );
+        $signedHeaders = (new Rfc9421RequestSigner(new SystemClock()))->sign($publicRequest, $agentKey);
+
+        $server = [
+            'HTTP_X_FORWARDED_PROTO' => 'https',
+            'HTTP_X_FORWARDED_HOST' => 'shop.example',
+            'HTTP_X_FORWARDED_PREFIX' => '/de',
+            'CONTENT_TYPE' => 'application/json',
+        ];
+        foreach (array_merge($publicRequest->headers, $signedHeaders) as $name => $value) {
+            $server['HTTP_' . strtoupper(str_replace('-', '_', $name))] = $value;
+        }
+
+        $symfonyRequest = Request::create('http://internal.local/ucp/v1/carts', 'POST', [], [], [], $server, $body);
+        $response = $kernel->handle($symfonyRequest);
+
+        self::assertSame(201, $response->getStatusCode(), (string) $response->getContent());
+        self::assertTrue($response->headers->has('Signature'));
+        self::assertTrue($response->headers->has('Signature-Input'));
+        self::assertTrue($response->headers->has('Content-Digest'));
+
+        $payload = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($payload);
+        self::assertSame('cart_1', $payload['id']);
+        self::assertIsArray($payload['ucp']);
+        self::assertSame('2026-08-25', $payload['ucp']['version']);
+    }
+
+    #[Test]
+    public function a2aAgentCardMessageSendAndUnauthenticatedJsonRpcErrorWork(): void
+    {
+        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
+        $agentPublic = (new DefaultSigningKeyManager())->toPublicKey($agentKey);
+        $kernel = $this->bootKernel(['agent_public_jwk' => $agentPublic->toJwk()]);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $cardResponse = $kernel->handle(Request::create('https://shop.example/.well-known/agent-card.json', 'GET'));
+        self::assertSame(200, $cardResponse->getStatusCode());
+        $card = json_decode((string) $cardResponse->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($card);
+        self::assertSame('https://shop.example/ucp/a2a', $card['url']);
+        self::assertIsArray($card['capabilities']);
+        self::assertIsArray($card['capabilities']['extensions']);
+        self::assertIsArray($card['capabilities']['extensions'][0]);
+        self::assertSame('https://ucp.dev/specification/reference?v=2026-08-25', $card['capabilities']['extensions'][0]['uri']);
+
+        $rpcBody = json_encode([
+            'jsonrpc' => '2.0',
+            'id' => 'req-99',
+            'method' => 'message/send',
+            'params' => [
+                'message' => [
+                    'role' => 'user',
+                    'kind' => 'message',
+                    'messageId' => 'm-1',
+                    'contextId' => 'c-1',
+                    'parts' => [
+                        [
+                            'kind' => 'data',
+                            'data' => [
+                                'a2a.ucp.action' => 'create_cart',
+                                'a2a.ucp.payload' => ['line_items' => [['item' => ['id' => 'sku-1'], 'quantity' => 1]]],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ], \JSON_THROW_ON_ERROR);
+
+        $unauth = $kernel->handle(Request::create(
+            'https://shop.example/ucp/a2a',
+            'POST',
+            [],
+            [],
+            [],
+            [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_UCP_AGENT' => 'profile="https://agent.example/.well-known/ucp"',
+            ],
+            $rpcBody,
+        ));
+        self::assertSame(401, $unauth->getStatusCode());
+        $unauthBody = json_decode((string) $unauth->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($unauthBody);
+        self::assertSame('2.0', $unauthBody['jsonrpc']);
+        self::assertSame('req-99', $unauthBody['id']);
+        self::assertIsArray($unauthBody['error']);
+        self::assertSame(-32000, $unauthBody['error']['code']);
+
+        $a2aRequest = new HttpRequest(
+            'POST',
+            'https://shop.example/ucp/a2a',
+            [
+                'content-type' => 'application/json',
+                'ucp-agent' => 'profile="https://agent.example/.well-known/ucp"',
+                'x-a2a-extensions' => 'https://ucp.dev/specification/reference?v=2026-08-25',
+            ],
+            [],
+            $rpcBody,
+        );
+        $signedHeaders = (new Rfc9421RequestSigner(new SystemClock()))->sign($a2aRequest, $agentKey);
+
+        $server = ['CONTENT_TYPE' => 'application/json'];
+        foreach (array_merge($a2aRequest->headers, $signedHeaders) as $name => $value) {
+            $server['HTTP_' . strtoupper(str_replace('-', '_', $name))] = $value;
+        }
+
+        $ok = $kernel->handle(Request::create('https://shop.example/ucp/a2a', 'POST', [], [], [], $server, $rpcBody));
+        self::assertSame(200, $ok->getStatusCode(), (string) $ok->getContent());
+        $okBody = json_decode((string) $ok->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($okBody);
+        self::assertSame('req-99', $okBody['id']);
+        self::assertIsArray($okBody['result']);
+        self::assertIsArray($okBody['result']['parts']);
+        self::assertIsArray($okBody['result']['parts'][0]);
+        self::assertIsArray($okBody['result']['parts'][0]['data']);
+        self::assertIsArray($okBody['result']['parts'][0]['data']['a2a.ucp.response']);
+        self::assertSame('cart_1', $okBody['result']['parts'][0]['data']['a2a.ucp.response']['id']);
+    }
+
+    #[Test]
+    public function embeddedAlwaysSetsCspFrameAncestorsWithoutXFrameOptionsAndEnforcesCors(): void
+    {
+        $kernel = $this->bootKernel();
+
+        $noOrigin = $kernel->handle(Request::create('https://shop.example/ucp/embedded/checkout/chk_1', 'GET'));
+        self::assertSame(200, $noOrigin->getStatusCode());
+        self::assertSame("frame-ancestors 'self' https://host.example", $noOrigin->headers->get('Content-Security-Policy'));
+        self::assertFalse($noOrigin->headers->has('X-Frame-Options'));
+
+        $paymentAction = $kernel->handle(Request::create(
+            'https://shop.example/ucp/embedded/payment-action/act_3ds',
+            'GET',
+            [],
+            [],
+            [],
+            ['HTTP_ORIGIN' => 'https://host.example'],
+        ));
+        self::assertSame(200, $paymentAction->getStatusCode());
+        self::assertSame('https://host.example', $paymentAction->headers->get('Access-Control-Allow-Origin'));
+
+        $denied = $kernel->handle(Request::create(
+            'https://shop.example/ucp/embedded/cart/c1',
+            'GET',
+            [],
+            [],
+            [],
+            ['HTTP_ORIGIN' => 'https://evil.example'],
+        ));
+        self::assertSame(403, $denied->getStatusCode());
+    }
+
+    #[Test]
+    public function oauthMetadataPkceFlowAndPermalinkRedirectWork(): void
+    {
+        $kernel = $this->bootKernel();
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $prm = $kernel->handle(Request::create('https://shop.example/.well-known/oauth-protected-resource', 'GET'));
+        self::assertSame(200, $prm->getStatusCode());
+        $asm = $kernel->handle(Request::create('https://shop.example/.well-known/oauth-authorization-server', 'GET'));
+        self::assertSame(200, $asm->getStatusCode());
+        $asmData = json_decode((string) $asm->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($asmData);
+        self::assertSame(['S256'], $asmData['code_challenge_methods_supported']);
+
+        $verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
+        $challenge = PkceVerifier::challengeFor($verifier);
+
+        $badMethod = $kernel->handle(Request::create('https://shop.example/ucp/v1/oauth/authorize?response_type=code&client_id=agent&redirect_uri=https://agent.example/cb&code_challenge=abc&code_challenge_method=plain', 'GET'));
+        self::assertSame(400, $badMethod->getStatusCode());
+
+        $auth = $kernel->handle(Request::create(
+            'https://shop.example/ucp/v1/oauth/authorize?response_type=code&client_id=agent&redirect_uri=https://agent.example/cb&code_challenge=' . rawurlencode($challenge) . '&code_challenge_method=S256&state=xyz',
+            'GET',
+        ));
+        self::assertSame(302, $auth->getStatusCode());
+        $location = (string) $auth->headers->get('Location');
+        parse_str((string) parse_url($location, \PHP_URL_QUERY), $query);
+        self::assertIsString($query['code'] ?? null);
+
+        $token = $kernel->handle(Request::create(
+            'https://shop.example/ucp/v1/oauth/token',
+            'POST',
+            [
+                'grant_type' => 'authorization_code',
+                'code' => $query['code'],
+                'client_id' => 'agent',
+                'redirect_uri' => 'https://agent.example/cb',
+                'code_verifier' => $verifier,
+            ],
+        ));
+        self::assertSame(200, $token->getStatusCode(), (string) $token->getContent());
+        $tokenData = json_decode((string) $token->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($tokenData);
+        self::assertSame('Bearer', $tokenData['token_type']);
+
+        $replay = $kernel->handle(Request::create(
+            'https://shop.example/ucp/v1/oauth/token',
+            'POST',
+            [
+                'grant_type' => 'authorization_code',
+                'code' => $query['code'],
+                'client_id' => 'agent',
+                'redirect_uri' => 'https://agent.example/cb',
+                'code_verifier' => $verifier,
+            ],
+        ));
+        self::assertSame(400, $replay->getStatusCode());
+
+        $permalink = $kernel->handle(Request::create('https://shop.example/ucp/v1/permalink/sku-1:2', 'GET'));
+        self::assertSame(303, $permalink->getStatusCode());
+        self::assertSame('https://shop.example/cart/restored', $permalink->headers->get('Location'));
+    }
+
+    #[Test]
+    public function allCliCommandsExecuteCleanly(): void
+    {
+        $kernel = $this->bootKernel();
+
+        $bootstrap = $this->commandTester($kernel, StorageBootstrapCommand::class);
+        self::assertSame(0, $bootstrap->execute([]));
+
+        $generate = $this->commandTester($kernel, SigningKeyGenerateCommand::class);
+        self::assertSame(0, $generate->execute(['--kid' => 'k-ed', '--alg' => 'Ed25519']));
+        self::assertStringContainsString('Thumbprint (RFC 7638)', $generate->getDisplay());
+
+        $list = $this->commandTester($kernel, SigningKeyListCommand::class);
+        self::assertSame(0, $list->execute([]));
+        self::assertStringContainsString('k-ed', $list->getDisplay());
+
+        $show = $this->commandTester($kernel, SigningKeyShowPublicCommand::class);
+        self::assertSame(0, $show->execute(['--kid' => 'k-ed']));
+        self::assertStringContainsString('"Ed25519"', $show->getDisplay());
+
+        $validate = $this->commandTester($kernel, ProfileValidateCommand::class);
+        self::assertSame(0, $validate->execute([]), $validate->getDisplay());
+        self::assertStringContainsString('[OK] UCP 2026-08-25', $validate->getDisplay());
+        self::assertStringContainsString('[OK] UCP 2026-04-08', $validate->getDisplay());
+
+        $retire = $this->commandTester($kernel, SigningKeyRetireCommand::class);
+        self::assertSame(0, $retire->execute(['kid' => 'k-ed', '--grace-seconds' => '60']));
+
+        $cleanup = $this->commandTester($kernel, StorageCleanupCommand::class);
+        self::assertSame(0, $cleanup->execute([]));
+
+        $delete = $this->commandTester($kernel, SigningKeyDeleteCommand::class);
+        self::assertSame(0, $delete->execute(['kid' => 'k-ed']));
+
+        $dev = $this->commandTester($kernel, DevRequestCommand::class);
+        self::assertSame(0, $dev->execute(['method' => 'GET', 'path' => '/ucp/v1/carts/unknown']));
+    }
+
+    /**
+     * @param class-string<\Symfony\Component\Console\Command\Command> $commandClass
+     */
+    private function commandTester(BundleTestKernel $kernel, string $commandClass): CommandTester
+    {
+        $command = $kernel->getContainer()->get($commandClass);
+        self::assertInstanceOf(\Symfony\Component\Console\Command\Command::class, $command);
+
+        return new CommandTester($command);
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    private function bootKernel(array $options = []): BundleTestKernel
+    {
+        $cacheDir = sys_get_temp_dir() . '/ucp-bundle-test-' . bin2hex(random_bytes(6));
+        $kernel = new BundleTestKernel($cacheDir, $options);
+        $kernel->boot();
+        $this->kernel = $kernel;
+
+        return $kernel;
+    }
+
+    private function bootstrapAndGenerateKey(BundleTestKernel $kernel): void
+    {
+        $bootstrapper = $kernel->getContainer()->get(SchemaBootstrapper::class);
+        self::assertInstanceOf(SchemaBootstrapper::class, $bootstrapper);
+        $bootstrapper->ensureSchema();
+
+        $repo = $kernel->getContainer()->get(ManagedSigningKeyRepositoryInterface::class);
+        self::assertInstanceOf(ManagedSigningKeyRepositoryInterface::class, $repo);
+        $manager = new DefaultSigningKeyManager();
+        $key = $manager->generate('default', SignatureAlgorithm::Es256);
+        $repo->save(new \Ucp\Sdk\Repository\Record\SigningKeyRecord(
+            $key->kid,
+            $key->publicKeyPem,
+            $key->privateKeyPem,
+            $key->algorithm->value,
+            'EC',
+            'sig',
+            \Ucp\Sdk\Repository\Record\SigningKeyStatus::Active,
+            'P-256',
+            time(),
+        ));
+    }
+
+    private function removeDirectory(string $dir): void
+    {
+        if (! is_dir($dir)) {
+            return;
+        }
+
+        $items = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST,
+        );
+
+        foreach ($items as $item) {
+            if ($item instanceof \SplFileInfo) {
+                $item->isDir() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
+            }
+        }
+
+        @rmdir($dir);
+    }
+}
+
+/** @internal */
+final class BundleTestKernel extends Kernel
+{
+    use MicroKernelTrait;
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    public function __construct(
+        private readonly string $testCacheDir,
+        private readonly array $options = [],
+    ) {
+        parent::__construct('test_' . bin2hex(random_bytes(4)), false);
+    }
+
+    public function registerBundles(): iterable
+    {
+        return [
+            new FrameworkBundle(),
+            new UcpSdkBundle(),
+        ];
+    }
+
+    public function getCacheDir(): string
+    {
+        return $this->testCacheDir . '/cache';
+    }
+
+    public function getLogDir(): string
+    {
+        return $this->testCacheDir . '/log';
+    }
+
+    protected function configureContainer(ContainerBuilder $container, LoaderInterface $loader): void
+    {
+        $container->loadFromExtension('framework', [
+            'secret' => 'test-secret',
+            'test' => false,
+            'http_method_override' => false,
+            'handle_all_throwables' => true,
+            'php_errors' => ['log' => false],
+        ]);
+
+        $baseUri = is_string($this->options['base_uri'] ?? null) ? $this->options['base_uri'] : 'https://shop.example';
+
+        $container->loadFromExtension('ucp_sdk', [
+            'protocol' => [
+                'base_uri' => $baseUri,
+                'primary_version' => '2026-08-25',
+                'enabled_versions' => ['2026-08-25', '2026-04-08'],
+            ],
+            'security' => [
+                'signature_policy' => 'strict',
+                'response_signing_enabled' => true,
+                'platform_policy' => 'listed',
+                'allowed_profile_hosts' => ['agent.example'],
+                'allowed_agent_domains' => ['agent.example'],
+            ],
+            'transport' => [
+                'enabled' => ['rest', 'a2a', 'embedded'],
+                'allowed_embedded_origins' => ['https://host.example'],
+            ],
+            'storage' => [
+                'dsn' => 'sqlite:///:memory:',
+                'encryption_secret' => 'test-bundle-encryption-secret',
+            ],
+        ]);
+
+        $container->register(CartProviderInterface::class, FakeCartProvider::class)->setPublic(true);
+        $container->register(PermalinkProviderInterface::class, FakePermalinkProvider::class)->setPublic(true);
+
+        $agentPublicJwk = is_array($this->options['agent_public_jwk'] ?? null) ? $this->options['agent_public_jwk'] : null;
+        $container->register(FakeAgentProfileFetcher::class)
+            ->setArguments([$agentPublicJwk])
+            ->setPublic(true);
+        $container->setAlias(AgentProfileFetcherInterface::class, FakeAgentProfileFetcher::class)->setPublic(true);
+
+        $container->addCompilerPass(new class () implements \Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface {
+            public function process(ContainerBuilder $container): void
+            {
+                foreach ([
+                    SchemaBootstrapper::class,
+                    SchemaValidatorInterface::class,
+                    ManagedSigningKeyRepositoryInterface::class,
+                    StorageBootstrapCommand::class,
+                    StorageCleanupCommand::class,
+                    SigningKeyGenerateCommand::class,
+                    SigningKeyListCommand::class,
+                    SigningKeyShowPublicCommand::class,
+                    SigningKeyRetireCommand::class,
+                    SigningKeyDeleteCommand::class,
+                    ProfileValidateCommand::class,
+                    DevRequestCommand::class,
+                ] as $publicService) {
+                    if ($container->hasDefinition($publicService)) {
+                        $container->getDefinition($publicService)->setPublic(true);
+                    } elseif ($container->hasAlias($publicService)) {
+                        $container->getAlias($publicService)->setPublic(true);
+                    }
+                }
+            }
+        });
+    }
+
+    protected function configureRoutes(RoutingConfigurator $routes): void
+    {
+        $routes->import(__DIR__ . '/../../src/Resources/config/routes.php');
+    }
+}
+
+/** @internal */
+final class FakeCartProvider implements CartProviderInterface
+{
+    public function create(CartCreateCommand $command, RequestContext $context): Cart
+    {
+        return new Cart(
+            'cart_1',
+            [new LineItem('li_1', new Item('sku-1', 'Widget', 1000), 1, [new Total('subtotal', 1000), new Total('total', 1000)])],
+            'USD',
+            [new Total('subtotal', 1000), new Total('total', 1000)],
+        );
+    }
+
+    public function get(\Ucp\Sdk\Domain\Cart\CartReference $reference, RequestContext $context): Cart
+    {
+        throw \Ucp\Sdk\Error\ResourceNotFoundException::forResource('cart', $reference->id);
+    }
+
+    public function update(string $id, CartUpdateCommand $command, RequestContext $context): Cart
+    {
+        return $this->create(new CartCreateCommand($command->lineItems), $context);
+    }
+
+    public function cancel(\Ucp\Sdk\Domain\Cart\CartReference $reference, RequestContext $context): Cart
+    {
+        return $this->create(new CartCreateCommand([]), $context);
+    }
+}
+
+/** @internal */
+final class FakePermalinkProvider implements PermalinkProviderInterface
+{
+    public function endpoint(RequestContext $context): string
+    {
+        return 'https://shop.example/ucp/v1/permalink';
+    }
+
+    public function resolve(PermalinkIntent $intent, RequestContext $context): PermalinkRedirect
+    {
+        return new PermalinkRedirect('https://shop.example/cart/restored');
+    }
+
+    public function fallback(RequestContext $context): PermalinkRedirect
+    {
+        return new PermalinkRedirect('https://shop.example/cart');
+    }
+}
+
+/** @internal */
+final readonly class FakeAgentProfileFetcher implements AgentProfileFetcherInterface
+{
+    /**
+     * @param array<string, mixed>|null $jwk
+     */
+    public function __construct(private ?array $jwk = null)
+    {
+    }
+
+    public function fetch(string $profileUri, RuntimeConfig $config, ProfileWireCodecInterface $codec): PlatformProfile
+    {
+        $version = $config->protocol->primaryVersion->value;
+        $caps = [];
+
+        foreach ([UcpCapability::Cart->value, UcpCapability::CatalogSearch->value, UcpCapability::CatalogLookup->value, UcpCapability::Checkout->value] as $cap) {
+            $caps[$cap] = [new ProfileEntity($cap, $version)];
+        }
+
+        $key = $this->jwk !== null ? \Ucp\Sdk\Domain\Security\PublicSigningKey::fromJwk($this->jwk) : null;
+
+        return new PlatformProfile(
+            $profileUri,
+            $version,
+            [],
+            $caps,
+            [],
+            new AgentKeyDirectory($profileUri, $key !== null ? [$key] : []),
+        );
+    }
+}

@@ -102,11 +102,12 @@ final readonly class DefaultProfileBuilder implements ProfileBuilderInterface
 
     private function defaultEndpoint(Transport $transport, string $base, RuntimeConfig $config, ProtocolPackInterface $pack): ?string
     {
-        $versioned = $pack->version() === $config->protocol->primaryVersion ? '' : '/' . $pack->version()->value;
+        $isPrimary = $pack->version() === $config->protocol->primaryVersion;
+        $versioned = $isPrimary ? '' : '/' . $pack->version()->value;
 
         return match ($transport) {
-            Transport::Rest => $base . '/ucp' . $versioned,
-            Transport::A2a => $base . '/ucp' . $versioned . '/a2a',
+            Transport::Rest => $base . '/ucp' . $versioned . '/v1',
+            Transport::A2a => $isPrimary ? $base . '/.well-known/agent-card.json' : $base . '/ucp' . $versioned . '/agent-card.json',
             // The MCP endpoint is mandatory configuration and an embedded service has none.
             Transport::Mcp, Transport::Embedded => null,
         };
@@ -123,6 +124,10 @@ final readonly class DefaultProfileBuilder implements ProfileBuilderInterface
 
         foreach ($this->operations->capabilityIds() as $id) {
             if ($enabled !== [] && ! in_array($id, $enabled, true)) {
+                continue;
+            }
+
+            if ($version === \Ucp\Sdk\Enum\UcpProtocolVersion::V20260408 && in_array($id, [UcpCapability::LocationSearch->value, UcpCapability::LocationLookup->value], true)) {
                 continue;
             }
 
