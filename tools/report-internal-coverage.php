@@ -45,9 +45,7 @@ $groups = [
         // when six controllers had no dedicated tests, and 75% against an actual 94% stopped
         // being a gate a long time ago -- a whole controller could have been deleted from
         // the suite without it noticing.
-        // Temporarily 86% on v1 (decision H01-7 in docs/v1-decisions-log.md): H09 landed at
-        // 86.09%. H12 restores 95%.
-        'target' => 86.0,
+        'target' => 95.0,
         'include' => ['packages/symfony-bundle/src/'],
         'exclude' => [
             'packages/symfony-bundle/src/DependencyInjection/',

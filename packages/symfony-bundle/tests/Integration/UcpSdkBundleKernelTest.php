@@ -12,6 +12,7 @@ use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 use Ucp\Sdk\Config\RuntimeConfig;
@@ -38,6 +39,8 @@ use Ucp\Sdk\Protocol\SchemaReference;
 use Ucp\Sdk\Provider\CartProviderInterface;
 use Ucp\Sdk\Provider\PermalinkProviderInterface;
 use Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface;
+use Ucp\Sdk\Repository\OAuthStateRepositoryInterface;
+use Ucp\Sdk\Repository\Record\OAuthStateRecord;
 use Ucp\Sdk\Security\DefaultSigningKeyManager;
 use Ucp\Sdk\Security\Rfc9421RequestSigner;
 use Ucp\Sdk\Service\AgentProfileFetcherInterface;
@@ -334,6 +337,72 @@ final class UcpSdkBundleKernelTest extends TestCase
     }
 
     #[Test]
+    public function oauthEndpointsRejectEachInvalidRequestWithTheMatchingError(): void
+    {
+        $kernel = $this->bootKernel();
+        $this->bootstrapAndGenerateKey($kernel);
+        $verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
+        $challenge = PkceVerifier::challengeFor($verifier);
+
+        $this->assertOAuthError(
+            $kernel->handle(Request::create('https://shop.example/ucp/v1/oauth/authorize?client_id=agent&redirect_uri=https://agent.example/cb', 'GET')),
+            'invalid_request',
+            'Missing or unsupported response_type, client_id, or redirect_uri.',
+        );
+        $this->assertOAuthError(
+            $this->tokenRequest($kernel, ['grant_type' => 'refresh_token']),
+            'unsupported_grant_type',
+            'Only grant_type=authorization_code is supported.',
+        );
+        $this->assertOAuthError(
+            $this->tokenRequest($kernel, ['grant_type' => 'authorization_code', 'client_id' => 'agent', 'code_verifier' => $verifier]),
+            'invalid_request',
+            'code, client_id, and code_verifier are required.',
+        );
+        $this->assertOAuthError(
+            $this->tokenRequest($kernel, ['grant_type' => 'authorization_code', 'code' => $this->authorizationCode($kernel, $challenge), 'client_id' => 'agent', 'redirect_uri' => 'https://attacker.example/cb', 'code_verifier' => $verifier]),
+            'invalid_grant',
+            'redirect_uri does not match the authorization request.',
+        );
+        $this->assertOAuthError(
+            $this->tokenRequest($kernel, ['grant_type' => 'authorization_code', 'code' => $this->authorizationCode($kernel, $challenge), 'client_id' => 'agent', 'code_verifier' => 'not-the-verifier-not-the-verifier-not-the-verifier']),
+            'invalid_grant',
+            'PKCE code_verifier verification failed.',
+        );
+
+        $states = $kernel->getContainer()->get(OAuthStateRepositoryInterface::class);
+        self::assertInstanceOf(OAuthStateRepositoryInterface::class, $states);
+        $states->save(new OAuthStateRecord('code-without-challenge', 'agent', '{"sub":"anonymous"}', null, time() + 60));
+        $this->assertOAuthError(
+            $this->tokenRequest($kernel, ['grant_type' => 'authorization_code', 'code' => 'code-without-challenge', 'client_id' => 'agent', 'code_verifier' => $verifier]),
+            'invalid_grant',
+            'Stored authorization code state is invalid.',
+        );
+    }
+
+    #[Test]
+    public function oauthTokenEndpointAcceptsAJsonBodyAndEchoesTheGrantedScope(): void
+    {
+        $kernel = $this->bootKernel();
+        $this->bootstrapAndGenerateKey($kernel);
+        $verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
+        $code = $this->authorizationCode($kernel, PkceVerifier::challengeFor($verifier), 'ucp:scopes:checkout_session');
+
+        $token = $kernel->handle(Request::create('https://shop.example/ucp/v1/oauth/token', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], json_encode([
+            'grant_type' => 'authorization_code',
+            'code' => $code,
+            'client_id' => 'agent',
+            'code_verifier' => $verifier,
+        ], \JSON_THROW_ON_ERROR)));
+
+        self::assertSame(200, $token->getStatusCode(), (string) $token->getContent());
+        $tokenData = json_decode((string) $token->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($tokenData);
+        self::assertSame('ucp:scopes:checkout_session', $tokenData['scope']);
+        self::assertIsString($tokenData['refresh_token']);
+    }
+
+    #[Test]
     public function allCliCommandsExecuteCleanly(): void
     {
         $kernel = $this->bootKernel();
@@ -369,6 +438,68 @@ final class UcpSdkBundleKernelTest extends TestCase
 
         $dev = $this->commandTester($kernel, DevRequestCommand::class);
         self::assertSame(0, $dev->execute(['method' => 'GET', 'path' => '/ucp/v1/carts/unknown']));
+    }
+
+    #[Test]
+    public function devRequestCommandRejectsAnUnknownTransport(): void
+    {
+        $dev = $this->commandTester($this->bootKernel(), DevRequestCommand::class);
+
+        self::assertSame(1, $dev->execute(['method' => 'GET', 'path' => '/ucp/v1/carts/c1', '--transport' => 'grpc']));
+        self::assertStringContainsString('Unknown transport. Expected rest or a2a.', $dev->getDisplay());
+    }
+
+    #[Test]
+    public function devRequestCommandRejectsAnUnknownSpecVersion(): void
+    {
+        $dev = $this->commandTester($this->bootKernel(), DevRequestCommand::class);
+
+        self::assertSame(1, $dev->execute(['method' => 'GET', 'path' => '/ucp/v1/carts/c1', '--spec-version' => '1999-01-01']));
+        self::assertStringContainsString('Unknown protocol version "1999-01-01".', $dev->getDisplay());
+    }
+
+    #[Test]
+    public function devRequestCommandDispatchesAtTheRequestedSpecVersionWithExtraHeaders(): void
+    {
+        $dev = $this->commandTester($this->bootKernel(), DevRequestCommand::class);
+
+        $exitCode = $dev->execute([
+            'method' => 'get',
+            'path' => 'ucp/v1/carts/unknown',
+            '--spec-version' => ' 2026-04-08 ',
+            '--header' => ['X-Trace-Id: trace-1', 'not-a-header'],
+        ]);
+
+        self::assertSame(0, $exitCode, $dev->getDisplay());
+        self::assertMatchesRegularExpression('/^HTTP \d{3}$/m', $dev->getDisplay());
+    }
+
+    private function authorizationCode(BundleTestKernel $kernel, string $challenge, string $scope = ''): string
+    {
+        $auth = $kernel->handle(Request::create(
+            'https://shop.example/ucp/v1/oauth/authorize?response_type=code&client_id=agent&redirect_uri=https://agent.example/cb&code_challenge_method=S256&code_challenge=' . rawurlencode($challenge) . '&scope=' . rawurlencode($scope),
+            'GET',
+        ));
+        self::assertSame(302, $auth->getStatusCode());
+        parse_str((string) parse_url((string) $auth->headers->get('Location'), \PHP_URL_QUERY), $query);
+        self::assertIsString($query['code'] ?? null);
+
+        return $query['code'];
+    }
+
+    /**
+     * @param array<string, string> $params
+     */
+    private function tokenRequest(BundleTestKernel $kernel, array $params): Response
+    {
+        return $kernel->handle(Request::create('https://shop.example/ucp/v1/oauth/token', 'POST', $params));
+    }
+
+    private function assertOAuthError(Response $response, string $error, string $description): void
+    {
+        self::assertSame(400, $response->getStatusCode());
+        $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertSame(['error' => $error, 'error_description' => $description], $body);
     }
 
     /**
@@ -523,6 +654,7 @@ final class BundleTestKernel extends Kernel
                     SchemaBootstrapper::class,
                     SchemaValidatorInterface::class,
                     ManagedSigningKeyRepositoryInterface::class,
+                    OAuthStateRepositoryInterface::class,
                     StorageBootstrapCommand::class,
                     StorageCleanupCommand::class,
                     SigningKeyGenerateCommand::class,
