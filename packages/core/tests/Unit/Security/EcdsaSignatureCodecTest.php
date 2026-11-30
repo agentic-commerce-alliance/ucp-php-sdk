@@ -135,6 +135,9 @@ final class EcdsaSignatureCodecTest extends TestCase
         $this->expectRejection('', "\x30\x03\x02\x01\x05");
     }
 
+    /**
+     * @param positive-int $coordinateBytes
+     */
     private function expectRejection(string $message, string $der, int $coordinateBytes = 32): void
     {
         try {

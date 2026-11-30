@@ -248,6 +248,7 @@ final class SdJwtMandateVerifierTest extends TestCase
         self::assertTrue($result->verified, (string) $result->failureReason);
         self::assertSame('agent', $result->claims['iss']);
         self::assertSame('c-1', $result->claims['cart']);
+        self::assertIsArray($result->claims['cnf']);
         self::assertSame($this->holderJwk(), $result->claims['cnf']['jwk']);
     }
 
@@ -425,14 +426,23 @@ final class SdJwtMandateVerifierTest extends TestCase
     }
 
     /**
-     * @return array{presentation: string, key: PublicSigningKey, audience: string, nonce: string, exp: int, nbf: int, disclosed: array<string, mixed>}
+     * @return array{presentation: string, key: PublicSigningKey, audience: string, nonce: string, exp: int, nbf: int, disclosed: array<mixed>}
      */
     private function fixture(string $case): array
     {
         $file = dirname(__DIR__, 2) . '/Fixtures/Security/sd-jwt-mandates.json';
         $data = json_decode((string) file_get_contents($file), true, flags: JSON_THROW_ON_ERROR);
         self::assertIsArray($data);
+        self::assertIsArray($data['cases'] ?? null);
+        self::assertIsArray($data['cases'][$case] ?? null);
         $entry = $data['cases'][$case];
+        self::assertIsString($entry['presentation'] ?? null);
+        self::assertIsArray($entry['issuer_jwk'] ?? null);
+        self::assertIsArray($entry['disclosed'] ?? null);
+        self::assertIsString($data['audience'] ?? null);
+        self::assertIsString($data['nonce'] ?? null);
+        self::assertIsInt($data['exp'] ?? null);
+        self::assertIsInt($data['nbf'] ?? null);
 
         return [
             'presentation' => $entry['presentation'],

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Tests\Unit\Security;
 
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Ucp\Sdk\Config\SecurityConfig;
 use Ucp\Sdk\Domain\Http\HttpRequest;
@@ -34,9 +35,9 @@ final class SignatureVerificationServiceTest extends TestCase
 
     private ClockInterface $clock;
 
-    private DiagnosticLoggerInterface $logger;
+    private DiagnosticLoggerInterface&MockObject $logger;
 
-    private SignatureNonceStoreInterface $nonces;
+    private SignatureNonceStoreInterface&MockObject $nonces;
 
     protected function setUp(): void
     {
@@ -197,6 +198,9 @@ final class SignatureVerificationServiceTest extends TestCase
         );
     }
 
+    /**
+     * @param positive-int|null $expiresIn
+     */
     private function signed(?int $expiresIn = null, ?string $nonce = null): HttpRequest
     {
         $request = new HttpRequest('GET', 'https://shop.test/x');

@@ -435,7 +435,9 @@ final class Rfc9421RequestVerifierTest extends TestCase
     {
         $request = new HttpRequest($method, $uri, [], [], $body);
         $headers = [];
-        preg_match('/^\(([^)]*)\)/', $signatureParams, $matches);
+        if (preg_match('/^\(([^)]*)\)/', $signatureParams, $matches) !== 1) {
+            self::fail('The signature parameters must start with a component list.');
+        }
         $lines = [];
         foreach (explode(' ', $matches[1]) as $identifier) {
             $lines[] = [$identifier, (new SignatureComponentResolver())->resolveRequest($request, SignatureHeaderParser::parseComponent($identifier), $headers)];
