@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ucp\Sdk\Kernel\Operation;
+
+/**
+ * Declares one operation a capability module offers, once, for every transport.
+ *
+ * REST derives its route from `$httpMethod` and `$httpPath`, MCP its tool from `$toolName` and
+ * `$payloadSchema`, A2A its action from `$a2aActions`. Nothing transport-specific lives in the
+ * module's `execute()`.
+ */
+final readonly class OperationDefinition
+{
+    public string $toolName;
+
+    /**
+     * @param string                  $name                 unique operation name, e.g. `create_checkout`
+     * @param string                  $capability           the capability id that owns the operation
+     * @param string                  $httpPath             path below `/ucp/v1`, with `{id}` for the resource id
+     * @param string|null             $toolName             MCP tool name; defaults to `$name`
+     * @param list<string>            $a2aActions           A2A action names answering to this operation
+     * @param array<string, mixed>    $payloadSchema        JSON Schema of the object payload (MCP input and docs)
+     * @param bool                    $hasPayload           whether the operation takes a request body
+     * @param bool                    $carriesPaymentHandlers whether the response envelope needs `payment_handlers`
+     * @param int                     $successStatus        HTTP status of a successful REST response
+     */
+    public function __construct(
+        public string $name,
+        public string $capability,
+        public string $httpMethod,
+        public string $httpPath,
+        public bool $idempotent = false,
+        public ?string $requestSchema = null,
+        public ?string $responseSchema = null,
+        ?string $toolName = null,
+        public array $a2aActions = [],
+        public string $description = '',
+        public array $payloadSchema = [],
+        public bool $hasPayload = true,
+        public bool $carriesPaymentHandlers = false,
+        public int $successStatus = 200,
+    ) {
+        if (trim($name) === '' || trim($capability) === '') {
+            throw new \InvalidArgumentException('An operation needs a name and a capability.');
+        }
+
+        if (! str_starts_with($httpPath, '/')) {
+            throw new \InvalidArgumentException(sprintf('Operation "%s" path must start with "/".', $name));
+        }
+
+        if ($successStatus < 200 || $successStatus > 299) {
+            throw new \InvalidArgumentException(sprintf('Operation "%s" success status must be 2xx.', $name));
+        }
+
+        $this->toolName = $toolName ?? $name;
+    }
+
+    public function takesId(): bool
+    {
+        return str_contains($this->httpPath, '{id}');
+    }
+}

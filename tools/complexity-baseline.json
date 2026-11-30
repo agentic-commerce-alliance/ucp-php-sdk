@@ -4,7 +4,11 @@
         "Ucp\\Sdk\\Config\\DiscoveryConfig::__construct": 6,
         "Ucp\\Sdk\\Config\\RuntimeConfig::__construct": 9,
         "Ucp\\Sdk\\Config\\RuntimeConfigBuilder::__construct": 9,
-        "Ucp\\Sdk\\Config\\SecurityConfig::__construct": 8
+        "Ucp\\Sdk\\Config\\SecurityConfig::__construct": 8,
+        "Ucp\\Sdk\\Error\\ProtocolErrorDescriptor::__construct": 7,
+        "Ucp\\Sdk\\Error\\UcpProtocolException::__construct": 6,
+        "Ucp\\Sdk\\Kernel\\Operation\\OperationDefinition::__construct": 14,
+        "Ucp\\Sdk\\Kernel\\UcpKernel::__construct": 7
     },
     "lines": [],
     "duplicated_lines": 0
