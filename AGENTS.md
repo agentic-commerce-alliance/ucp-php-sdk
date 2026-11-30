@@ -7,7 +7,7 @@ For release workflow and where release notes belong, also read [docs/release-pro
 ## Fast Path
 
 If the goal touches the reusable SDK, Symfony bundle, transport parity, or
-platform adapter model, read files in this order:
+platform provider model, read files in this order:
 
 1. [AGENTS.md](AGENTS.md)
 2. [packages/AGENTS.md](packages/AGENTS.md)
@@ -35,7 +35,8 @@ consume the SDK.
   - `ucp-php-sdk/symfony-bundle`
 - The shared SDK is shop-agnostic. Do not add Shopware classes or Shopware-only concepts to `packages/core` or `packages/symfony-bundle`.
 - The example apps are plain Symfony apps. Do not add Shopware code there.
-- Protocol target is UCP `2026-08-25`.
+- Protocol target is UCP `2026-08-25` as the default primary version. `2026-04-08` is also
+  servable side by side; see [docs/ucp-version-support-policy.md](docs/ucp-version-support-policy.md).
 - Scope now targets full UCP parity at the shared SDK layer: REST, A2A runtime, embedded transport hooks/controllers, and MCP profile metadata are shared SDK concerns when they stay shop-agnostic.
 - Doctrine DBAL is only the default Symfony storage adapter for SDK state. It is not the platform model for Shopware.
 - Platform-specific work belongs in its own integration package. Shopware-specific work should be DAL-first there.
@@ -44,7 +45,7 @@ consume the SDK.
 - Discovery is a raw profile document and is not wrapped by the normal success envelope.
 - Default OAuth state is security-sensitive SDK state. Codes are hashed, refresh tokens are encrypted, and cleanup is expected.
 - Default webhook publishing requires an active signing key already present in storage. Do not reintroduce lazy key generation on the publish path.
-- SDK-local canonical JSON lives behind `DeterministicJsonInterface`.
+- SDK-local canonical JSON (RFC 8785) is produced by `Ucp\Sdk\Security\JcsCanonicalizer`.
 - Keep generic REST, A2A, embedded, and MCP profile support on the shared
   operation/capability layer. Platform-specific proxies, tools, authentication,
   and storage stay in downstream integrations.
@@ -56,11 +57,11 @@ consume the SDK.
 Keep the three mapping layers separate:
 
 1. Protocol mapping
-   Lives in `packages/symfony-bundle`.
-   Converts HTTP JSON into SDK DTOs and SDK DTOs back into HTTP JSON.
+   Lives in the protocol packs under `packages/core/src/Protocol/Version/`, one per UCP version.
+   Their wire decoders and encoders convert wire JSON into `Ucp\Sdk\Domain` objects and back.
 2. Platform mapping
-   Lives behind adapter interfaces in `packages/core`.
-   Converts commerce-platform objects and services into normalized SDK records.
+   Lives behind the provider interfaces in `Ucp\Sdk\Provider`.
+   Converts commerce-platform objects and services into `Ucp\Sdk\Domain` objects.
 3. Storage mapping
    Lives behind repository interfaces.
    Persists SDK infrastructure state such as signing keys, OAuth state, idempotency, replay nonces, profile cache, and negotiation sessions.
@@ -69,11 +70,12 @@ Default cleanup entrypoint:
 
 - `docker compose run --rm php php bin/console ucp:storage:cleanup`
 
-Do not use `HttpPayloadMapper` as a platform mapper.
+Do not put platform mapping into a protocol pack, and do not put version-specific wire shapes
+into a provider.
 
 ## Platform Boundary Rules
 
-- Customer-facing adapter and gateway flows should use the host platform's
+- Customer-facing provider and gateway flows should use the host platform's
   customer-facing API or service boundaries wherever they exist.
 - This is a hard rule for catalog, cart, checkout, customer, identity, payment,
   and order flows in downstream integrations.
@@ -86,119 +88,153 @@ Do not use `HttpPayloadMapper` as a platform mapper.
 
 ## Runtime Transport Rules
 
-- Extra transports must be opt-in through bundle configuration or
-  `RuntimeConfigurationResolverInterface`; REST remains the baseline.
+- Extra transports must be opt-in through bundle configuration (`transport.enabled`) or
+  `Ucp\Sdk\Service\RuntimeConfigResolverInterface`; REST remains the baseline.
 - A2A and embedded routes should not expose runtime behavior unless their
   transport is enabled.
 - Embedded responses must enforce configured allowed origins and frame ancestor
-  policy. Missing or non-allowlisted `Origin` headers should get a controlled
-  rejection when origin validation is required.
+  policy. `EmbeddedController` answers a non-allowlisted `Origin` with `403
+  origin_not_allowed`, always sends `Content-Security-Policy: frame-ancestors`
+  built from `transport.allowed_embedded_origins` (falling back to
+  `security.allowed_agent_domains`), and never sends
+  `X-Frame-Options`. A request without `Origin` is served; framing is then
+  limited by the CSP header alone.
 - When the SDK describes MCP-facing write operations, expose object payload
   schemas such as `payload` plus `id` where needed. Do not model writes as
   JSON-string arguments.
 
 ## Stable And Internal Areas
 
-Stable surface:
+Stable surface, recorded in the public API snapshot (`tools/public-api-snapshot.expected.txt`,
+`composer public-api:check`):
 
-- `Ucp\Sdk\Contract`
-- `Ucp\Sdk\Model`
+- `Ucp\Sdk\Config`: `RuntimeConfig`, its builder, and the config groups
+- `Ucp\Sdk\Domain`: version-neutral domain objects
 - `Ucp\Sdk\Enum`
-- `Ucp\Sdk\Exception`
+- `Ucp\Sdk\Error`
 - `Ucp\Sdk\Event`
+- `Ucp\Sdk\Provider`: provider interfaces and `Provider\Extension`
 - `Ucp\Sdk\Repository`
-- selected interfaces in `Ucp\Sdk\Service`
-- public Symfony bundle entrypoints under `Ucp\Sdk\Symfony`
+- `Ucp\Sdk\Service`
+
+Public but outside the snapshot: `Ucp\Sdk\Kernel` (including `Kernel\Operation` and
+`Kernel\Pipeline`), `Ucp\Sdk\Module`, `Ucp\Sdk\Protocol`, `Ucp\Sdk\Security`, and the bundle
+under `Ucp\Sdk\Symfony`, except for classes marked `@internal`.
 
 Internal surface:
 
 - `Ucp\Sdk\Internal`
-- `Ucp\Sdk\Symfony\Bridge`
-- `Ucp\Sdk\Symfony\EventListener`
-- default DBAL-backed repository implementations
+- `Ucp\Sdk\Protocol\Version\AbstractProtocolPack`
+- the `@internal` helpers in `Ucp\Sdk\Security` (signature base, structured fields, key codecs)
+- in the bundle: `RegisterCapabilityModulesPass`, `RuntimeConfigFactory`,
+  `UcpRequestSchemaProjector`, the `@internal` storage helpers in `Ucp\Sdk\Symfony\Storage`
+  (schema definition, connection factory, cleanup service, tenant key and similar), and
+  `A2aAgentCardBuilder`, `OriginMatcher` and `PublishedSigningKeysResolver` in
+  `Ucp\Sdk\Symfony\Bridge`
 
 ## Copyable Examples
 
-Example catalog adapter shape:
+Catalog provider, from [examples/bootstrap-symfony-app](examples/bootstrap-symfony-app/src/MinimalCatalogProvider.php):
 
 ```php
-final readonly class PlatformCatalogAdapter implements CatalogAdapterInterface
+use Ucp\Sdk\Domain\Catalog\CatalogLookupQuery;
+use Ucp\Sdk\Domain\Catalog\CatalogLookupResult;
+use Ucp\Sdk\Domain\Catalog\CatalogSearchQuery;
+use Ucp\Sdk\Domain\Catalog\CatalogSearchResult;
+use Ucp\Sdk\Domain\Catalog\ProductDetail;
+use Ucp\Sdk\Domain\Catalog\ProductQuery;
+use Ucp\Sdk\Error\ResourceNotFoundException;
+use Ucp\Sdk\Kernel\RequestContext;
+use Ucp\Sdk\Provider\CatalogProviderInterface;
+
+final readonly class PlatformCatalogProvider implements CatalogProviderInterface
 {
     public function __construct(
         private PlatformProductGateway $products,
     ) {
     }
 
-    public function getProduct(string $id, RequestContext $context): Product
+    public function search(CatalogSearchQuery $query, RequestContext $context): CatalogSearchResult
     {
-        $product = $this->products->load($id);
+        return new CatalogSearchResult($this->products->search($query));
+    }
 
-        return new Product(
-            $product->id,
-            $product->name,
-            $product->price,
-            $product->imageUrl,
-            ['currency' => $product->currency],
-        );
+    public function lookup(CatalogLookupQuery $query, RequestContext $context): CatalogLookupResult
+    {
+        return new CatalogLookupResult($this->products->findByIds($query->ids));
+    }
+
+    public function product(ProductQuery $query, RequestContext $context): ProductDetail
+    {
+        $product = $this->products->find($query->id)
+            ?? throw ResourceNotFoundException::forResource('product', $query->id);
+
+        return new ProductDetail($product);
     }
 }
 ```
 
-Example checkout adapter shape:
+`PlatformProductGateway` stands for the host platform's own service and returns
+`Ucp\Sdk\Domain\Catalog\Product` objects.
+
+Service wiring. Defining the provider is enough: `RegisterCapabilityModulesPass` registers
+`CatalogModule` for any `CatalogProviderInterface` service, and the same holds for the cart,
+discount, checkout, order, location, loyalty, permalink, identity-linking and AP2 keys
+providers. `TokenizationModule` is the exception and must be defined by hand.
 
 ```php
-final readonly class PlatformCheckoutAdapter implements CheckoutAdapterInterface
-{
-    public function createCheckout(CheckoutCreateRequest $request, RequestContext $context): Checkout
-    {
-        // 1. Resolve host commerce context
-        // 2. Map line items into the platform cart
-        // 3. Price it through the platform
-        // 4. Return the public Checkout DTO
-    }
-}
+$services = $container->services()->defaults()->autowire()->autoconfigure();
+$services->set(PlatformCatalogProvider::class);
 ```
 
-Example runtime config resolver:
+Per-request runtime configuration:
 
 ```php
-final readonly class RequestRuntimeConfigurationResolver implements RuntimeConfigurationResolverInterface
-{
-    public function resolve(HttpRequest $request): RuntimeConfiguration
-    {
-        $host = parse_url($request->absoluteUri, PHP_URL_HOST) ?: '';
+use Ucp\Sdk\Config\ProtocolConfig;
+use Ucp\Sdk\Config\RuntimeConfig;
+use Ucp\Sdk\Config\SecurityConfig;
+use Ucp\Sdk\Config\TransportConfig;
+use Ucp\Sdk\Domain\Http\HttpRequest;
+use Ucp\Sdk\Enum\SignaturePolicy;
+use Ucp\Sdk\Enum\Transport;
+use Ucp\Sdk\Service\RuntimeConfigResolverInterface;
 
-        return new RuntimeConfiguration(
-            UcpProtocolVersion::current()->value,
-            'https://' . $host,
-            SignaturePolicy::Strict,
-            true,
-            [$host],
-            [$host],
-            [],
-            [Transport::Rest, Transport::A2a, Transport::Embedded],
-        );
+final readonly class HostRuntimeConfigResolver implements RuntimeConfigResolverInterface
+{
+    public function resolve(HttpRequest $request): RuntimeConfig
+    {
+        $host = parse_url($request->absoluteUri, PHP_URL_HOST) ?: 'localhost';
+        $baseUri = 'https://' . $host;
+
+        return RuntimeConfig::builder($baseUri)
+            ->withTenantId($host)
+            ->withProtocol(new ProtocolConfig($baseUri))
+            ->withSecurity(new SecurityConfig(SignaturePolicy::Strict, allowedProfileHosts: [$host]))
+            ->withTransport(new TransportConfig([Transport::Rest, Transport::A2a, Transport::Embedded], allowedEmbeddedOrigins: ['https://' . $host]))
+            ->build();
     }
 }
 ```
 
-Example storage adapter replacement:
+```php
+$services->set(RuntimeConfigResolverInterface::class, HostRuntimeConfigResolver::class);
+```
+
+Routes are mounted from the bundle's static configuration when the container is built, so a
+resolver can narrow the protocol versions a request may use but cannot add one the bundle
+configuration does not enable.
+
+Storage adapter replacement. Application service definitions win over the bundle's aliases:
 
 ```php
 $services->set(ManagedSigningKeyRepositoryInterface::class, PlatformSigningKeyRepository::class);
 $services->set(NegotiationSessionRepositoryInterface::class, PlatformNegotiationSessionRepository::class);
 ```
 
-Example service wiring for adapter-backed capabilities:
-
-```php
-$services->set(PlatformCatalogAdapter::class);
-$services->set(AdapterBackedCatalogCapability::class)
-    ->args([new CapabilityDescriptor('dev.ucp.shopping.catalog', UcpProtocolVersion::current()->value, '...', '...'), service(PlatformCatalogAdapter::class)])
-    ->tag('ucp_sdk.capability');
-```
-
-Projects may also skip the adapter layer and register a direct `CatalogCapabilityInterface` implementation instead.
+Projects may also register their own `Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface`
+service; it is tagged `ucp_sdk.capability_module` automatically. A service whose id is one of
+the module classes the pass would register (for example `Ucp\Sdk\Module\CatalogModule`) stops
+the pass from registering that module.
 
 ## Do Not Do This
 
@@ -214,7 +250,7 @@ Projects may also skip the adapter layer and register a direct `CatalogCapabilit
 - Do not put Shopware entity classes into `packages/core`.
 - Do not add Shopware-specific MCP runtime code to the shared SDK. Generic transport metadata and generic transport controllers are allowed when they remain shop-agnostic and explicitly configurable.
 - Do not turn the default DBAL storage adapter into the required persistence model for all adopters.
-- Do not subclass bundle controllers to customize commerce behavior when an adapter, tagged service, or decorator can do it.
+- Do not subclass bundle controllers to customize commerce behavior when a provider, tagged service, or decorator can do it.
 
 ## External Validation
 
@@ -303,9 +339,7 @@ checked out on the host is what the lane runs, and the SDK is never edited insid
 - [packages/AGENTS.md](packages/AGENTS.md)
 - [packages/core/AGENTS.md](packages/core/AGENTS.md)
 - [packages/symfony-bundle/AGENTS.md](packages/symfony-bundle/AGENTS.md)
-- [examples/AGENTS.md](examples/AGENTS.md)
-- [examples/bootstrap-symfony-app/AGENTS.md](examples/bootstrap-symfony-app/AGENTS.md)
-- [examples/merchant-symfony-app/AGENTS.md](examples/merchant-symfony-app/AGENTS.md)
+- [examples/README.md](examples/README.md), [examples/bootstrap-symfony-app/README.md](examples/bootstrap-symfony-app/README.md) and [examples/merchant-symfony-app/README.md](examples/merchant-symfony-app/README.md) (the examples have no agent guides)
 - [docs/AGENTS.md](docs/AGENTS.md)
 
 ## QA
@@ -353,7 +387,7 @@ checked out on the host is what the lane runs, and the SDK is never edited insid
 Dead-code rules:
 
 - Do not treat public SDK namespaces as dead just because the repo does not use them directly.
-- Hard gates focus on `Ucp\Sdk\Internal`, bundle bridge and listener code, runtime commands and controllers, and the realistic merchant example.
+- Hard gates focus on `Ucp\Sdk\Internal`, bundle bridge code, runtime commands and controllers, and the realistic merchant example.
 - The allowlist for internal reference scanning lives in [tools/internal-class-allowlist.php](tools/internal-class-allowlist.php).
 - The default mutation gate is intentionally fast. It targets protocol-critical classes first instead of the wider runtime tree while keeping a hard floor of `79%` MSI and `79%` covered MSI.
 - Local mutation runs default to `7` Infection workers through `MUTATION_THREADS`. CI and release workflows pin `MUTATION_THREADS=4`, matching the runner's 4 vCPUs. Over-subscribing is not merely slower: Infection counts a timed-out mutant as detected, so it inflates the MSI the gate enforces.
