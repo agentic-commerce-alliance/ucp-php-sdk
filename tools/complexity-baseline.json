@@ -5,6 +5,7 @@
         "Ucp\\Sdk\\Config\\RuntimeConfig::__construct": 9,
         "Ucp\\Sdk\\Config\\RuntimeConfigBuilder::__construct": 9,
         "Ucp\\Sdk\\Config\\SecurityConfig::__construct": 8,
+        "Ucp\\Sdk\\Domain\\Order\\Order::__construct": 13,
         "Ucp\\Sdk\\Security\\Rfc9421RequestSigner::sign": 7,
         "Ucp\\Sdk\\Security\\Rfc9421RequestVerifier::__construct": 8,
         "Ucp\\Sdk\\Security\\Rfc9421RequestVerifier::verifyOne": 6,
