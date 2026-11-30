@@ -193,7 +193,7 @@ final class ProtocolPackIntegrationTest extends TestCase
         $config = RuntimeConfig::builder('https://shop.example')
             ->withTransport(new TransportConfig([Transport::Rest, Transport::A2a]))
             ->build();
-        $request = new HttpRequest('POST', 'https://shop.example/ucp/a2a', ['X-A2A-Extensions' => 'https://ucp.dev/specification/reference?v=2026-08-25'], [], $body);
+        $request = new HttpRequest('POST', 'https://shop.example/ucp/a2a', ['X-A2A-Extensions' => 'https://ucp.dev/2026-08-25/specification/reference'], [], $body);
         $context = new RequestContext(Transport::A2a, $request, $config, 'req-a2a');
 
         $stage = new JsonRpcEnvelopeStage();

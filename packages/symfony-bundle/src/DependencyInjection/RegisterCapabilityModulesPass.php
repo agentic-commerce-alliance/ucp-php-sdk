@@ -129,6 +129,24 @@ final class RegisterCapabilityModulesPass implements CompilerPassInterface
 
     private function hasService(ContainerBuilder $container, string $id): bool
     {
-        return $container->hasDefinition($id) || $container->hasAlias($id);
+        if ($container->hasDefinition($id) || $container->hasAlias($id)) {
+            return true;
+        }
+
+        foreach ($container->getDefinitions() as $serviceId => $definition) {
+            if ($definition->isAbstract()) {
+                continue;
+            }
+
+            $class = $definition->getClass() ?? $serviceId;
+
+            if (class_exists($class) && is_subclass_of($class, $id)) {
+                $container->setAlias($id, $serviceId);
+
+                return true;
+            }
+        }
+
+        return false;
     }
 }

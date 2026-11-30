@@ -69,7 +69,7 @@ final readonly class A2aAgentCardBuilder
                 'stateTransitionHistory' => false,
                 'extensions' => [
                     [
-                        'uri' => sprintf('https://ucp.dev/specification/reference?v=%s', $version->value),
+                        'uri' => sprintf('https://ucp.dev/%s/specification/reference', $version->value),
                         'description' => 'Universal Commerce Protocol business capabilities.',
                         'params' => [
                             'capabilities' => $capabilities,

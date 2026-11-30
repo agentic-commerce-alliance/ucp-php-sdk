@@ -8,6 +8,7 @@ use Ucp\Sdk\Domain\Http\TransportResponse;
 use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
+use Ucp\Sdk\Kernel\Operation\DirectReplyBindingInterface;
 use Ucp\Sdk\Kernel\Operation\TransportBindingInterface;
 use Ucp\Sdk\Kernel\Operation\UcpOperationBus;
 use Ucp\Sdk\Kernel\RequestContext;
@@ -48,6 +49,11 @@ final class OperationDispatchStage implements PipelineStageInterface
     public function process(RequestContext $context, \Closure $next): TransportResponse
     {
         $binding = $this->binding($context->transport) ?? throw new UcpProtocolException(ProtocolErrorCode::EndpointNotFound);
+        $reply = $binding instanceof DirectReplyBindingInterface ? $binding->directReply($context) : null;
+
+        if ($reply !== null) {
+            return new TransportResponse($context->transport, $reply);
+        }
 
         $call = $binding->resolve($context);
         $result = $this->bus->execute($call, $context->withOperationName($call->operation));

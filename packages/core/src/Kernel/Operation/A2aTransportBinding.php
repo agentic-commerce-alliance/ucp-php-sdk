@@ -20,8 +20,11 @@ use Ucp\Sdk\Service\SystemClock;
  * Maps inbound `message/send` requests carrying a UCP action in a data part onto registered
  * {@see OperationDefinition}s, and renders results as a JSON-RPC 2.0 success response carrying
  * an A2A agent Message (`schemas/transports/a2a_message.json#/$defs/message_response`).
+ *
+ * A message with natural-language text and no action is valid A2A, so it gets an agent Message
+ * naming the actions instead of an error.
  */
-final class A2aTransportBinding implements TransportBindingInterface
+final class A2aTransportBinding implements DirectReplyBindingInterface
 {
     private const PAYLOAD_KEYS = ['a2a.ucp.payload', 'payload', 'a2a.ucp.checkout', 'a2a.ucp.cart', 'a2a.ucp.catalog', 'a2a.ucp.order'];
     private const RESOURCE_ID_KEYS = ['id', 'checkout_id', 'cart_id', 'order_id', 'product_id'];
@@ -37,11 +40,38 @@ final class A2aTransportBinding implements TransportBindingInterface
         return Transport::A2a;
     }
 
+    public function directReply(RequestContext $context): ?HttpResponse
+    {
+        if (! $this->extensionsAccepted($context)) {
+            return null;
+        }
+
+        try {
+            $envelope = $this->decodeEnvelope($context->request->body);
+        } catch (UcpProtocolException) {
+            return null;
+        }
+
+        $parts = $this->messageParts($envelope['params'] ?? null);
+
+        if (($envelope['method'] ?? null) !== 'message/send' || $parts === null || $this->actionData($parts) !== null || ! $this->hasText($parts)) {
+            return null;
+        }
+
+        $actions = array_map(
+            static fn (OperationDefinition $definition): string => $definition->a2aActions[0] ?? $definition->name,
+            $this->operations->definitions(),
+        );
+
+        return $this->agentMessage($context, [[
+            'kind' => 'text',
+            'text' => sprintf('This agent acts on structured UCP requests. Send a data part whose "a2a.ucp.action" is one of: %s.', implode(', ', $actions)),
+        ]]);
+    }
+
     public function resolve(RequestContext $context): OperationCall
     {
-        $extensions = $context->header('X-A2A-Extensions');
-
-        if ($extensions !== null && trim($extensions) !== '' && ! str_contains($extensions, 'https://ucp.dev/')) {
+        if (! $this->extensionsAccepted($context)) {
             throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'X-A2A-Extensions does not reference a supported UCP extension URI.');
         }
 
@@ -68,6 +98,26 @@ final class A2aTransportBinding implements TransportBindingInterface
 
     public function render(RequestContext $context, OperationResult $result): HttpResponse
     {
+        return $this->agentMessage($context, [[
+            'kind' => 'data',
+            'data' => [
+                'a2a.ucp.response' => $result->body,
+            ],
+        ]]);
+    }
+
+    private function extensionsAccepted(RequestContext $context): bool
+    {
+        $extensions = $context->header('X-A2A-Extensions');
+
+        return $extensions === null || trim($extensions) === '' || str_contains($extensions, 'https://ucp.dev/');
+    }
+
+    /**
+     * @param list<array<string, mixed>> $parts
+     */
+    private function agentMessage(RequestContext $context, array $parts): HttpResponse
+    {
         $id = $context->attribute(RequestContext::ATTR_JSON_RPC_ID);
         $id = is_string($id) || is_int($id) ? $id : null;
         $now = $this->clock->now();
@@ -81,14 +131,7 @@ final class A2aTransportBinding implements TransportBindingInterface
                 'kind' => 'message',
                 'messageId' => Uuid7::generate($now),
                 'contextId' => $contextId,
-                'parts' => [
-                    [
-                        'kind' => 'data',
-                        'data' => [
-                            'a2a.ucp.response' => $result->body,
-                        ],
-                    ],
-                ],
+                'parts' => $parts,
             ],
         ]));
     }
@@ -117,11 +160,31 @@ final class A2aTransportBinding implements TransportBindingInterface
      */
     private function extractActionData(mixed $params): array
     {
+        $parts = $this->messageParts($params) ?? throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'A2A "message/send" requires params.message.parts.');
+
+        return $this->actionData($parts) ?? throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'A2A message contains no data part with an "action" or "a2a.ucp.action" key.');
+    }
+
+    /**
+     * @return array<mixed>|null
+     */
+    private function messageParts(mixed $params): ?array
+    {
         if (! is_array($params) || ! is_array($params['message'] ?? null) || ! is_array($params['message']['parts'] ?? null)) {
-            throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'A2A "message/send" requires params.message.parts.');
+            return null;
         }
 
-        foreach ($params['message']['parts'] as $part) {
+        return $params['message']['parts'];
+    }
+
+    /**
+     * @param array<mixed> $parts
+     *
+     * @return array<string, mixed>|null
+     */
+    private function actionData(array $parts): ?array
+    {
+        foreach ($parts as $part) {
             if (! is_array($part) || ! is_array($part['data'] ?? null)) {
                 continue;
             }
@@ -134,7 +197,21 @@ final class A2aTransportBinding implements TransportBindingInterface
             }
         }
 
-        throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'A2A message contains no data part with an "action" or "a2a.ucp.action" key.');
+        return null;
+    }
+
+    /**
+     * @param array<mixed> $parts
+     */
+    private function hasText(array $parts): bool
+    {
+        foreach ($parts as $part) {
+            if (is_array($part) && is_string($part['text'] ?? null) && trim($part['text']) !== '') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

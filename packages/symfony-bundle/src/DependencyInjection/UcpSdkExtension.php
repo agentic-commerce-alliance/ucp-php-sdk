@@ -330,7 +330,7 @@ final class UcpSdkExtension extends Extension
         ]]));
 
         $container->setDefinition(OperationRegistry::class, new Definition(OperationRegistry::class, [new TaggedIteratorArgument(RegisterCapabilityModulesPass::TAG_MODULE)]));
-        $container->setDefinition(ToolDescriptorGenerator::class, new Definition(ToolDescriptorGenerator::class, [new Reference(OperationRegistry::class)]));
+        $container->setDefinition(ToolDescriptorGenerator::class, new Definition(ToolDescriptorGenerator::class));
 
         $container->setDefinition(PaymentHandlerCatalog::class, new Definition(PaymentHandlerCatalog::class, [new TaggedIteratorArgument(self::TAG_PAYMENT_HANDLER)]));
         $container->setAlias(PaymentHandlerSourceInterface::class, PaymentHandlerCatalog::class);

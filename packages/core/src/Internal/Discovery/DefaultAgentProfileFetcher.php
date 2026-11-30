@@ -10,6 +10,7 @@ use Ucp\Sdk\Domain\Profile\PlatformProfile;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
+use Ucp\Sdk\Internal\Profile\ProfileDocumentCodec;
 use Ucp\Sdk\Protocol\ProfileWireCodecInterface;
 use Ucp\Sdk\Protocol\SchemaDirection;
 use Ucp\Sdk\Protocol\SchemaReference;
@@ -32,8 +33,10 @@ final readonly class DefaultAgentProfileFetcher implements AgentProfileFetcherIn
 
     public function fetch(string $profileUri, RuntimeConfig $config, ProfileWireCodecInterface $codec): PlatformProfile
     {
-        $document = $this->documents->fetch($profileUri, $config);
-        $this->validateDocument($document);
+        $rawJson = $this->documents->fetchPayload($profileUri, $config);
+        $decoded = json_decode($rawJson, true, 64, \JSON_THROW_ON_ERROR);
+        $document = is_array($decoded) ? ProfileDocumentCodec::stringKeys($decoded) : [];
+        $this->validateDocument($rawJson, $document);
         $profile = $codec->decode($document);
 
         if (! $profile instanceof BusinessProfile) {
@@ -46,7 +49,7 @@ final readonly class DefaultAgentProfileFetcher implements AgentProfileFetcherIn
     /**
      * @param array<string, mixed> $document
      */
-    private function validateDocument(array $document): void
+    private function validateDocument(string $rawJson, array $document): void
     {
         if ($this->schemaValidator === null) {
             return;
@@ -63,7 +66,8 @@ final readonly class DefaultAgentProfileFetcher implements AgentProfileFetcherIn
             ? 'discovery/profile.json#/$defs/platform_profile'
             : 'profile.json#/$defs/platform_schema';
 
-        $violations = $this->schemaValidator->validate($version, new SchemaReference($path, SchemaDirection::Request), $document);
+        $payload = json_decode($rawJson, false, 512, \JSON_THROW_ON_ERROR);
+        $violations = $this->schemaValidator->validate($version, new SchemaReference($path, SchemaDirection::Request), $payload);
 
         if ($violations !== []) {
             $details = array_map(static fn ($violation): array => ['path' => $violation->path, 'content' => $violation->message], $violations);
