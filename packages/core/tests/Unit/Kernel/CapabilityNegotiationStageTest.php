@@ -97,7 +97,7 @@ final class CapabilityNegotiationStageTest extends TestCase
     }
 
     #[Test]
-    public function aSharedRootCapabilityPassesTheNegotiatedVersionsAndHandlersToTheResponse(): void
+    public function aSharedRootCapabilityPassesTheNegotiatedVersionsButNotTheIntersectedHandlersToTheResponse(): void
     {
         $handler = new ProfileEntity('com.example.pay', '2026-08-25', 'pay_1', 'https://example.com/spec', 'https://example.com/schema.json');
         $entity = new ProfileEntity(self::CHECKOUT, '2026-08-25');
@@ -114,9 +114,8 @@ final class CapabilityNegotiationStageTest extends TestCase
         $capabilities = $seen->attribute(RequestContext::ATTR_NEGOTIATED_CAPABILITIES);
         $handlers = $seen->attribute(RequestContext::ATTR_PAYMENT_HANDLERS);
         self::assertInstanceOf(JsonObject::class, $capabilities);
-        self::assertInstanceOf(JsonObject::class, $handlers);
         self::assertSame('{"dev.ucp.shopping.checkout":[{"version":"2026-08-25"}]}', json_encode($capabilities));
-        self::assertSame(['com.example.pay' => [$handler->toArray()]], json_decode((string) json_encode($handlers), true));
+        self::assertNull($handlers, 'the envelope assembler resolves the handlers for this request');
     }
 
     #[Test]

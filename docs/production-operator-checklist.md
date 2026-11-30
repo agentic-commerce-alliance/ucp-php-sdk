@@ -16,7 +16,8 @@ The checklist is evergreen. Version-specific caveats still belong in the GitHub 
 - Enable non-REST transports only when the adopter has configured and tested them for that deployment.
 - For MCP, provide an explicit `transport.endpoints.mcp` value. The shared SDK publishes metadata only and does not provide a default `/ucp/mcp` runtime endpoint.
 - Set `protocol.primary_version` (and `protocol.enabled_versions`, if you narrow them) to protocol versions this release ships schemas for. It is validated when the container is built, so a typo fails at deploy time rather than on the first validated request.
-- Set `storage.dsn` (or `storage.connection_service`) and `storage.encryption_secret`. The defaults are an in-memory SQLite database and a development placeholder secret, neither of which is fit for a deployment.
+- Set `storage.dsn` (or `storage.connection_service`). The default is an in-memory SQLite database, which is not fit for a deployment.
+- Set `storage.encryption_secret`, or make sure `%kernel.secret%` (`APP_SECRET`) is a real per-installation secret: the SDK falls back to it when `storage.encryption_secret` is unset, and refuses to encrypt when both are empty.
 
 ## Mutating Requests And Idempotency
 

@@ -86,6 +86,37 @@ final class ReferenceMerchantAppTest extends TestCase
     }
 
     #[Test]
+    public function simulationEndpointRefusesEveryCallerWhenNoSecretIsConfigured(): void
+    {
+        putenv('UCP_MERCHANT_STATE_DIR=' . $this->tmpDir . '/state');
+        putenv('UCP_MERCHANT_CACHE_DIR=' . $this->tmpDir . '/cache');
+        putenv('UCP_MERCHANT_BASE_URI=https://merchant.ucp.test');
+
+        $kernel = new MerchantKernel('test_' . bin2hex(random_bytes(4)), false);
+        $kernel->boot();
+
+        try {
+            $withoutHeader = $kernel->handle(Request::create(
+                'https://merchant.ucp.test/simulation/orders/order-1/advance',
+                'POST',
+                server: ['CONTENT_TYPE' => 'application/json'],
+                content: '{"event_type":"shipped","webhook_url":"https://attacker.example/hook"}',
+            ));
+            self::assertSame(403, $withoutHeader->getStatusCode(), (string) $withoutHeader->getContent());
+
+            $withEmptyHeader = $kernel->handle(Request::create(
+                'https://merchant.ucp.test/simulation/orders/order-1/advance',
+                'POST',
+                server: ['CONTENT_TYPE' => 'application/json', 'HTTP_X_SIMULATION_SECRET' => ''],
+                content: '{"event_type":"shipped"}',
+            ));
+            self::assertSame(403, $withEmptyHeader->getStatusCode(), (string) $withEmptyHeader->getContent());
+        } finally {
+            $kernel->shutdown();
+        }
+    }
+
+    #[Test]
     public function referenceMerchantServesBothSpecVersionsAllCapabilitiesAndMcp(): void
     {
         putenv('UCP_MERCHANT_STATE_DIR=' . $this->tmpDir . '/state');
@@ -119,6 +150,15 @@ final class ReferenceMerchantAppTest extends TestCase
             self::assertSame(['2026-04-08' => 'https://merchant.ucp.test/.well-known/ucp/2026-04-08'], $primary['ucp']['supported_versions']);
             self::assertIsArray($primary['keys']);
             self::assertCount(3, $primary['keys']);
+            self::assertSame([
+                'dev.ucp.demo.card' => [[
+                    'version' => '2026-08-25',
+                    'id' => 'demo_card',
+                    'config' => ['supported_networks' => ['visa', 'mastercard', 'amex'], 'supports_3ds2' => true],
+                    'available_instruments' => [['type' => 'card']],
+                ]],
+                'dev.ucp.demo.wallet' => [['version' => '2026-08-25', 'id' => 'demo_wallet', 'config' => ['wallet_type' => 'demo_pay']]],
+            ], $primary['ucp']['payment_handlers']);
 
             $legacy = $this->jsonRequest($kernel, 'GET', 'https://merchant.ucp.test/.well-known/ucp/2026-04-08', 200);
             self::assertIsArray($legacy['ucp']);
@@ -170,7 +210,13 @@ final class ReferenceMerchantAppTest extends TestCase
             self::assertIsString($checkout['id']);
             $checkoutId = $checkout['id'];
             self::assertIsArray($checkout['ucp']);
-            self::assertArrayHasKey('payment_handlers', $checkout['ucp']);
+            // The agent profile lists no payment handlers; the business's own still reach the response.
+            self::assertIsArray($checkout['ucp']['payment_handlers']);
+            self::assertSame(['dev.ucp.demo.card', 'dev.ucp.demo.wallet'], array_keys($checkout['ucp']['payment_handlers']));
+            $card = $checkout['ucp']['payment_handlers']['dev.ucp.demo.card'];
+            self::assertIsArray($card);
+            self::assertIsArray($card[0]);
+            self::assertSame([['type' => 'card']], $card[0]['available_instruments']);
 
             $challenge = $this->jsonRequest($kernel, 'POST', 'https://merchant.ucp.test/ucp/v1/checkout-sessions/' . $checkoutId . '/complete', 200, [
                 'payment' => [

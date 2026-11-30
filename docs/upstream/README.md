@@ -9,14 +9,13 @@ repository, and they are how the next person avoids re-deriving the same finding
 | File | Target | State |
 | --- | --- | --- |
 | [spec-request-time-validation.md](spec-request-time-validation.md) | `Universal-Commerce-Protocol/ucp` | **filed** — [#805](https://github.com/Universal-Commerce-Protocol/ucp/issues/805) |
-| [conformance-agent/0001-embedded-binding-without-endpoint.patch](conformance-agent/0001-embedded-binding-without-endpoint.patch) | `shopware/ucp-conformance-agent` | **proposed** — [#8](https://github.com/shopware/ucp-conformance-agent/pull/8), fixes [#7](https://github.com/shopware/ucp-conformance-agent/issues/7); awaiting review |
 
-`conformance-agent/` holds patches for `shopware/ucp-conformance-agent`, applied by
-`scripts/run-conformance-agent.sh` to the checkout pinned in `.conformance-agent-version`. Without
-`0001` the agent crashes with `KeyError: 'endpoint'` on the merchant's `embedded` binding, which
-carries no endpoint in either release. Decision P3 wants a released tag in that pin; until #8 is
-merged and released, the pin is the commit the patch was written against. A patch that stops
-applying fails the run, so the pin cannot move silently past it.
+Patches for `shopware/ucp-conformance-agent` go in `conformance-agent/`, and
+`scripts/run-conformance-agent.sh` applies them to the checkout pinned in `.conformance-agent-version`.
+There are none right now: the only one was fixed upstream by
+[#9](https://github.com/shopware/ucp-conformance-agent/pull/9), and the pin is now its merge commit.
+Decision P3 wants a released tag in that pin; move it to the first release that contains `58daea2`.
+A patch that stops applying fails the run, so the pin cannot move silently past one.
 
 ## Keeping this honest
 

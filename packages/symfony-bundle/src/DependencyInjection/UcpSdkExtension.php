@@ -211,7 +211,14 @@ final class UcpSdkExtension extends Extension
         $storage = self::section($config, 'storage');
         $connRef = $this->registerStorageConnection($container, $storage);
 
-        $secret = self::stringValue($storage, 'encryption_secret', 'ucp-dev-encryption-secret-change-in-production');
+        // No built-in fallback: a value published in this repository would decrypt every
+        // adopter's private signing keys. `%kernel.secret%` is per installation, and an empty one
+        // makes DefaultSecretEncryptor throw rather than encrypt with a guessable key.
+        $secret = self::stringValue($storage, 'encryption_secret', '');
+        if ($secret === '') {
+            $secret = '%kernel.secret%';
+        }
+
         $container->setDefinition(DefaultSecretEncryptor::class, new Definition(DefaultSecretEncryptor::class, [$secret]));
         $container->setAlias(SecretEncryptorInterface::class, DefaultSecretEncryptor::class);
         $container->setDefinition(SchemaBootstrapper::class, new Definition(SchemaBootstrapper::class, [$connRef]));
@@ -371,7 +378,10 @@ final class UcpSdkExtension extends Extension
         ]));
         $container->setAlias(AgentKeyDirectoryFetcherInterface::class, DefaultAgentKeyDirectoryFetcher::class);
 
-        $container->setDefinition(DefaultProfileBuilder::class, new Definition(DefaultProfileBuilder::class, [new Reference(OperationRegistry::class)]));
+        $container->setDefinition(DefaultProfileBuilder::class, new Definition(DefaultProfileBuilder::class, [
+            new Reference(OperationRegistry::class),
+            new TaggedIteratorArgument(self::TAG_PAYMENT_HANDLER),
+        ]));
         $container->setAlias(ProfileBuilderInterface::class, DefaultProfileBuilder::class);
 
         $container->setDefinition(DefaultCapabilityNegotiator::class, new Definition(DefaultCapabilityNegotiator::class));

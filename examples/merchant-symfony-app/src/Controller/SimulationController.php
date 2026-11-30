@@ -31,7 +31,9 @@ final readonly class SimulationController
         $expectedSecret = Env::get('SIMULATION_SECRET');
         $providedSecret = (string) $request->headers->get('X-Simulation-Secret', '');
 
-        if ($expectedSecret !== null && ! hash_equals($expectedSecret, $providedSecret)) {
+        // Fails closed: without a configured secret anyone could fabricate order events and make
+        // the merchant sign webhooks to a URL of their choosing.
+        if ($expectedSecret === null || ! hash_equals($expectedSecret, $providedSecret)) {
             return new Response(Json::encode(['error' => 'forbidden']), Response::HTTP_FORBIDDEN, ['Content-Type' => 'application/json']);
         }
 

@@ -82,8 +82,9 @@ Defaults you should know (full list in the [README "Runtime Defaults"](../README
 - `protocol.primary_version` defaults to the newest protocol version this release serves and
   only accepts versions it ships schemas for, so a typo fails when the container is built
   rather than on the first validated request.
-- `storage.dsn` defaults to in-memory SQLite and `storage.encryption_secret` to a development
-  placeholder; set both outside local development.
+- `storage.dsn` defaults to in-memory SQLite; set it outside local development.
+  `storage.encryption_secret` falls back to `%kernel.secret%` when unset, and the container
+  refuses to encrypt storage when both are empty.
 
 ### 4. Bootstrap the storage schema (do not skip this)
 
