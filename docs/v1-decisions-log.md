@@ -33,6 +33,8 @@ Newest entries go at the bottom of each section.
 | A7 | Web Bot Auth draft appendix A.2.2 is pinned as rejected. Its signature is genuine only over the unquoted dictionary value, which contradicts RFC 9421 section 2.1.2 and the draft's own printed base. | P4: the RFC wins. `WebBotAuthDraftVectorsTest` proves it with libsodium. |
 | A8 | RFC 9530 section 2's `sha-256` example digest does not match the body it is printed next to; the tests use computed and independently produced digests. | Verified with an independent SHA-256 of the exact bytes. |
 | A9 | `JcsCanonicalizer` sorts member names by UTF-16 code units through a dedicated comparison. | PHP's `<=>` on arrays compares length first; the RFC 8785 vectors caught it. |
+| A10 | `composer mutation:security` (`infection.security.json.dist`, 85% on `packages/core/src/Security`) runs as its own CI step next to the full sweep. | The plan sets a stricter bar for the crypto engine; a gate that only exists as a composer script is never enforced. |
+| A11 | `Security/Exception/SecurityException` carries its own `ucpErrorCode()` and `httpStatus()` until H02's `UcpProtocolException` and error catalog are on `v1`; the re-parenting is a follow-up PR, not part of H03. | H03 and H02 ran in parallel off H01, so the catalog did not exist on H03's base. |
 
 ## H01 foundation
 

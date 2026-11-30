@@ -64,6 +64,9 @@ jobs:
       - name: Run full mutation sweep
         if: matrix.php == '8.2'
         run: docker compose run --rm php sh scripts/run-composer-in-ci.sh mutation:full
+      - name: Run security mutation gate
+        if: matrix.php == '8.2'
+        run: docker compose run --rm php sh scripts/run-composer-in-ci.sh mutation:security
   # Two questions, and only one of them belongs to a pull request:
   #
   #   * does THIS pull request break compatibility?     -> blocking, baseline = target branch
