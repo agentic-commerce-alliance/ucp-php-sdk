@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ucp\Sdk\Domain\Capability;
+
+/**
+ * The RFC 8414 authorization-server metadata document served at
+ * `/.well-known/oauth-authorization-server`.
+ *
+ * Identity linking is a PKCE flow, so `code_challenge_methods_supported` is always exactly
+ * `["S256"]` (RFC 7636 section 4.2 keeps `plain` for clients that cannot hash, which UCP does not
+ * accept) and RFC 8414 would read an omitted value as "not supported". `iss` on the authorization
+ * response (RFC 9207) is advertised by default so a client can detect mix-up attacks.
+ */
+final readonly class OAuthServerMetadata
+{
+    public const CODE_CHALLENGE_METHOD = 'S256';
+
+    /**
+     * @param list<string> $scopesSupported
+     * @param list<string> $responseTypesSupported
+     * @param list<string> $grantTypesSupported
+     * @param list<string> $tokenEndpointAuthMethodsSupported
+     */
+    public function __construct(
+        public string $issuer,
+        public string $authorizationEndpoint,
+        public string $tokenEndpoint,
+        public array $scopesSupported = [],
+        public array $responseTypesSupported = ['code'],
+        public array $grantTypesSupported = ['authorization_code', 'refresh_token'],
+        public array $tokenEndpointAuthMethodsSupported = ['client_secret_post', 'private_key_jwt'],
+        public bool $authorizationResponseIssParameterSupported = true,
+    ) {
+        if (preg_match('#^https://[^/?\#\s]+(?:/[^?\#\s]*)?$#', $issuer) !== 1) {
+            throw new \InvalidArgumentException('The issuer must be an https URL without query or fragment (RFC 8414 section 2).');
+        }
+
+        foreach ([$authorizationEndpoint, $tokenEndpoint] as $endpoint) {
+            if (preg_match('#^https://[^/\s]+#', $endpoint) !== 1) {
+                throw new \InvalidArgumentException('OAuth endpoints must be https URLs.');
+            }
+        }
+
+        if ($responseTypesSupported === []) {
+            throw new \InvalidArgumentException('response_types_supported is required by RFC 8414.');
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toWire(): array
+    {
+        $wire = [
+            'issuer' => $this->issuer,
+            'authorization_endpoint' => $this->authorizationEndpoint,
+            'token_endpoint' => $this->tokenEndpoint,
+            'response_types_supported' => $this->responseTypesSupported,
+            'grant_types_supported' => $this->grantTypesSupported,
+            'token_endpoint_auth_methods_supported' => $this->tokenEndpointAuthMethodsSupported,
+            'code_challenge_methods_supported' => [self::CODE_CHALLENGE_METHOD],
+            'authorization_response_iss_parameter_supported' => $this->authorizationResponseIssParameterSupported,
+        ];
+
+        if ($this->scopesSupported !== []) {
+            $wire['scopes_supported'] = $this->scopesSupported;
+        }
+
+        return $wire;
+    }
+}
