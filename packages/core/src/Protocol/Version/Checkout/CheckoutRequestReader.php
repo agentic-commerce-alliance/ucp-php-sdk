@@ -1,0 +1,162 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ucp\Sdk\Protocol\Version\Checkout;
+
+use Ucp\Sdk\Domain\Checkout\Ap2Data;
+use Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand;
+use Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand;
+use Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand;
+use Ucp\Sdk\Domain\Checkout\LineItem;
+
+/**
+ * Decodes the three checkout request bodies into commands. Members this reader does not model
+ * (`fulfillment`, `discounts`, ...) go to `extensions` untouched.
+ */
+final readonly class CheckoutRequestReader
+{
+    private const COMMON = ['id', 'ucp', 'line_items', 'buyer', 'context', 'signals', 'attribution', 'payment'];
+
+    private CheckoutBuyerReader $buyers;
+
+    private CheckoutPaymentReader $payments;
+
+    public function __construct(CheckoutWireStyle $style)
+    {
+        $this->buyers = new CheckoutBuyerReader($style);
+        $this->payments = new CheckoutPaymentReader($style);
+    }
+
+    /**
+     * @param array<array-key, mixed> $payload
+     */
+    public function create(array $payload): CheckoutCreateCommand
+    {
+        $body = WireInput::object($payload, '');
+        $cartId = WireInput::optString($body, 'cart_id', '');
+
+        return new CheckoutCreateCommand(
+            $this->lineItems($body, $cartId === null),
+            $cartId,
+            $this->buyers->read($body, ''),
+            WireInput::optObject($body, 'context', ''),
+            WireInput::optObject($body, 'signals', ''),
+            WireInput::optObject($body, 'attribution', ''),
+            $this->payments->read($body, false),
+            $this->extensions($body, ['cart_id', 'ap2']),
+        );
+    }
+
+    /**
+     * The id comes from the path; the body's own `id` (2026-04-08 allows one) is kept as a fallback.
+     *
+     * @param array<array-key, mixed> $payload
+     */
+    public function update(array $payload): CheckoutUpdateCommand
+    {
+        $body = WireInput::object($payload, '');
+
+        return new CheckoutUpdateCommand(
+            WireInput::optString($body, 'id', '') ?? '',
+            $this->lineItems($body, true),
+            $this->buyers->read($body, ''),
+            WireInput::optObject($body, 'context', ''),
+            WireInput::optObject($body, 'signals', ''),
+            WireInput::optObject($body, 'attribution', ''),
+            $this->payments->read($body, false),
+            $this->extensions($body, ['cart_id', 'ap2']),
+        );
+    }
+
+    /**
+     * `cart_id` is ignored here: businesses MUST ignore it on complete.
+     *
+     * @param array<array-key, mixed> $payload
+     */
+    public function complete(array $payload): CheckoutCompleteCommand
+    {
+        $body = WireInput::object($payload, '');
+        $payment = $this->payments->read($body, true);
+        \assert($payment !== null);
+
+        return new CheckoutCompleteCommand(
+            WireInput::optString($body, 'id', '') ?? '',
+            $payment,
+            $this->ap2($body),
+            null,
+            WireInput::optObject($body, 'signals', ''),
+            WireInput::optObject($body, 'attribution', ''),
+            $this->extensions($body, ['cart_id', 'ap2']),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     *
+     * @return list<LineItem>
+     */
+    private function lineItems(array $body, bool $required): array
+    {
+        $items = [];
+        foreach (WireInput::list($body['line_items'] ?? [], '/line_items') as $index => $raw) {
+            $items[] = $this->lineItem(WireInput::object($raw, '/line_items/' . $index), '/line_items/' . $index);
+        }
+
+        if ($required && $items === []) {
+            throw WireInput::fail('/line_items', '"line_items" must hold at least one item.');
+        }
+
+        return $items;
+    }
+
+    /**
+     * @param array<string, mixed> $raw
+     */
+    private function lineItem(array $raw, string $path): LineItem
+    {
+        $item = WireInput::object($raw['item'] ?? null, $path . '/item');
+        $quantity = WireInput::int($raw, 'quantity', $path);
+        if ($quantity < 1) {
+            throw WireInput::fail($path . '/quantity', '"quantity" must be at least 1.');
+        }
+
+        return new LineItem(
+            WireInput::string($item, 'id', $path . '/item'),
+            $quantity,
+            WireInput::optString($raw, 'id', $path),
+            null,
+            null,
+            null,
+            [],
+            WireInput::optString($raw, 'parent_id', $path),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    private function ap2(array $body): ?Ap2Data
+    {
+        $ap2 = WireInput::optObject($body, 'ap2', '');
+        if ($ap2 === null) {
+            return null;
+        }
+
+        return new Ap2Data(
+            WireInput::optString($ap2, 'merchant_authorization', '/ap2'),
+            WireInput::optString($ap2, 'checkout_mandate', '/ap2'),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     * @param list<string>         $also
+     *
+     * @return array<string, mixed>
+     */
+    private function extensions(array $body, array $also): array
+    {
+        return array_diff_key($body, array_flip([...self::COMMON, ...$also]));
+    }
+}
