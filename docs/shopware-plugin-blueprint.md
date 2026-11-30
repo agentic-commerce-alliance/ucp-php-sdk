@@ -7,8 +7,8 @@ should build on top of the shared SDK.
 
 Reuse these pieces from the shared SDK:
 
-- public UCP DTOs and contracts
-- optional adapter-backed capabilities
+- public UCP domain objects and provider interfaces
+- capability modules, wired automatically for each provider
 - request context, signing, negotiation, idempotency, and validation services
 - webhook publisher
 - public repository interfaces
@@ -17,14 +17,14 @@ Reuse these pieces from the shared SDK:
 
 Implement these in the Shopware plugin:
 
-- `RuntimeConfigurationResolverInterface` using sales-channel and domain context
-- Shopware-backed platform adapters:
+- `RuntimeConfigResolverInterface` using sales-channel and domain context
+- Shopware-backed providers (`Ucp\Sdk\Provider\*ProviderInterface`):
   - catalog
   - cart
   - checkout
   - order
   - identity linking
-- payment handlers or tokenization capabilities
+- payment handlers (`Provider\PaymentHandlerInterface`) or a tokenization provider (`TokenizationProviderInterface`)
 - Shopware-backed repository replacements where needed
 - plugin-owned tables or DAL state for sales-channel scoped UCP config
 - payment method mapping
@@ -35,12 +35,12 @@ Implement these in the Shopware plugin:
 
 ```mermaid
 flowchart TD
-    A["Shopware plugin"] --> B["RuntimeConfigurationResolverInterface"]
-    A --> C["CatalogAdapterInterface or direct capability"]
-    A --> D["CartAdapterInterface or direct capability"]
-    A --> E["CheckoutAdapterInterface or direct capability"]
-    A --> F["OrderAdapterInterface or direct capability"]
-    A --> G["PaymentHandlerInterface or tokenization capability"]
+    A["Shopware plugin"] --> B["RuntimeConfigResolverInterface"]
+    A --> C["CatalogProviderInterface"]
+    A --> D["CartProviderInterface"]
+    A --> E["CheckoutProviderInterface"]
+    A --> F["OrderProviderInterface"]
+    A --> G["PaymentHandlerInterface or TokenizationProviderInterface"]
     A --> H["Shopware storage adapters"]
     B --> I["Shared SDK"]
     C --> I
@@ -62,8 +62,8 @@ flowchart TD
 ## Suggested Build Order
 
 1. Runtime config resolver
-2. Catalog and cart adapters
-3. Checkout and payment adapters
-4. Order adapter and webhook event triggers
+2. Catalog and cart providers
+3. Checkout provider and payment handlers
+4. Order provider and webhook event triggers
 5. Repository replacements where the default storage adapter is not enough
 6. Admin UI and diagnostics

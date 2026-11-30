@@ -1,5 +1,8 @@
 # UCP 2026-08-25 Upgrade Backlog
 
+> **Historical 0.0.x record.** This backlog describes the 0.0.x runtime. Most classes it names
+> were removed or renamed in 1.0.0; see [upgrading-to-v1.md](upgrading-to-v1.md) for the mapping.
+
 Status: in progress. Owner: TBD.
 
 | Wave | Tasks | State |

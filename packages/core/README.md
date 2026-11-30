@@ -25,25 +25,26 @@ composer require ucp-php-sdk/core:^0.0.1
 
 Recommended integration pattern:
 
-1. Either implement capability interfaces directly, or implement platform adapters such as `CatalogAdapterInterface` or `CheckoutAdapterInterface`.
-2. If you use adapters, return the public SDK DTOs from those adapters.
-3. Wrap the adapters with the provided adapter-backed capabilities only if you want to keep descriptor wiring separate from your platform code.
-4. Expose those capabilities through the Symfony bundle or your own transport layer.
+1. Implement the provider interfaces in `Ucp\Sdk\Provider`, such as `CatalogProviderInterface` or `CheckoutProviderInterface`.
+2. Return the public `Ucp\Sdk\Domain\*` objects from those providers.
+3. Wrap each provider in its capability module from `Ucp\Sdk\Module`. The Symfony bundle does this automatically for every provider service it finds; without the bundle, construct the module yourself.
+4. Dispatch operations through `Ucp\Sdk\Kernel\Operation\UcpOperationBus`, either from the Symfony bundle or from your own transport layer.
 
 Example:
 
 ```php
-$capability = new AdapterBackedOrderCapability(
-    new CapabilityDescriptor('dev.ucp.shopping.order', UcpProtocolVersion::current()->value, 'https://ucp.dev/specification/order/', 'https://ucp.dev/schemas/shopping/order.json'),
-    $orderAdapter,
-);
+$module = new OrderModule($orderProvider);
 ```
+
+A fully custom capability implements `Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface` directly.
+
+Upgrading from 0.0.x: see [docs/upgrading-to-v1.md](../../docs/upgrading-to-v1.md).
 
 This package must stay shop-agnostic. Do not put Shopware or other platform entity classes here.
 
 Use `ManagedSigningKey`, `PublicSigningKey`, and `ManagedSigningKeyRepositoryInterface` for signing-key lifecycle work.
 
-SDK-local canonical JSON is exposed through `DeterministicJsonInterface`.
+SDK-local canonical JSON (RFC 8785) is produced by `Ucp\Sdk\Security\JcsCanonicalizer`.
 
 Schema layout notes:
 

@@ -35,20 +35,19 @@ More detail:
 
 The shared SDK owns protocol work:
 
-- UCP models and contracts
-- request context, signing, idempotency, negotiation, and validation
-- optional adapter-backed capabilities for commerce platforms
+- UCP domain objects, provider interfaces, and protocol packs per version
+- the kernel pipeline: request context, signing, idempotency, negotiation, and validation
+- capability modules that call the host's `Ucp\Sdk\Provider\*ProviderInterface` services
 
 The Symfony bundle owns HTTP wiring:
 
 - routes and controllers
-- listeners and response envelopes
 - default storage adapters based on Doctrine DBAL
 - console commands for signing keys
 - one aggregate cleanup command for retained SDK state
 - generic A2A and embedded endpoints when those transports are enabled in runtime configuration
 
-Commerce platforms can either implement the capability contracts directly or add platform adapters on top. The adapter-backed wrappers are convenience helpers, not a required layer. A Shopware plugin such as `SwagAgenticCommerce` should stay DAL-first and use the shared SDK through the public contracts. The SDK now keeps full UCP transport parity at the generic layer: REST runtime, A2A runtime, embedded transport hooks/controllers, and MCP profile metadata. Shopware-specific MCP tooling and DAL wiring still belong in the Shopware plugin.
+Commerce platforms implement the provider interfaces in `Ucp\Sdk\Provider`; the bundle registers the matching capability module for each provider service it finds. A fully custom capability implements `Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface` instead. A Shopware plugin such as `SwagAgenticCommerce` should stay DAL-first and use the shared SDK through the public contracts. The SDK now keeps full UCP transport parity at the generic layer: REST runtime, A2A runtime, embedded transport hooks/controllers, and MCP profile metadata. Shopware-specific MCP tooling and DAL wiring still belong in the Shopware plugin.
 
 ## Quickstart
 
@@ -110,7 +109,7 @@ docker compose run --rm php composer mutation:full
 docker compose run --rm php composer mutation:security
 ```
 
-`composer mutation:security` is a focused, opt-in mutation run over the crypto and signing code in `packages/core/src/Internal/Security` (the security-critical paths the main mutation config excludes for speed). It enforces an 80% MSI on that code and is not part of the `qa` gate; run it when changing signing, canonicalization, or key-management logic.
+`composer mutation:security` is a focused, opt-in mutation run over the crypto and signing code in `packages/core/src/Security` (the security-critical paths the main mutation config excludes for speed). It enforces an 85% MSI on that code and is not part of the `qa` gate; run it when changing signing, canonicalization, or key-management logic.
 
 `composer qa` now enforces both the internal coverage gate and the fast scoped mutation gate. Use `composer mutation:changed` for a fast local diff-based mutation run over changed files and related tests, and `composer mutation:full` for the slower broad sweep.
 
@@ -121,15 +120,16 @@ Mutation runs use a fixed local default of `7` Infection workers. Override that 
 - OAuth authorization codes are single-use and expire after `600` seconds by default.
 - Request bodies are capped at `262144` bytes by default.
 - Stored idempotent response bodies are capped at `262144` bytes by default.
-- `signature_policy` accepts `off`, `log`, or `strict`.
-- `transports` defaults to `rest`; valid values are `rest`, `mcp`, `a2a`, and `embedded`.
-- `enabled_capabilities` defaults to an empty list, which means every registered capability is enabled. Configure capability names to expose and dispatch only that allowlist.
-- `transport_endpoints` can override generated profile endpoints per transport.
-- `mcp` is metadata-only in the shared SDK and must provide `transport_endpoints.mcp`; the SDK does not generate or handle a default `/ucp/mcp` runtime endpoint.
+- `security.signature_policy` accepts `off`, `log`, or `strict`.
+- `transport.enabled` defaults to `rest`; valid values are `rest`, `mcp`, `a2a`, and `embedded`.
+- `protocol.enabled_capabilities` defaults to an empty list, which means every registered capability is enabled. Configure capability names to expose and dispatch only that allowlist.
+- `transport.endpoints` can override generated profile endpoints per transport.
+- `mcp` is metadata-only in the shared SDK and must provide `transport.endpoints.mcp`; the SDK does not generate or handle a default `/ucp/mcp` runtime endpoint.
 - Webhook publishing requires an existing active signing key. Generate one before sending live webhooks.
-- The default DBAL storage schema is not created from repository constructors. Call `SchemaBootstrapper::ensureSchema()` from your install, update, deployment, or startup lifecycle before using the default repositories.
+- The default DBAL storage schema is not created from repository constructors. Run `bin/console ucp:storage:bootstrap`, or call `SchemaBootstrapper::ensureSchema()` from your install, update, deployment, or startup lifecycle, before using the default repositories.
 - Expired SDK state can be purged with `docker compose run --rm php php bin/console ucp:storage:cleanup`.
-- SDK-local canonical JSON is exposed through `DeterministicJsonInterface`.
+- `storage.dsn` defaults to in-memory SQLite and `storage.encryption_secret` to a development placeholder. Set both for any deployed environment.
+- SDK-local canonical JSON (RFC 8785) is produced by `Ucp\Sdk\Security\JcsCanonicalizer`.
 
 For live deployments and release readiness, use the [production operator checklist](docs/production-operator-checklist.md).
 
@@ -144,6 +144,7 @@ For live deployments and release readiness, use the [production operator checkli
 
 ## Architecture Docs
 
+- [docs/upgrading-to-v1.md](docs/upgrading-to-v1.md) (0.0.x to 1.0.0 migration)
 - [docs/getting-started.md](docs/getting-started.md)
 - [docs/troubleshooting.md](docs/troubleshooting.md)
 - [docs/concepts-and-flows.md](docs/concepts-and-flows.md)
@@ -181,7 +182,7 @@ In scope:
 - embedded transport hooks
 - MCP profile metadata when an explicit MCP endpoint is provided by the adopter
 
-> **MCP is metadata-only.** The shared SDK advertises MCP profile metadata but does **not** generate or handle a runtime `/ucp/mcp` endpoint. You must supply one via `transport_endpoints.mcp`. A working MCP runtime is the adopter's responsibility — in Shopware it depends on the 6.7 core Store API MCP endpoint, which is a prerequisite that may not exist yet. Do not expect a live MCP transport from this package alone. See [docs/full-ucp-parity-plan.md](docs/full-ucp-parity-plan.md).
+> **MCP is metadata-only.** The shared SDK advertises MCP profile metadata but does **not** generate or handle a runtime `/ucp/mcp` endpoint. You must supply one via `transport.endpoints.mcp`. A working MCP runtime is the adopter's responsibility — in Shopware it depends on the 6.7 core Store API MCP endpoint, which is a prerequisite that may not exist yet. Do not expect a live MCP transport from this package alone. See [docs/full-ucp-parity-plan.md](docs/full-ucp-parity-plan.md).
 
 Out of scope in this shared SDK:
 

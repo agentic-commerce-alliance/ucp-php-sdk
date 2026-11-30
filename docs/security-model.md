@@ -5,21 +5,21 @@ The shared SDK currently provides the common protocol security pieces needed by 
 ## Current Pieces
 
 - `Content-Digest` support
-- RFC 9421 style request signing through `RequestSignatureServiceInterface`
-- deterministic JSON output for SDK-local canonicalization through `DeterministicJsonInterface`
-- replay protection through `SignatureReplayGuardInterface`
+- RFC 9421 request verification through `Security\SignatureVerificationService` and `Rfc9421RequestVerifier`, and signing through `Rfc9421RequestSigner` and `Rfc9421ResponseSigner`
+- deterministic JSON output for SDK-local canonicalization through `Security\JcsCanonicalizer` (RFC 8785)
+- replay protection through `Security\SignatureNonceStoreInterface`
 - managed signing key generation and public JWK projection
 - discovery signing key publishing
 - idempotency handling
-- remote platform-profile fetch allowlists, and a `platform_policy` that decides whether they gate (`listed`) or name the pre-approved fast lane (`all`)
+- remote platform-profile fetch allowlists, and a `security.platform_policy` that decides whether they gate (`listed`) or name the pre-approved fast lane (`all`)
 - a bounded discovery budget for platforms outside the allowlist: a fixed-size profile cache (in the bundle's DBAL adapter, which drops the entries that expired or expire first, the closest the table comes to least recently used), fetches per window across all callers, and a backoff per profile URL after failures.
   The window is global, not per tenant or per caller: it is the specification's fixed footprint, so one party sending many cold profile URIs uses up the window for every unknown platform.
-  Pre-approved platforms in `allowed_profile_hosts` are never deferred, so listing the platforms a business depends on is what keeps them reachable.
+  Pre-approved platforms in `security.allowed_profile_hosts` are never deferred, so listing the platforms a business depends on is what keeps them reachable.
   A profile is fetched before the request's signature is verified, under either policy; the fetch-safety rules are therefore the only thing between an unauthenticated request and an outbound connection, and under `all` loopback stays refused outside development mode for that reason.
 - request body size enforcement before signature verification and validation
-- a `signature_policy` that covers every UCP route the SDK serves: REST under `/ucp/v1` through `RequestContextListener`, and `POST /ucp/a2a` through `A2aController`.
+- a `security.signature_policy` that covers every UCP route the SDK serves: REST under `/ucp/v1` through `RestFrontController`, and `POST /ucp/a2a` through `A2aController`. Both hand the request to `UcpKernel`, whose `SignatureVerificationStage` enforces the policy.
   The embedded pages and the `/.well-known/*` discovery documents are not signed.
-  The SDK serves no MCP route, so a host that does must call `HttpRequestContextFactoryInterface` itself to get the same checks.
+  The SDK serves no MCP route, so a host that does must run the same checks itself; `UcpOperationBus` does not verify signatures.
 - an unsupported-by-default merchant-authorization hook that host apps can replace
 
 ## Signature Wire Format
@@ -74,10 +74,10 @@ Operators should create keys ahead of time and rotate them deliberately.
 
 - signature replay state is stored separately from idempotency records
 - request idempotency is only applied to mutating requests
-- the default response listener aborts pending idempotency state on `5xx`
+- `IdempotencyStage` releases a pending idempotency claim on `5xx`
 - idempotent response bodies are encrypted at rest in the default storage adapter
 - unreadable encrypted idempotency response bodies fail closed instead of falling back to plaintext JSON
-- changing `%kernel.secret%` without migrating default storage invalidates encrypted idempotency rows
+- changing `ucp_sdk.storage.encryption_secret` without migrating default storage invalidates encrypted idempotency rows
 - oversized idempotent responses are marked non-replayable instead of being re-executed silently
 
 ## OAuth State
@@ -85,7 +85,7 @@ Operators should create keys ahead of time and rotate them deliberately.
 - authorization codes are stored as SHA-256 hashes, not in plaintext
 - refresh tokens are encrypted at rest in the default storage adapter
 - unreadable encrypted refresh tokens fail closed instead of falling back to stored plaintext
-- changing `%kernel.secret%` without migrating default storage invalidates encrypted refresh tokens
+- changing `ucp_sdk.storage.encryption_secret` without migrating default storage invalidates encrypted refresh tokens
 - authorization codes are single-use and short-lived by default
 
 ## Cleanup
