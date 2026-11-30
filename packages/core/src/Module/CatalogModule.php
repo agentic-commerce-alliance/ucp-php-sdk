@@ -54,6 +54,7 @@ final readonly class CatalogModule implements CapabilityModuleInterface
                     'filters' => self::OBJECT,
                     'pagination' => ['type' => 'object', 'properties' => ['cursor' => ['type' => 'string'], 'limit' => ['type' => 'integer', 'minimum' => 1]]],
                 ] + $hints],
+                toolArgument: 'catalog',
             ),
             new OperationDefinition(
                 'lookup_catalog',
@@ -67,6 +68,7 @@ final readonly class CatalogModule implements CapabilityModuleInterface
                     'ids' => ['type' => 'array', 'minItems' => 1, 'items' => ['type' => 'string']],
                     'filters' => self::OBJECT,
                 ] + $hints],
+                toolArgument: 'catalog',
             ),
             new OperationDefinition(
                 'get_product',
@@ -82,6 +84,7 @@ final readonly class CatalogModule implements CapabilityModuleInterface
                     'preferences' => ['type' => 'array', 'items' => ['type' => 'string']],
                     'filters' => self::OBJECT,
                 ] + $hints],
+                toolArgument: 'catalog',
             ),
         ];
     }

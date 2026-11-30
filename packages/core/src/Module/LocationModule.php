@@ -61,6 +61,7 @@ final class LocationModule implements CapabilityModuleInterface
                     'filters' => ['type' => 'object'],
                     'pagination' => ['type' => 'object'],
                 ]],
+                toolArgument: 'location',
             ),
             new OperationDefinition(
                 LocationCodec::OPERATION_LOOKUP,
@@ -78,6 +79,7 @@ final class LocationModule implements CapabilityModuleInterface
                     'serves' => ['type' => 'object'],
                     'filters' => ['type' => 'object'],
                 ]],
+                toolArgument: 'location',
             ),
         ];
     }
