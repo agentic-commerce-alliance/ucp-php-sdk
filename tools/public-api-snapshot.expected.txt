@@ -69,6 +69,67 @@ class Ucp\Sdk\Config\TransportConfig
   - isEnabled(Ucp\Sdk\Enum\Transport $transport): bool
 class Ucp\Sdk\Config\WebhookConfig
   - __construct(int $timeoutSeconds = 10, int $maxResponseBodyBytes = 262144, int $maxRetries = 3)
+class Ucp\Sdk\Domain\Capability\AbstractLoyaltyCodec
+  - attach(array $body, array $memberships): array
+  - eligibilityClaims(array $requestPayload): array
+  - version(): Ucp\Sdk\Enum\UcpProtocolVersion
+class Ucp\Sdk\Domain\Capability\AbstractPermalinkCodec
+  - decodeRequest(string $itemsPath, string $rawQuery): Ucp\Sdk\Domain\Capability\PermalinkIntent
+  - encodeConfig(string $endpoint): array
+  - version(): Ucp\Sdk\Enum\UcpProtocolVersion
+class Ucp\Sdk\Domain\Capability\EarningBreakdown
+  - __construct(string $id, int $amount, string $description, ?string $benefitId = null)
+class Ucp\Sdk\Domain\Capability\EarningForecast
+  - __construct(int $amount, array $breakdown = [])
+class Ucp\Sdk\Domain\Capability\GeoPoint
+  - __construct(float $latitude, float $longitude)
+class Ucp\Sdk\Domain\Capability\Location
+  - __construct(string $id, string $name, array $address = [], ?Ucp\Sdk\Domain\Capability\GeoPoint $geo = null, array $amenities = [], array $hours = [], array $exceptionHours = [], ?string $timezone = null, array $extensions = [])
+class Ucp\Sdk\Domain\Capability\LocationDistance
+  - __construct(Ucp\Sdk\Domain\Capability\GeoPoint $center, float $maxMeters)
+class Ucp\Sdk\Domain\Capability\LocationLookupRequest
+  - __construct(array $ids, array $context = [], array $signals = [], ?Ucp\Sdk\Domain\Capability\LocationDistance $distance = null, ?array $serves = null, array $filters = [])
+class Ucp\Sdk\Domain\Capability\LocationLookupResult
+  - __construct(array $matches, array $messages = [])
+class Ucp\Sdk\Domain\Capability\LocationMatch
+  - __construct(Ucp\Sdk\Domain\Capability\Location $location, array $inputs)
+class Ucp\Sdk\Domain\Capability\LocationPage
+  - __construct(bool $hasNextPage, ?string $cursor = null, ?int $totalCount = null)
+class Ucp\Sdk\Domain\Capability\LocationSearchRequest
+  - __construct(?string $query = null, array $context = [], array $signals = [], ?Ucp\Sdk\Domain\Capability\LocationDistance $distance = null, ?array $serves = null, array $filters = [], ?string $cursor = null, ?int $limit = null)
+class Ucp\Sdk\Domain\Capability\LocationSearchResult
+  - __construct(array $locations, ?Ucp\Sdk\Domain\Capability\LocationPage $pagination = null, array $messages = [])
+class Ucp\Sdk\Domain\Capability\LoyaltyEnrichmentRequest
+  - __construct(string $operation, array $claims, array $response)
+class Ucp\Sdk\Domain\Capability\LoyaltyMembership
+  - __construct(string $id, string $name, bool $provisional, ?string $displayId = null, array $tiers = [], array $rewards = [])
+class Ucp\Sdk\Domain\Capability\MembershipReward
+  - __construct(Ucp\Sdk\Domain\Capability\RewardCurrency $currency, ?Ucp\Sdk\Domain\Capability\EarningForecast $earningForecast = null)
+class Ucp\Sdk\Domain\Capability\MembershipTier
+  - __construct(string $id, string $name, array $benefits = [])
+class Ucp\Sdk\Domain\Capability\MembershipTierBenefit
+  - __construct(string $id, string $description)
+class Ucp\Sdk\Domain\Capability\OAuthServerMetadata
+  - __construct(string $issuer, string $authorizationEndpoint, string $tokenEndpoint, array $scopesSupported = [], array $responseTypesSupported = [], array $grantTypesSupported = [], array $tokenEndpointAuthMethodsSupported = [], bool $authorizationResponseIssParameterSupported = true)
+  - toWire(): array
+class Ucp\Sdk\Domain\Capability\PermalinkIntent
+  - __construct(array $items = [], array $fields = [], ?string $continueTo = null)
+class Ucp\Sdk\Domain\Capability\PermalinkItem
+  - __construct(string $id, int $quantity)
+class Ucp\Sdk\Domain\Capability\PermalinkMalformedException
+class Ucp\Sdk\Domain\Capability\PermalinkParser
+  - parse(string $itemsPath, string $rawQuery): Ucp\Sdk\Domain\Capability\PermalinkIntent
+class Ucp\Sdk\Domain\Capability\PermalinkRedirect
+  - __construct(string $location)
+  - headers(): array
+class Ucp\Sdk\Domain\Capability\PkceVerifier
+  - static challengeFor(string $codeVerifier): string
+  - static verifyS256(string $codeVerifier, string $codeChallenge): bool
+class Ucp\Sdk\Domain\Capability\ProtectedResourceMetadata
+  - __construct(string $resource, array $authorizationServers, array $scopesSupported = [])
+  - toWire(): array
+class Ucp\Sdk\Domain\Capability\RewardCurrency
+  - __construct(string $name, string $code, int $decimalPlaces = 0)
 class Ucp\Sdk\Domain\Cart\AppliedDiscount
   - __construct(string $title, int $amount, ?string $code = null, bool $automatic = false, ?string $method = null, ?int $priority = null, bool $provisional = false, ?string $eligibility = null, array $allocations = [])
 class Ucp\Sdk\Domain\Cart\Cart
@@ -345,8 +406,22 @@ interface Ucp\Sdk\Provider\DiscountProviderInterface
   - apply(Ucp\Sdk\Domain\Cart\Cart $cart, array $codes, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Cart\Discounts
 interface Ucp\Sdk\Provider\Extension\OrderWebhookEnricherInterface
   - extend(Ucp\Sdk\Domain\Order\Order $order, Ucp\Sdk\Enum\UcpProtocolVersion $version): array
+interface Ucp\Sdk\Provider\IdentityLinkingProviderInterface
+  - authorizationServerMetadata(Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\OAuthServerMetadata
+  - protectedResourceMetadata(Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\ProtectedResourceMetadata
+  - providers(Ucp\Sdk\Kernel\RequestContext $context): array
+  - scopes(Ucp\Sdk\Kernel\RequestContext $context): array
+interface Ucp\Sdk\Provider\LocationProviderInterface
+  - lookup(Ucp\Sdk\Domain\Capability\LocationLookupRequest $request, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\LocationLookupResult
+  - search(Ucp\Sdk\Domain\Capability\LocationSearchRequest $request, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\LocationSearchResult
+interface Ucp\Sdk\Provider\LoyaltyProviderInterface
+  - memberships(Ucp\Sdk\Domain\Capability\LoyaltyEnrichmentRequest $request, Ucp\Sdk\Kernel\RequestContext $context): array
 interface Ucp\Sdk\Provider\OrderProviderInterface
   - find(string $id, Ucp\Sdk\Kernel\RequestContext $context): ?Ucp\Sdk\Domain\Order\Order
+interface Ucp\Sdk\Provider\PermalinkProviderInterface
+  - endpoint(Ucp\Sdk\Kernel\RequestContext $context): string
+  - fallback(Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\PermalinkRedirect
+  - resolve(Ucp\Sdk\Domain\Capability\PermalinkIntent $intent, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\PermalinkRedirect
 interface Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface
   - delete(string $uri, ?string $tenantId = null): bool
   - find(string $uri, ?string $tenantId = null): ?Ucp\Sdk\Repository\Record\CachedDocument

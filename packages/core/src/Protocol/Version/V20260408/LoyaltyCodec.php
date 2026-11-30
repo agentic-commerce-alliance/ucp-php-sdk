@@ -1,0 +1,16 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ucp\Sdk\Protocol\Version\V20260408;
+
+use Ucp\Sdk\Domain\Capability\AbstractLoyaltyCodec;
+use Ucp\Sdk\Enum\UcpProtocolVersion;
+
+final class LoyaltyCodec extends AbstractLoyaltyCodec
+{
+    public function version(): UcpProtocolVersion
+    {
+        return UcpProtocolVersion::V20260408;
+    }
+}
