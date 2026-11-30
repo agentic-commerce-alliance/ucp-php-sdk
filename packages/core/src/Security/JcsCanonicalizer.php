@@ -64,7 +64,7 @@ final class JcsCanonicalizer
     private function object(array $members): string
     {
         $keys = array_map(static fn (int|string $key): string => (string) $key, array_keys($members));
-        usort($keys, fn (string $a, string $b): int => $this->utf16($a) <=> $this->utf16($b));
+        usort($keys, fn (string $a, string $b): int => $this->compareUnits($this->utf16($a), $this->utf16($b)));
 
         $out = [];
         foreach ($keys as $key) {
@@ -72,6 +72,25 @@ final class JcsCanonicalizer
         }
 
         return '{' . implode(',', $out) . '}';
+    }
+
+    /**
+     * Lexicographic comparison. PHP's `<=>` on arrays orders by length first, which would put
+     * every surrogate pair after every single code unit regardless of value.
+     *
+     * @param list<int> $a
+     * @param list<int> $b
+     */
+    private function compareUnits(array $a, array $b): int
+    {
+        $shared = min(count($a), count($b));
+        for ($i = 0; $i < $shared; ++$i) {
+            if ($a[$i] !== $b[$i]) {
+                return $a[$i] <=> $b[$i];
+            }
+        }
+
+        return count($a) <=> count($b);
     }
 
     /**
