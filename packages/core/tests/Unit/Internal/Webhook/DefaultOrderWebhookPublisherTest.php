@@ -282,6 +282,29 @@ final class DefaultOrderWebhookPublisherTest extends TestCase
         self::assertSame(1, $event->attempts);
     }
 
+    #[Test]
+    public function theSignedRequestIsExportedForTheIndependentVerifierWhenAskedTo(): void
+    {
+        $this->publisher()->publish(OrderFixtures::order(), self::URL . '?tenant=7', $this->config());
+
+        $export = [
+            'method' => 'POST',
+            'url' => self::URL . '?tenant=7',
+            'headers' => $this->posts[0]['headers'],
+            'body' => $this->posts[0]['body'],
+            'kid' => $this->activeKeys[0]->kid,
+            'public_key_pem' => $this->activeKeys[0]->publicKeyPem,
+        ];
+
+        self::assertSame(['method', 'url', 'headers', 'body', 'kid', 'public_key_pem'], array_keys($export));
+
+        $target = getenv('UCP_ORACLE_EXPORT');
+
+        if (is_string($target) && $target !== '') {
+            file_put_contents($target, json_encode($export, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR));
+        }
+    }
+
     private function publisher(): DefaultOrderWebhookPublisher
     {
         $clock = $this->createMock(ClockInterface::class);
