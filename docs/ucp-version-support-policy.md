@@ -1,29 +1,22 @@
 # UCP version support policy
 
-> **Superseded in 1.0.0.** This is the 0.0.x policy. The 1.0.0 SDK serves `2026-08-25` and
-> `2026-04-08` side by side through per-version protocol packs, selected with the
-> `protocol.primary_version` and `protocol.enabled_versions` bundle keys; non-primary versions get
-> their own `/.well-known/ucp/{version}` profile and `/ucp/{version}/...` routes. The class names
-> below (`ShoppingOperationExecutor`, `UcpSdkConfiguration`, `RuntimeConfiguration`,
-> `GeneratedSchemaValidator`, `SchemaDirectoryLocator`, `DefaultHttpRequestContextFactory`) are
-> 0.0.x names. See [upgrading-to-v1.md](upgrading-to-v1.md).
+Decision of record for 1.0.0: **one installation serves every UCP version it enables, side by
+side, from one code base.** This release can serve `2026-08-25` and `2026-04-08`
+(`UcpProtocolVersion::servableVersions()`). Each version has its own protocol pack, its own
+profile, and its own routes. Business code is written once, against the version-neutral domain
+objects in `Ucp\Sdk\Domain`.
 
-Decision of record: **this SDK serves exactly one UCP protocol version per release line, the
-newest one.** `0.0.6`, the current release, serves `2026-08-25`. There is no runtime multi-version support, and
-`supported_versions` does not create any. The decision is revisited on measured data, not on
-principle; the measurement and the threshold are defined at the end of this document.
-
-This supersedes the one-line "hard switch" entry in
-[ucp-2026-08-25-upgrade.md](ucp-2026-08-25-upgrade.md), which remains the historical record
-of the bump itself.
+This replaces the 0.0.x policy of exactly one version per release line. That policy and the
+measurements behind it are in the git history of this file; the facts it rested on are kept below
+because they still explain the design.
 
 ## Why this document exists
 
 `0.0.6` switched from `2026-04-08` to `2026-08-25` outright and broke adopters: `keys[]`
 replaced `signing_keys[]`, the payment extensions moved namespace, fulfillment was
-restructured. The question that followed was whether the SDK should serve several UCP versions
-at once, and if not, why not. Answering it well means correcting one assumption and writing down
-several facts that were not in any one place.
+restructured. Platforms that had not moved yet could no longer talk to an upgraded business. v1
+answers that by making the wire format a per-version plug-in rather than a property of the
+release.
 
 ## What the specification guarantees
 
@@ -39,7 +32,7 @@ renamed fields, moved a namespace and restructured an object; that is the class 
 designed, not the specification breaking its own rules. Reading UCP as "additive, so an older
 platform will still work against a newer business" is the assumption this document corrects.
 
-## How negotiation actually works
+## How negotiation works
 
 Version selection happens at discovery time, not per request:
 
@@ -51,15 +44,12 @@ Version selection happens at discovery time, not per request:
 3. The platform picks the profile whose version it speaks and sends every request to the
    endpoints that profile lists, identifying itself with `UCP-Agent: profile="…"`.
 
-There is no protocol version header. `UCP-Agent; version="…"` is **not** in the specification;
-it is proposed in upstream PR #793. This SDK reads it anyway, in
-`DefaultHttpRequestContextFactory`, and refuses a declared version it does not serve before the
-profile is fetched. That is a courtesy to a platform that announces itself, not a negotiation
-mechanism. Advertising several versions inside one profile is explicitly reserved for
-third-party extensions and is not how the core protocol does it.
+There is no protocol version header, and a `version="…"` parameter on `UCP-Agent` is **not** in
+the specification. v1 does not read one: the version a platform speaks is the
+`ucp.version` of the profile its `UCP-Agent` header points at.
 
-The consequence for this SDK: a platform on `2026-04-08` that reaches the `2026-08-25`
-endpoints has already made a mistake the protocol says it should not make. The right answer is
+The consequence: a platform on `2026-04-08` that reaches the `2026-08-25` endpoints has already
+made a mistake the protocol says it should not make. The right answer is
 `422 version_unsupported`, not a best-effort reply in shapes it will misread.
 
 ## What upstream does
@@ -72,8 +62,8 @@ endpoints has already made a mistake the protocol says it should not make. The r
   cannot run a version matrix, so a multi-version implementation would have no upstream way to
   prove it conforms on more than one of them.
 
-The ecosystem is single-version by construction. This SDK matching it is the unsurprising
-choice; departing from it would be the one that needs justifying.
+The other SDKs are single-version by construction. v1 departs from that, so the testing cost
+falls on this repository: each served version needs its own conformance run.
 
 ## Adoption, and the Shopify contrast
 
@@ -87,114 +77,131 @@ Per `ucpchecker.com/specs`, over 17,197 verified stores as of September 2026:
 
 Shopify, which accounts for roughly 99 % of those stores, advertises `2026-01-23` and
 `2026-04-08` in `supported_versions` alongside the newest. So the market leader serves three
-versions and this SDK serves one. That is the strongest argument for multi-version support and
-it deserves to be stated plainly.
+versions. That is the strongest argument for multi-version support.
 
-It is also weaker than it looks. Store-side distribution says nothing about which version the
+Store-side distribution says nothing about which version the
 **agents** pin, and the agents are the traffic. A business that serves only the newest version
 loses nothing if every agent it cares about speaks it, and loses a great deal if a major agent
 does not. That number is unmeasured: UCP platforms advertise their version only indirectly,
 through the profile their `UCP-Agent` header points at, and there is no public registry of it.
-Until the change described below, this SDK read that signal on every request and discarded it.
+v1 reports that signal through `VersionNegotiationObservedEvent` (see below).
+
+## How v1 serves several versions
+
+### Protocol packs
+
+Everything that differs between spec versions lives in a protocol pack, one per version, under
+`packages/core/src/Protocol/Version/`:
+
+- `V20260825\ProtocolPack`
+- `V20260408\ProtocolPack`
+
+Both implement `Ucp\Sdk\Protocol\ProtocolPackInterface`: the version, the spec metadata, the
+profile codec, the wire decoder and encoder, the pinned schema root, the capability name mapping,
+and the schema reference for each operation. The bundle registers both packs in
+`Ucp\Sdk\Protocol\ProtocolPackRegistry`. The kernel, the operation bus, the capability modules
+and the providers are version-neutral; they ask the pack bound to the request.
+
+Request and response schemas are the pinned upstream trees in
+`packages/core/resources/schema/pinned/<version>/`, loaded per version by
+`Ucp\Sdk\Symfony\Validation\OpisSchemaValidator`.
+
+### Configuration
+
+| Key | Default | Meaning |
+|---|---|---|
+| `ucp_sdk.protocol.primary_version` | `UcpProtocolVersion::current()` (`2026-08-25`) | The version served at the unversioned routes. Must be servable by this release |
+| `ucp_sdk.protocol.enabled_versions` | `[]`, which means the primary version only | Every version mounted. Must contain the primary version, and every entry must be servable |
+| `ucp_sdk.protocol.external_supported_versions` | `[]` | Older versions served by **another** deployment, keyed by `YYYY-MM-DD`, valued with that deployment's profile URI. Advertised only |
+
+`Ucp\Sdk\Config\ProtocolConfig` enforces the constraints. The same fields are available on
+`RuntimeConfig::$protocol` for code that builds its configuration through
+`RuntimeConfigResolverInterface`.
+
+### Routes
+
+`Ucp\Sdk\Symfony\Routing\DynamicVersionRouteLoader` mounts the primary version at the
+unversioned routes (`/.well-known/ucp`, `/ucp/v1/{path}`, `/ucp/a2a`,
+`/.well-known/agent-card.json`, `/ucp/embedded/{type}/{id}`), and every other enabled version at:
+
+- `/.well-known/ucp/{version}`
+- `/ucp/{version}/v1/{path}`
+- `/ucp/{version}/a2a`
+- `/ucp/{version}/agent-card.json`
+- `/ucp/{version}/embedded/{type}/{id}`
+
+A version that is not enabled has no routes. The loader reads the container's `RuntimeConfig`, so
+the mounted set is fixed when the container is built. A `RuntimeConfigResolverInterface` that
+returns fewer enabled versions for a given request still narrows what that request may use (see
+below), but it cannot mount a version the container configuration does not enable.
+
+### Profiles
+
+`DefaultProfileBuilder` builds one leaf profile per version. Only the primary version's profile
+carries `supported_versions`: one entry per other enabled version, pointing at
+`<base_uri>/.well-known/ucp/<version>`, plus the `external_supported_versions` entries. A leaf
+profile describes exactly one version.
+
+### Per-request selection
+
+1. The route names the version: versioned routes carry `_ucp_version`, unversioned ones carry
+   none.
+2. `ProtocolVersionStage` takes that version, or the primary version when the route names none.
+   If the request's `RuntimeConfig` does not serve it, the request fails with
+   `endpoint_not_found` (`404`). Otherwise it binds the version's pack to the `RequestContext`.
+3. `AgentProfileStage` fetches the platform profile from `UCP-Agent: profile="…"`, decoded with
+   the bound pack's profile codec, and `PlatformVersionGuard` compares the profile's version with
+   the bound version. A mismatch is `version_unsupported` (`422`).
+4. `UcpOperationBus` decodes the request and encodes the result with the bound pack's wire
+   decoder and encoder, and `ResponseEnvelopeAssembler` stamps the pack's version into
+   `ucp.version`.
+
+### Observation
+
+`Ucp\Sdk\Event\VersionNegotiationObservedEvent` carries the requested version, the served
+version, the outcome, and the request id. `PlatformVersionGuard` dispatches it for every platform
+profile it checks, accepted or rejected, and `ProtocolVersionStage` dispatches a rejected one for
+a route version the request's configuration does not serve. A listener that counts these shows
+which versions the platforms that reach a business actually speak, which is the input for
+deciding when to stop enabling an older version.
 
 ## Decision
 
-Serve exactly one UCP version per SDK release line, the newest, matching upstream's own SDKs.
+Serve every enabled version from one installation, with the newest as the default primary.
 
-Reasons, each verifiable:
+Reasons:
 
-1. **Pre-1.0, and full conformance is not claimed.** `CHANGELOG.md` says so under `0.0.6`.
-   Breaking releases are permitted with a changelog entry and a version bump; that is the
-   contract adopters have today.
-2. **Every official UCP SDK is single-version.** See above.
-3. **The upstream conformance suite cannot run a version matrix.** A second served version
-   would be a version this project could not prove conformant with the only check it did not
-   write itself.
-4. **The specification's own multi-version mechanism is a second profile, endpoint set and
-   key set**, not a configuration flag. Its cost is the cost of the alternative below, and
-   the specification does not offer a cheaper one.
-5. **Adoption is already majority-newest and rising.** 61 % of stores on `2026-08-25` within
-   weeks of the release.
-6. **The domain model is `final` and `readonly` throughout.** Of 66 model files under
-   `packages/core/src/Model`, 63 are `final` and 62 use `public readonly` properties. A second
-   wire shape cannot be a nullable field on the same object; it is a second mapper layer.
+1. **The spec's multi-version mechanism is a second profile, endpoint set and key set.** v1
+   builds exactly that from configuration instead of asking the operator to run a second
+   deployment.
+2. **Version differences stay in one place.** The packs own the wire; business code and the
+   platform integration are written once against `Ucp\Sdk\Domain`. A downstream plugin needs no
+   version branches.
+3. **Adoption is split.** See the table above: a business that serves only the newest version
+   turns away every platform still on `2026-04-08`.
+4. **Enabling a version is the operator's decision.** The default serves the newest version only,
+   so a deployment that does not opt in behaves as the 0.0.x policy did.
 
-## Cost of the alternative
-
-An informed revisit needs the price of serving N−1. Today the protocol version is
-**container-scoped**, and serving two versions requires it to become **request-scoped**:
-
-- `UcpSdkExtension` binds the version into `UcpSdkConfiguration`, into `RuntimeConfiguration`
-  and into the `GeneratedSchemaValidator` schema directory at container build.
-- `SchemaDirectoryLocator::generated()` resolves one schema tree from that version, and fails
-  container compilation if the tree is absent.
-- `ShoppingOperationExecutor::response()` stamps the configured version into every envelope.
-
-Beyond those three seams:
-
-- **A per-version wire mapper layer.** The Model Context Protocol's TypeScript and Python SDKs
-  are the prior art: they keep `wire/rev<date>/` trees and speak two protocol eras from one
-  release. They are the only protocol SDKs in this space that do, and the cost shows in their
-  repositories.
-- **A restored `resources/schema/generated/2026-04-08` tree**, kept in sync by
-  `scripts/sync-ucp-schemas.sh` alongside the current one.
-- **A second profile route and a second endpoint set**, because that is what a
-  `supported_versions` entry points at.
-- **On the plugin side**, about 13 files under `src/` in `SwagAgenticCommerce` that map
-  Shopware data to UCP shapes, each of which would need a version branch or a twin.
-
-None of that is impossible. All of it is a second implementation of the wire, maintained for
-as long as the older version has traffic, with no upstream tooling to prove it correct.
+What remains true from the 0.0.x analysis: the upstream conformance suite takes a single
+`ucp_version` per run, so each served version needs its own run.
 
 ## Testing strategy
 
-This belongs here whether or not N−1 is ever built, because it is the answer to "how do we
-avoid doubling the test suite":
+- **Business logic is tested once**, against the domain objects, because the providers and
+  modules do not know which version is on the wire.
+- **Wire shapes are tested per pack**, against the pinned schemas of that version.
+- **Conformance runs once per served version.** See [conformance.md](conformance.md).
 
-- **The full suite runs at `UcpProtocolVersion::current()` only.** Business logic is never
-  duplicated across versions.
-- **Per-version coverage, if a second version is ever served, is limited to two things.**
-  Golden request and response fixtures validated against the published dated JSON Schemas
-  (upstream ships the `ucp-schema` Rust validator for exactly this, and the per-version schemas
-  are live at `ucp.dev/{version}/schemas/...` for all four releases), and the conformance lane
-  run once per served version on the existing weekly schedule rather than per pull request.
-- **Drift guards stay single-sourced.** `ProtocolIdentifierSourceTest` fails on any
-  `YYYY-MM-DD` literal in production source outside the enum; that rule does not relax for a
-  second version, it gains a second enum case.
+## Adding or dropping a version
 
-## What changes alongside this policy
-
-Two things, neither of which changes what is served. Both are code changes that ship with the
-next SDK release, whenever that is cut; this document does not decide the release.
-
-**`supported_versions` no longer widens the accept list.** `ShoppingOperationExecutor` used to
-accept a platform whose profile version appeared among the `supported_versions` keys. Those
-keys name versions served by *other* profiles at *other* URIs; treating them as answerable here
-meant an operator who listed `2026-04-08` had `2026-04-08` platforms accepted at the
-`2026-08-25` endpoints and answered in `2026-08-25` shapes. That is the silent disagreement the
-version check exists to refuse, and the upgrade document predicted it as "a claim enforced by
-nothing". The accept list is now exactly the configured version. The configuration node stays,
-because pointing at a separately deployed older release is legitimate; its keys are validated
-as `YYYY-MM-DD` and its values as non-empty URIs.
-
-**Every version negotiation is observed.** `Ucp\Sdk\Event\VersionNegotiationObservedEvent`
-is dispatched on every shopping operation, accepted or refused, with the version the platform
-named, the version served, the platform's profile URI and the outcome. A refusal on the
-`UCP-Agent; version=` parameter is observed too, since it never reaches the executor. A
-listener that counts these answers the unmeasured question above.
-
-## Revisit trigger
-
-Once the observation above has run in production for one release cycle, this decision is
-revisited if **either**:
-
-- observed distinct agent profile versions below `UcpProtocolVersion::current()` exceed
-  **5 % of negotiations**, or
-- **any single named agent client this project cares about** is observed on an older version.
-
-Measured as the `Rejected` share of `VersionNegotiationObservedEvent` counts, grouped by
-observed version and profile host. Below the threshold, the next spec release is another hard
-switch with a changelog entry. Above it, the cost section above is the estimate to argue with.
+- **Adding** a version means a new `UcpProtocolVersion` case, a new pack under
+  `Protocol/Version/`, its pinned schema tree, and its registration in `ProtocolPackRegistry`.
+  Making it servable also means adding it to `UcpProtocolVersion::servableVersions()`.
+- **Dropping** a version from a deployment is a configuration change: remove it from
+  `protocol.enabled_versions`. Its routes disappear and the primary profile stops advertising it.
+  Use the `VersionNegotiationObservedEvent` counts to decide when.
+- **Dropping** a version from the SDK removes its pack and is a breaking change that needs a
+  `CHANGELOG.md` entry.
 
 ## Related
 

@@ -20,7 +20,7 @@ The shared SDK currently provides the common protocol security pieces needed by 
 - a `security.signature_policy` that covers every UCP route the SDK serves: REST under `/ucp/v1` through `RestFrontController`, and `POST /ucp/a2a` through `A2aController`. Both hand the request to `UcpKernel`, whose `SignatureVerificationStage` enforces the policy.
   The embedded pages and the `/.well-known/*` discovery documents are not signed.
   The SDK serves no MCP route, so a host that does must run the same checks itself; `UcpOperationBus` does not verify signatures.
-- an unsupported-by-default merchant-authorization hook that host apps can replace
+- AP2 mandates on checkout through `Module\Ap2MandateModule` and `Security\SdJwtMandateVerifier` (see [AP2 Mandates](#ap2-mandates))
 
 ## Signature Wire Format
 
@@ -92,17 +92,66 @@ Operators should create keys ahead of time and rotate them deliberately.
 
 The bundle exposes `ucp:storage:cleanup` to purge expired OAuth state, idempotency rows, negotiation sessions, cached platform profiles, signature replay nonces, and retired signing keys beyond the configured retention window.
 
-## AP2 Boundary
+## AP2 Mandates
 
-The shared SDK only provides helper-level merchant-authorization verification hooks.
+The bundle wires `Ucp\Sdk\Module\Ap2MandateModule` only when the host registers a service that
+implements `Ucp\Sdk\Provider\Extension\CheckoutAp2KeysInterface`. `RegisterCapabilityModulesPass`
+then passes it that service and the bundle's `Ucp\Sdk\Security\SdJwtMandateVerifier`, and tags the
+module as a capability module, a checkout extension, and a response sealer. Without that service
+there is no AP2 module at all.
 
-The default shared implementation does not verify merchant authorization cryptographically.
-It only reports that the flow is unsupported unless a host app or platform plugin replaces it.
+`CheckoutAp2KeysInterface` supplies the key material:
 
-It does not provide:
+- `signingKey()`: the business's active managed key, used to sign `ap2.merchant_authorization`
+- `businessKeys()`: the business's published verification keys, including retired keys still in
+  their grace period
+- `platformKeys()`: the keys from the requesting platform's profile
 
-- a full SD-JWT VC stack
-- KB verification
-- a full AP2 mandate package
+The reference implementation is
+[DemoAp2KeysProvider](../examples/merchant-symfony-app/src/Bridge/DemoAp2KeysProvider.php).
 
-That work belongs in a separate package or in a platform plugin.
+The module acts only when `dev.ucp.common.payment.ap2_mandate` (or the 2026-04-08 id
+`dev.ucp.shopping.ap2_mandate`) is negotiated for the request:
+
+- **Every checkout response** gets `ap2.merchant_authorization`, a detached JWS over the
+  JCS-canonicalised checkout without its `ap2` member, signed with `signingKey()` (`Security\DetachedJwsSigner`).
+- **`complete_checkout`** is refused unless all of these hold:
+  1. the request carries `ap2.checkout_mandate` (otherwise `mandate_required`)
+  2. the platform profile has at least one key (otherwise `agent_missing_key`)
+  3. the mandate verifies as an SD-JWT presentation with key binding against `platformKeys()`
+  4. the verified claims embed a `checkout` object (otherwise `mandate_scope_mismatch`)
+  5. that checkout's `ap2.merchant_authorization` verifies against `businessKeys()`
+     (`merchant_authorization_missing`, `merchant_authorization_invalid`)
+  6. its `id`, `totals`, and `line_items` equal the stored session after JCS canonicalisation
+     (`mandate_scope_mismatch`)
+
+`SdJwtMandateVerifier::verify()` checks, in order:
+
+- the issuer JWT signature against the supplied keys (matching `kid` when present, and the key's
+  algorithm)
+- `exp` and `nbf`, with 60 seconds of clock skew by default (`mandate_expired` for an expired
+  mandate)
+- `_sd_alg` is `sha-256`, `sha-384`, or `sha-512` (default `sha-256`)
+- every disclosure is referenced by exactly one digest, and no disclosed claim collides with an
+  existing one
+- a key binding JWT is present, has `typ` `kb+jwt`, and verifies against the issuer's `cnf.jwk`
+- the key binding `iat` is not in the future and is at most 300 seconds old by default
+- `sd_hash` matches the presentation
+- `aud` and `nonce`, only when the caller passes an expected value
+
+Every other failure is reported as `mandate_invalid_signature`. The bundle constructs the verifier
+with the clock only, so the skew and key binding age keep their defaults, and it constructs
+`Ap2MandateModule` without an audience, so the key binding `aud` is not checked. To change either,
+define `SdJwtMandateVerifier` or `Ap2MandateModule` yourself; the pass leaves an existing
+`Ap2MandateModule` definition alone.
+
+What the SDK does not do:
+
+- It does not verify the AP2 `payment_mandate` at `payment.instruments[*].credential.token`. The
+  spec leaves that to the payment handler or PSP. Register a
+  `Provider\Extension\PaymentMandateVerifierInterface` service and the pass hands it to the
+  module, which then calls it for every instrument that carries a token.
+- It does not resolve trust anchors for mandate issuers. The issuer keys are whatever
+  `platformKeys()` returns.
+- `ucp_sdk.security.ap2_enabled` is accepted and stored in `RuntimeConfig`, but no SDK code reads
+  it. Whether AP2 runs depends on the `CheckoutAp2KeysInterface` service and on negotiation.
