@@ -6,6 +6,7 @@ namespace Ucp\Sdk\Tests\Unit\Module;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Ucp\Sdk\Config\ProtocolConfig;
 use Ucp\Sdk\Config\RuntimeConfig;
@@ -25,7 +26,7 @@ use Ucp\Sdk\Tests\Support\OrderFixtures;
 #[CoversClass(OrderModule::class)]
 final class OrderModuleTest extends TestCase
 {
-    private OrderProviderInterface $orders;
+    private OrderProviderInterface&MockObject $orders;
 
     private RequestContext $context;
 

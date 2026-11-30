@@ -15,7 +15,6 @@ use Ucp\Sdk\Config\SigningKeyConfig;
 use Ucp\Sdk\Config\TransportConfig;
 use Ucp\Sdk\Config\WebhookConfig;
 use Ucp\Sdk\Domain\Http\HttpResponse;
-use Ucp\Sdk\Domain\Order\Order;
 use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
@@ -44,6 +43,7 @@ use Ucp\Sdk\Service\WebhookTransportInterface;
 use Ucp\Sdk\Tests\Support\OrderFixtures;
 use Ucp\Sdk\Tests\Support\PinnedSchema;
 use Ucp\Sdk\Tests\Support\PinnedSchemaValidator;
+use Ucp\Sdk\Tests\Support\WireJson;
 
 #[CoversClass(DefaultOrderWebhookPublisher::class)]
 final class DefaultOrderWebhookPublisherTest extends TestCase
@@ -94,7 +94,8 @@ final class DefaultOrderWebhookPublisherTest extends TestCase
         $this->keys->method('active')->willReturnCallback(fn (): array => $this->activeKeys);
 
         $this->transport = $this->createMock(WebhookTransportInterface::class);
-        $this->transport->method('post')->willReturnCallback(function ($target, array $headers, string $body): HttpResponse {
+        $this->transport->method('post')->willReturnCallback(function (mixed $target, array $headers, string $body): HttpResponse {
+            /** @var array<string, string> $headers */
             $this->posts[] = ['headers' => $headers, 'body' => $body];
 
             return array_shift($this->answers) ?? new HttpResponse(200);
@@ -127,13 +128,13 @@ final class DefaultOrderWebhookPublisherTest extends TestCase
         self::assertCount(1, $this->posts);
 
         $body = $this->posts[0]['body'];
-        $document = json_decode($body, true, 512, \JSON_THROW_ON_ERROR);
+        $document = WireJson::object($body);
 
         self::assertSame([], PinnedSchema::violations($version->value, 'shopping/order.json', $body));
-        self::assertSame('order_abc123', $document['id']);
-        self::assertSame($version->value, $document['ucp']['version']);
-        self::assertArrayNotHasKey('status', $document['ucp']);
-        self::assertArrayHasKey('capabilities', $document['ucp']);
+        self::assertSame('order_abc123', WireJson::at($document, 'id'));
+        self::assertSame($version->value, WireJson::at($document, 'ucp', 'version'));
+        self::assertFalse(WireJson::has($document, 'ucp', 'status'));
+        self::assertTrue(WireJson::has($document, 'ucp', 'capabilities'));
     }
 
     #[Test]
@@ -141,10 +142,10 @@ final class DefaultOrderWebhookPublisherTest extends TestCase
     {
         $this->publisher()->publish(OrderFixtures::order(), self::URL, $this->config(UcpProtocolVersion::V20260408));
 
-        $document = json_decode($this->posts[0]['body'], true, 512, \JSON_THROW_ON_ERROR);
+        $document = WireJson::object($this->posts[0]['body']);
 
-        self::assertSame('2026-04-08', $document['ucp']['version']);
-        self::assertArrayNotHasKey('policies', $document);
+        self::assertSame('2026-04-08', WireJson::at($document, 'ucp', 'version'));
+        self::assertFalse(WireJson::has($document, 'policies'));
     }
 
     #[Test]
@@ -258,10 +259,10 @@ final class DefaultOrderWebhookPublisherTest extends TestCase
 
         $this->publisher()->publish(OrderFixtures::order(), self::URL, $this->config());
 
-        $document = json_decode($this->posts[0]['body'], true, 512, \JSON_THROW_ON_ERROR);
-        self::assertSame('order_abc123', $document['id']);
-        self::assertSame('2026-08-25', $document['ucp']['version']);
-        self::assertSame('hello', $document['extra_note']);
+        $document = WireJson::object($this->posts[0]['body']);
+        self::assertSame('order_abc123', WireJson::at($document, 'id'));
+        self::assertSame('2026-08-25', WireJson::at($document, 'ucp', 'version'));
+        self::assertSame('hello', WireJson::at($document, 'extra_note'));
     }
 
     #[Test]

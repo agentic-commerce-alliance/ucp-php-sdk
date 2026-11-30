@@ -126,7 +126,12 @@ final class OrderCodecTest extends TestCase
     {
         $document = $this->envelope($version, $codec, OrderFixtures::order());
         $wire = WireJson::object(Json::encode($document));
-        $wire['line_items'][0]['status'] = 'shipped';
+        $lines = WireJson::at($wire, 'line_items');
+        self::assertIsArray($lines);
+        $first = $lines[0];
+        self::assertIsArray($first);
+        $first['status'] = 'shipped';
+        $wire['line_items'] = [$first];
 
         self::assertNotSame([], PinnedSchema::violations($version->value, 'shopping/order.json', Json::encode($wire)));
     }

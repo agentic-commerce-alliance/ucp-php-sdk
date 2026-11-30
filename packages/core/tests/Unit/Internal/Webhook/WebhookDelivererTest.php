@@ -76,7 +76,8 @@ final class WebhookDelivererTest extends TestCase
         $this->keys->method('active')->willReturnCallback(fn (): array => $this->activeKeys);
 
         $this->transport = $this->createMock(WebhookTransportInterface::class);
-        $this->transport->method('post')->willReturnCallback(function ($target, array $headers, string $body): HttpResponse {
+        $this->transport->method('post')->willReturnCallback(function (mixed $target, array $headers, string $body): HttpResponse {
+            /** @var array<string, string> $headers */
             $this->posts[] = ['headers' => $headers, 'body' => $body];
             $answer = array_shift($this->answers) ?? new HttpResponse(200);
 
