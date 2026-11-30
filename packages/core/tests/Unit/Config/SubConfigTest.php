@@ -159,7 +159,7 @@ final class SubConfigTest extends TestCase
     #[Test]
     public function itDropsDuplicateTransports(): void
     {
-        self::assertSame([Transport::Rest], (new TransportConfig([Transport::Rest, Transport::Rest]))->enabled);
+        self::assertSame([Transport::Rest, Transport::A2a], (new TransportConfig([Transport::Rest, Transport::Rest, Transport::A2a]))->enabled);
     }
 
     #[Test]

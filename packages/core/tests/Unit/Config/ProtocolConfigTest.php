@@ -42,10 +42,10 @@ final class ProtocolConfigTest extends TestCase
     {
         $config = new ProtocolConfig(
             'https://shop.example',
-            enabledVersions: [UcpProtocolVersion::V20260825, UcpProtocolVersion::V20260825],
+            enabledVersions: [UcpProtocolVersion::V20260825, UcpProtocolVersion::V20260825, UcpProtocolVersion::V20260408],
         );
 
-        self::assertSame([UcpProtocolVersion::V20260825], $config->enabledVersions);
+        self::assertSame([UcpProtocolVersion::V20260825, UcpProtocolVersion::V20260408], $config->enabledVersions);
     }
 
     #[Test]
