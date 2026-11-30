@@ -81,13 +81,13 @@ Intentional exceptions live in `tools/internal-class-allowlist.php`. Every allow
 
 ## Coverage Targets
 
-The current hard coverage gate enforces these target bands:
+The hard coverage gate (`tools/report-internal-coverage.php`) enforces these target bands:
 
 - `packages/core/src/Internal`: `80%`
-- `packages/symfony-bundle/src` runtime code: `75%`
-- `examples/merchant-symfony-app/src`: `60%`
+- `packages/core/src` outside `Internal`: `95%`
+- `packages/symfony-bundle/src` runtime code, excluding `DependencyInjection` and `UcpSdkBundle.php`: `95%`
 
-The bootstrap example is measured for visibility only. It is intentionally thin and not used as a coverage gate.
+The example apps have no coverage target.
 
 ## Mutation Scope
 
