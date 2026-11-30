@@ -47,6 +47,35 @@ final readonly class UrlSafetyValidator
      */
     public function validate(string $uri, ?array $allowedHosts = null, ?PlatformPolicy $policy = null): ValidatedProfileUri
     {
+        [$scheme, $host, $port] = $this->parse($uri);
+
+        if (in_array($host, self::BLOCKED_HOSTS, true)) {
+            throw new UnsafeUrlException(sprintf('Profile host "%s" is blocked.', $host));
+        }
+
+        $local = $this->isLocalHost($host);
+        $this->assertSchemeAndPortAllowed($scheme, $port, $local);
+
+        [$resolvedIp, $usesDns] = $this->assertResolvesPublic($host);
+
+        if (($policy ?? $this->config->platformPolicy) === PlatformPolicy::All) {
+            // Loopback skips the port and address rules for local development. Without that
+            // mode, "any public host" must not become "and this server's own services".
+            if ($local && ! $this->developmentMode) {
+                throw new UnsafeUrlException(sprintf('Profile host "%s" is not allowed.', $host));
+            }
+        } else {
+            $this->assertHostAllowed($host, $allowedHosts ?? $this->config->allowedProfileHosts);
+        }
+
+        return new ValidatedProfileUri($uri, $host, $port, $resolvedIp, $usesDns);
+    }
+
+    /**
+     * @return array{string, string, int} scheme, host and port
+     */
+    private function parse(string $uri): array
+    {
         $parts = parse_url($uri);
         $scheme = strtolower((string) ($parts['scheme'] ?? ''));
         $host = strtolower(trim((string) ($parts['host'] ?? ''), '[]'));
@@ -64,12 +93,11 @@ final readonly class UrlSafetyValidator
             throw new InvalidProfileUrlException('Profile URI must not include userinfo.');
         }
 
-        if (in_array($host, self::BLOCKED_HOSTS, true)) {
-            throw new UnsafeUrlException(sprintf('Profile host "%s" is blocked.', $host));
-        }
+        return [$scheme, $host, $port];
+    }
 
-        $local = $this->isLocalHost($host);
-
+    private function assertSchemeAndPortAllowed(string $scheme, int $port, bool $local): void
+    {
         if ($scheme === 'http' && (! $local || ! $this->developmentMode)) {
             throw new UnsafeUrlException('Plain http is only allowed for local hosts in development mode.');
         }
@@ -77,20 +105,6 @@ final readonly class UrlSafetyValidator
         if (! $local && ! in_array($port, self::REMOTE_ALLOWED_PORTS, true)) {
             throw new UnsafeUrlException(sprintf('Profile port "%d" is not allowed.', $port));
         }
-
-        [$resolvedIp, $usesDns] = $this->assertResolvesPublic($host);
-
-        if (($policy ?? $this->config->platformPolicy) === PlatformPolicy::All) {
-            // Loopback skips the port and address rules for local development. Without that
-            // mode, "any public host" must not become "and this server's own services".
-            if ($local && ! $this->developmentMode) {
-                throw new UnsafeUrlException(sprintf('Profile host "%s" is not allowed.', $host));
-            }
-        } else {
-            $this->assertHostAllowed($host, $allowedHosts ?? $this->config->allowedProfileHosts);
-        }
-
-        return new ValidatedProfileUri($uri, $host, $port, $resolvedIp, $usesDns);
     }
 
     /**

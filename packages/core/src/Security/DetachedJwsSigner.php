@@ -49,30 +49,15 @@ final readonly class DetachedJwsSigner
         $fail = static fn (string $reason): MandateVerificationResult => MandateVerificationResult::failed('merchant_authorization_invalid', $reason);
 
         $parts = explode('.', $jws);
-        if (count($parts) !== 3 || $parts[1] !== '' || $parts[0] === '' || $parts[2] === '') {
-            return $fail('The value is not a detached JWS of the form header..signature.');
+        $header = $this->parseHeader($parts);
+        if (is_string($header)) {
+            return $fail($header);
         }
 
-        $headerJson = Base64Url::decode($parts[0]);
+        [$algorithm, $kid] = $header;
         $signature = Base64Url::decode($parts[2]);
-        $header = $headerJson === null ? null : json_decode($headerJson, true);
-        if (! is_array($header) || $signature === null) {
+        if ($signature === null) {
             return $fail('The JWS header or signature is not valid base64url JSON.');
-        }
-
-        $alg = $header['alg'] ?? null;
-        $kid = $header['kid'] ?? null;
-        if (! is_string($alg) || ! is_string($kid) || $kid === '') {
-            return $fail('The JWS header must carry string alg and kid members.');
-        }
-
-        if (isset($header['crit']) || isset($header['b64'])) {
-            return $fail('The JWS header uses an extension this verifier does not implement.');
-        }
-
-        $algorithm = SignatureAlgorithm::tryFromIdentifier($alg);
-        if ($algorithm === null || $alg !== $algorithm->value) {
-            return $fail(sprintf('The JWS algorithm "%s" is not supported.', $alg));
         }
 
         foreach ($keys as $key) {
@@ -93,6 +78,41 @@ final readonly class DetachedJwsSigner
         }
 
         return $fail(sprintf('No key "%s" is available to verify the authorization.', $kid));
+    }
+
+    /**
+     * @param list<string> $parts
+     *
+     * @return array{SignatureAlgorithm, string}|string the algorithm and key id, or the reason it is unusable
+     */
+    private function parseHeader(array $parts): array|string
+    {
+        if (count($parts) !== 3 || $parts[1] !== '' || $parts[0] === '' || $parts[2] === '') {
+            return 'The value is not a detached JWS of the form header..signature.';
+        }
+
+        $headerJson = Base64Url::decode($parts[0]);
+        $header = $headerJson === null ? null : json_decode($headerJson, true);
+        if (! is_array($header)) {
+            return 'The JWS header or signature is not valid base64url JSON.';
+        }
+
+        $alg = $header['alg'] ?? null;
+        $kid = $header['kid'] ?? null;
+        if (! is_string($alg) || ! is_string($kid) || $kid === '') {
+            return 'The JWS header must carry string alg and kid members.';
+        }
+
+        if (isset($header['crit']) || isset($header['b64'])) {
+            return 'The JWS header uses an extension this verifier does not implement.';
+        }
+
+        $algorithm = SignatureAlgorithm::tryFromIdentifier($alg);
+        if ($algorithm === null || $alg !== $algorithm->value) {
+            return sprintf('The JWS algorithm "%s" is not supported.', $alg);
+        }
+
+        return [$algorithm, $kid];
     }
 
     /**

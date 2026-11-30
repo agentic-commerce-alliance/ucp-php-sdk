@@ -242,29 +242,51 @@ final readonly class SdJwtMandateVerifier
      */
     private function revealNode(array $node, array $byDigest, array &$used): array
     {
-        if (array_is_list($node)) {
-            $out = [];
-            foreach ($node as $element) {
-                $digest = is_array($element) && count($element) === 1 ? ($element['...'] ?? null) : null;
-                if (is_string($digest)) {
-                    $disclosure = $this->take($digest, $byDigest, $used);
-                    if ($disclosure === null) {
-                        continue;
-                    }
+        return array_is_list($node)
+            ? $this->revealList($node, $byDigest, $used)
+            : $this->revealObject($node, $byDigest, $used);
+    }
 
-                    if (count($disclosure) !== 2) {
-                        throw MandateRejected::signature('An array element disclosure must have two members.');
-                    }
-
-                    $element = $disclosure[1];
+    /**
+     * @param array<mixed>               $list
+     * @param array<string, list<mixed>> $byDigest
+     * @param array<string, true>        $used
+     *
+     * @return array<mixed>
+     */
+    private function revealList(array $list, array $byDigest, array &$used): array
+    {
+        $out = [];
+        foreach ($list as $element) {
+            $digest = is_array($element) && count($element) === 1 ? ($element['...'] ?? null) : null;
+            if (is_string($digest)) {
+                $disclosure = $this->take($digest, $byDigest, $used);
+                if ($disclosure === null) {
+                    continue;
                 }
 
-                $out[] = is_array($element) ? $this->revealNode($element, $byDigest, $used) : $element;
+                if (count($disclosure) !== 2) {
+                    throw MandateRejected::signature('An array element disclosure must have two members.');
+                }
+
+                $element = $disclosure[1];
             }
 
-            return $out;
+            $out[] = is_array($element) ? $this->revealNode($element, $byDigest, $used) : $element;
         }
 
+        return $out;
+    }
+
+    /**
+     * @param array<mixed>               $node
+     * @param array<string, list<mixed>> $byDigest
+     * @param array<string, true>        $used
+     *
+     * @return array<mixed>
+     */
+    private function revealObject(array $node, array $byDigest, array &$used): array
+    {
         $digests = $node['_sd'] ?? [];
         unset($node['_sd']);
         if (! is_array($digests)) {
@@ -281,15 +303,12 @@ final readonly class SdJwtMandateVerifier
                 continue;
             }
 
-            if (count($disclosure) !== 3 || ! is_string($disclosure[1]) || $disclosure[1] === '' || in_array($disclosure[1], ['_sd', '...'], true)) {
-                throw MandateRejected::signature('An object disclosure must carry a salt, a claim name and a value.');
-            }
-
-            if (array_key_exists($disclosure[1], $node)) {
+            [$name, $value] = $this->objectDisclosure($disclosure);
+            if (array_key_exists($name, $node)) {
                 throw MandateRejected::signature('A disclosed claim collides with an existing claim.');
             }
 
-            $node[$disclosure[1]] = $disclosure[2];
+            $node[$name] = $value;
         }
 
         foreach ($node as $name => $value) {
@@ -299,6 +318,20 @@ final readonly class SdJwtMandateVerifier
         }
 
         return $node;
+    }
+
+    /**
+     * @param list<mixed> $disclosure
+     *
+     * @return array{string, mixed}
+     */
+    private function objectDisclosure(array $disclosure): array
+    {
+        if (count($disclosure) !== 3 || ! is_string($disclosure[1]) || $disclosure[1] === '' || in_array($disclosure[1], ['_sd', '...'], true)) {
+            throw MandateRejected::signature('An object disclosure must carry a salt, a claim name and a value.');
+        }
+
+        return [$disclosure[1], $disclosure[2]];
     }
 
     /**

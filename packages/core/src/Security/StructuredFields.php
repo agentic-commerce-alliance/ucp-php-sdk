@@ -85,46 +85,58 @@ final class StructuredFields
     {
         $parts = [];
         $current = '';
-        $quoted = false;
         $depth = 0;
         $length = strlen($value);
 
         for ($i = 0; $i < $length; ++$i) {
             $char = $value[$i];
 
-            if ($quoted) {
-                $current .= $char;
-                if ($char === '\\' && $i + 1 < $length) {
-                    $current .= $value[++$i];
-                } elseif ($char === '"') {
-                    $quoted = false;
-                }
+            if ($char === '"') {
+                $end = self::endOfString($value, $i);
+                $current .= substr($value, $i, $end - $i + 1);
+                $i = $end;
 
                 continue;
             }
 
-            if ($char === '"') {
-                $quoted = true;
-            } elseif ($char === '(') {
-                ++$depth;
-            } elseif ($char === ')') {
-                --$depth;
-            } elseif ($char === $separator && $depth === 0) {
+            if ($char === $separator && $depth === 0) {
                 $parts[] = $current;
                 $current = '';
 
                 continue;
             }
 
+            $depth += match ($char) {
+                '(' => 1,
+                ')' => -1,
+                default => 0,
+            };
             $current .= $char;
         }
 
-        if ($quoted || $depth !== 0) {
+        if ($depth !== 0) {
             throw new SignatureInvalidException('A structured field has an unterminated string or list.');
         }
 
         $parts[] = $current;
 
         return $parts;
+    }
+
+    /**
+     * The offset of the quote that closes the string opened at $start.
+     */
+    private static function endOfString(string $value, int $start): int
+    {
+        $length = strlen($value);
+        for ($i = $start + 1; $i < $length; ++$i) {
+            if ($value[$i] === '\\') {
+                ++$i;
+            } elseif ($value[$i] === '"') {
+                return $i;
+            }
+        }
+
+        throw new SignatureInvalidException('A structured field has an unterminated string or list.');
     }
 }
