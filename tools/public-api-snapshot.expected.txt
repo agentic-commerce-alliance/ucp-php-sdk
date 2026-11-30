@@ -144,6 +144,23 @@ class Ucp\Sdk\Domain\Http\TransportRequest
   - __construct(Ucp\Sdk\Enum\Transport $transport, Ucp\Sdk\Domain\Http\HttpRequest $request, ?Ucp\Sdk\Enum\UcpProtocolVersion $routeVersion = null)
 class Ucp\Sdk\Domain\Http\TransportResponse
   - __construct(Ucp\Sdk\Enum\Transport $transport, Ucp\Sdk\Domain\Http\HttpResponse $response)
+class Ucp\Sdk\Domain\Security\AgentKeyDirectory
+  - __construct(string $uri, array $keys = [], array $unsupportedKeyIds = [])
+  - static fromArray(string $uri, array $payload): self
+  - toArray(): array
+class Ucp\Sdk\Domain\Security\ManagedSigningKey
+  - __construct(string $kid, Ucp\Sdk\Enum\SignatureAlgorithm $algorithm, string $publicKeyPem, string $privateKeyPem, string $status = 'active', ?DateTimeImmutable $createdAt = null, ?DateTimeImmutable $retireAt = null)
+class Ucp\Sdk\Domain\Security\MandateVerificationResult
+  - __construct(bool $verified, array $claims = [], ?string $issuerKid = null, ?string $failureCode = null, ?string $failureReason = null)
+  - static failed(string $code, string $reason): self
+class Ucp\Sdk\Domain\Security\PublicSigningKey
+  - __construct(string $kid, Ucp\Sdk\Enum\SignatureAlgorithm $algorithm, string $publicKeyPem, string $thumbprint, string $use = 'sig', ?array $keyOps = null, array $jwk = [])
+  - canVerify(): bool
+  - static fromJwk(array $entry): self
+  - toJwk(): array
+  - static tryFromJwk(array $entry): ?self
+class Ucp\Sdk\Domain\Security\SignatureVerificationResult
+  - __construct(bool $verified, ?string $kid = null, ?Ucp\Sdk\Enum\SignatureAlgorithm $algorithm = null, ?string $label = null, ?string $tag = null, ?string $keyUri = null, ?int $created = null, ?int $expires = null, ?string $nonce = null, bool $contentDigestVerified = false, bool $replayChecked = false, ?string $failureCode = null, ?string $failureReason = null)
 enum Ucp\Sdk\Enum\OrderLineStatus
   - static cases(): array
   - static from(string|int $value): static
@@ -328,5 +345,9 @@ interface Ucp\Sdk\Service\SchemaValidatorInterface
   - validate(Ucp\Sdk\Enum\UcpProtocolVersion $version, Ucp\Sdk\Protocol\SchemaReference $schema, mixed $payload): array
 class Ucp\Sdk\Service\SchemaViolation
   - __construct(string $path, string $message)
+interface Ucp\Sdk\Service\SigningKeyManagerInterface
+  - generate(string $kid, Ucp\Sdk\Enum\SignatureAlgorithm $algorithm = Ucp\Sdk\Enum\SignatureAlgorithm::Es256): Ucp\Sdk\Domain\Security\ManagedSigningKey
+  - publicKeyFromJwk(array $jwk): Ucp\Sdk\Domain\Security\PublicSigningKey
+  - toPublicKey(Ucp\Sdk\Domain\Security\ManagedSigningKey $key): Ucp\Sdk\Domain\Security\PublicSigningKey
 class Ucp\Sdk\Service\SystemClock
   - now(): DateTimeImmutable
