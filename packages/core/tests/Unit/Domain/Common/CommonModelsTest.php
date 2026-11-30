@@ -147,7 +147,7 @@ final class CommonModelsTest extends TestCase
         self::assertSame('T', (new Link('t', 'https://x.example', 'T'))->title);
         self::assertSame(['a' => 'b'], (new Attribution(['a' => 'b']))->values);
         self::assertSame('Jane', (new Buyer('Jane', 'Doe', 'j@x.example', '+49', ['k' => 'v']))->firstName);
-        self::assertSame('DE', (new Context('DE', 'BE', '10115', 'Berlin', 'browsing', 'de', 'EUR', ['a'], ['p'], ['e' => 1]))->addressCountry);
+        self::assertSame('DE', (new Context('DE', 'BE', '10115', 'Berlin', 'browsing', 'de', 'EUR', ['a'], [new PaymentContext('p')], ['e' => 1]))->addressCountry);
         self::assertSame('h', (new PaymentContext('h', ['card']))->handler);
         self::assertSame('Berlin', (new Address('1 Main St', null, 'Berlin'))->addressLocality);
     }

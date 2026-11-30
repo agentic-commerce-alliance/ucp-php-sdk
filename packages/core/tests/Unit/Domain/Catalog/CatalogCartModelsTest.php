@@ -134,8 +134,9 @@ final class CatalogCartModelsTest extends TestCase
 
         $product = new Product('p', 'T', Description::plain('d'), [$withList, self::variant('c', 800), $other]);
 
-        self::assertSame(1500, $product->listPriceRange?->min->amount);
-        self::assertSame(2000, $product->listPriceRange?->max->amount);
+        self::assertNotNull($product->listPriceRange);
+        self::assertSame(1500, $product->listPriceRange->min->amount);
+        self::assertSame(2000, $product->listPriceRange->max->amount);
     }
 
     #[Test]
@@ -151,11 +152,11 @@ final class CatalogCartModelsTest extends TestCase
     public function theCatalogValueModelsHoldWhatTheyAreGiven(): void
     {
         $product = new Product('p', 'T', Description::plain('d'), [self::variant('v', 100)]);
-        $filters = new SearchFilters([new Category('Mugs', 'shop')], new PriceFilter(1, 9), ['x' => 1]);
+        $filters = new SearchFilters(['Mugs'], new PriceFilter(1, 9), ['x' => 1]);
         $detail = new ProductDetail($product, [new SelectedOption('Size', 'S', 's')], [new DetailProductOption('Size', [new DetailOptionValue(new OptionValue('S', 's'), true, false)])]);
 
         self::assertSame(9, $filters->price?->max);
-        self::assertSame('Mugs', $filters->categories[0]->value);
+        self::assertSame('Mugs', $filters->categories[0]);
         self::assertSame('s', $detail->selected[0]->id);
         self::assertFalse($detail->options[0]->values[0]->exists);
         self::assertSame('S', (new ProductOption('Size', [new OptionValue('S')]))->values[0]->label);

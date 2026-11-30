@@ -365,7 +365,7 @@ abstract class AbstractCommonCodec
         $values = [];
 
         foreach ($data as $key => $value) {
-            $values[(string) $key] = is_string($value) ? $value : throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, sprintf('"%s%s" must be a string.', $path, $key));
+            $values[(string) $key] = is_string($value) ? $value : throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, sprintf('"%s%s" must be a string.', $path, $key), null, null, [['path' => '/' . str_replace(['[', ']', '.'], ['/', '', '/'], $path . $key), 'content' => 'Expected a string.']]);
         }
 
         return new Attribution($values);

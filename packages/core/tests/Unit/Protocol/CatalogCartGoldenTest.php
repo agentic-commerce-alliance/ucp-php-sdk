@@ -41,6 +41,7 @@ use Ucp\Sdk\Domain\Common\Media;
 use Ucp\Sdk\Domain\Common\MediaPreview;
 use Ucp\Sdk\Domain\Common\MediaSource;
 use Ucp\Sdk\Domain\Common\Message;
+use Ucp\Sdk\Domain\Common\MessageType;
 use Ucp\Sdk\Domain\Common\Money;
 use Ucp\Sdk\Domain\Common\Policy;
 use Ucp\Sdk\Domain\Common\QuantityUnit;
@@ -48,7 +49,6 @@ use Ucp\Sdk\Domain\Common\Total;
 use Ucp\Sdk\Domain\Common\Unit;
 use Ucp\Sdk\Domain\Common\UnitPrice;
 use Ucp\Sdk\Domain\Http\HttpRequest;
-use Ucp\Sdk\Domain\Common\MessageType;
 use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
@@ -132,7 +132,9 @@ final class CatalogCartGoldenTest extends TestCase
 
         $product = WireJson::at(WireJson::object($searchJson), 'products', 0);
         self::assertIsArray($product);
-        self::assertCount(2, WireJson::at($product, 'variants') ?? []);
+        $variants = WireJson::at($product, 'variants');
+        self::assertIsArray($variants);
+        self::assertCount(2, $variants);
         self::assertSame(1500, WireJson::at($product, 'price_range', 'min', 'amount'));
         self::assertSame(1900, WireJson::at($product, 'price_range', 'max', 'amount'));
     }

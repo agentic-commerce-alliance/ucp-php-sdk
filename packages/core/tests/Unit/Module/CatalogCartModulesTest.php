@@ -6,6 +6,7 @@ namespace Ucp\Sdk\Tests\Unit\Module;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Ucp\Sdk\Config\ProtocolConfig;
 use Ucp\Sdk\Config\RuntimeConfig;
@@ -46,9 +47,9 @@ use Ucp\Sdk\Provider\DiscountProviderInterface;
 #[CoversClass(DiscountModule::class)]
 final class CatalogCartModulesTest extends TestCase
 {
-    private CartProviderInterface $carts;
+    private CartProviderInterface&MockObject $carts;
 
-    private DiscountProviderInterface $discounts;
+    private DiscountProviderInterface&MockObject $discounts;
 
     private Cart $cart;
 
@@ -126,6 +127,8 @@ final class CatalogCartModulesTest extends TestCase
         self::assertSame('PUT', $byName['update_cart']->httpMethod);
         self::assertTrue($byName['update_cart']->idempotent);
         self::assertSame('/carts/{id}/cancel', $byName['cancel_cart']->httpPath);
+        self::assertIsArray($byName['update_cart']->payloadSchema['properties']);
+        self::assertIsArray($byName['create_cart']->payloadSchema['properties']);
         self::assertArrayHasKey('id', $byName['update_cart']->payloadSchema['properties']);
         self::assertArrayNotHasKey('id', $byName['create_cart']->payloadSchema['properties']);
     }
