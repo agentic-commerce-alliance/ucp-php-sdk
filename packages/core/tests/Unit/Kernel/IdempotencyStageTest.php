@@ -1,0 +1,411 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ucp\Sdk\Tests\Unit\Kernel;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use Ucp\Sdk\Config\IdempotencyConfig;
+use Ucp\Sdk\Config\RuntimeConfig;
+use Ucp\Sdk\Domain\Http\HttpRequest;
+use Ucp\Sdk\Domain\Http\HttpResponse;
+use Ucp\Sdk\Domain\Http\TransportResponse;
+use Ucp\Sdk\Domain\Profile\PlatformProfile;
+use Ucp\Sdk\Enum\Transport;
+use Ucp\Sdk\Error\ProtocolErrorCode;
+use Ucp\Sdk\Error\UcpProtocolException;
+use Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface;
+use Ucp\Sdk\Kernel\Operation\OperationCall;
+use Ucp\Sdk\Kernel\Operation\OperationDefinition;
+use Ucp\Sdk\Kernel\Operation\OperationRegistry;
+use Ucp\Sdk\Kernel\Operation\TransportBindingInterface;
+use Ucp\Sdk\Kernel\Operation\UcpOperationBus;
+use Ucp\Sdk\Kernel\Pipeline\IdempotencyStage;
+use Ucp\Sdk\Kernel\Pipeline\OperationDispatchStage;
+use Ucp\Sdk\Kernel\Pipeline\StageOrder;
+use Ucp\Sdk\Kernel\RequestContext;
+use Ucp\Sdk\Kernel\ResponseEnvelopeAssembler;
+use Ucp\Sdk\Repository\IdempotencyRepositoryInterface;
+use Ucp\Sdk\Repository\Record\IdempotencyKey;
+use Ucp\Sdk\Repository\Record\IdempotencyRecord;
+use Ucp\Sdk\Service\SchemaValidatorInterface;
+
+#[CoversClass(IdempotencyStage::class)]
+#[CoversClass(StageOrder::class)]
+final class IdempotencyStageTest extends TestCase
+{
+    private InMemoryIdempotencyRepository $repository;
+
+    private IdempotencyStage $stage;
+
+    private string $operation = 'create_checkout';
+
+    private ?string $resourceId = null;
+
+    private int $executions = 0;
+
+    protected function setUp(): void
+    {
+        $this->repository = new InMemoryIdempotencyRepository();
+        $this->operation = 'create_checkout';
+        $this->resourceId = null;
+        $this->executions = 0;
+
+        $module = $this->createMock(CapabilityModuleInterface::class);
+        $module->method('capabilities')->willReturn([]);
+        $module->method('operations')->willReturn([
+            new OperationDefinition('create_checkout', 'dev.ucp.shopping.checkout', 'POST', '/checkout-sessions', idempotent: true),
+            new OperationDefinition('complete_checkout', 'dev.ucp.shopping.checkout', 'POST', '/checkout-sessions/{id}/complete', idempotent: true),
+            new OperationDefinition('get_checkout', 'dev.ucp.shopping.checkout', 'GET', '/checkout-sessions/{id}'),
+        ]);
+        $registry = new OperationRegistry([$module]);
+
+        $binding = $this->createMock(TransportBindingInterface::class);
+        $binding->method('transport')->willReturn(Transport::Rest);
+        $binding->method('resolve')->willReturnCallback(fn (): OperationCall => new OperationCall($this->operation, [], $this->resourceId));
+
+        $dispatch = new OperationDispatchStage(new UcpOperationBus($registry, $this->createMock(SchemaValidatorInterface::class), new ResponseEnvelopeAssembler()), [$binding]);
+        $this->stage = new IdempotencyStage($this->repository, $dispatch, $registry);
+    }
+
+    #[Test]
+    public function itRunsBeforeNegotiationAndDispatch(): void
+    {
+        self::assertSame(StageOrder::IDEMPOTENCY, $this->stage->order());
+        self::assertLessThan(StageOrder::NEGOTIATION, $this->stage->order());
+    }
+
+    #[Test]
+    public function aRetryOfTheSameRequestReplaysTheExactBytesOfTheFirstResponse(): void
+    {
+        $first = $this->process($this->context('key-1', '{"a":1}', 'https://agent-a.example/profile'), 201, '{"ucp":{"payment_handlers":{}},"items":[]}');
+        $second = $this->process($this->context('key-1', '{"a":1}', 'https://agent-a.example/profile'), 200, 'would be a different response');
+
+        self::assertSame('{"ucp":{"payment_handlers":{}},"items":[]}', $second->response->body);
+        self::assertSame($first->response->body, $second->response->body);
+        self::assertSame(201, $second->response->statusCode);
+        self::assertSame(1, $this->executions);
+    }
+
+    #[Test]
+    public function aReplayKeepsAnEmptyObjectAndAnEmptyListApart(): void
+    {
+        $this->process($this->context('key-2', '{}', 'https://agent-a.example/profile'), 200, '{"empty_object":{},"empty_list":[]}');
+        $replay = $this->process($this->context('key-2', '{}', 'https://agent-a.example/profile'), 200, 'unused');
+
+        self::assertStringContainsString('"empty_object":{}', $replay->response->body);
+        self::assertStringContainsString('"empty_list":[]', $replay->response->body);
+    }
+
+    #[Test]
+    public function anotherAgentUsingTheSameKeyNeverSeesTheFirstAgentsResponse(): void
+    {
+        $this->process($this->context('shared-key', '{"a":1}', 'https://agent-a.example/profile'), 200, '{"secret":"for agent a"}');
+        $b = $this->process($this->context('shared-key', '{"a":1}', 'https://agent-b.example/profile'), 200, '{"own":"for agent b"}');
+
+        self::assertSame('{"own":"for agent b"}', $b->response->body);
+        self::assertSame(2, $this->executions);
+    }
+
+    #[Test]
+    public function theSameAgentMayReuseAKeyOnADifferentOperation(): void
+    {
+        $this->process($this->context('key-3', '{"a":1}', 'https://agent-a.example/profile'), 200, '{"op":"create"}');
+
+        $this->operation = 'complete_checkout';
+        $this->resourceId = 'chk_1';
+        $other = $this->process($this->context('key-3', '{"a":1}', 'https://agent-a.example/profile'), 200, '{"op":"complete"}');
+
+        self::assertSame('{"op":"complete"}', $other->response->body);
+        self::assertSame(2, $this->executions);
+    }
+
+    #[Test]
+    public function theSameKeyOnTheSameOperationForAnotherResourceIsAFreshRequest(): void
+    {
+        $this->operation = 'complete_checkout';
+        $this->resourceId = 'chk_1';
+        $this->process($this->context('key-4', '{}', 'https://agent-a.example/profile'), 200, '{"id":"chk_1"}');
+
+        $this->resourceId = 'chk_2';
+        $other = $this->process($this->context('key-4', '{}', 'https://agent-a.example/profile'), 200, '{"id":"chk_2"}');
+
+        self::assertSame('{"id":"chk_2"}', $other->response->body);
+    }
+
+    #[Test]
+    public function aDifferentBodyUnderTheSameKeyIsAConflict(): void
+    {
+        $this->process($this->context('key-5', '{"a":1}', 'https://agent-a.example/profile'), 200, '{}');
+
+        $this->expectConflict();
+        $this->process($this->context('key-5', '{"a":2}', 'https://agent-a.example/profile'), 200, '{}');
+    }
+
+    #[Test]
+    public function aServerErrorIsNeverStoredSoTheRetryRunsAgain(): void
+    {
+        $this->process($this->context('key-6', '{}', 'https://agent-a.example/profile'), 503, '{"error":"down"}');
+        $retry = $this->process($this->context('key-6', '{}', 'https://agent-a.example/profile'), 200, '{"ok":true}');
+
+        self::assertSame('{"ok":true}', $retry->response->body);
+        self::assertSame(2, $this->executions);
+    }
+
+    #[Test]
+    public function aClientErrorResponseIsStoredAndReplayed(): void
+    {
+        $this->process($this->context('key-7', '{}', 'https://agent-a.example/profile'), 422, '{"error":"bad"}');
+        $replay = $this->process($this->context('key-7', '{}', 'https://agent-a.example/profile'), 200, '{"ok":true}');
+
+        self::assertSame(422, $replay->response->statusCode);
+        self::assertSame('{"error":"bad"}', $replay->response->body);
+    }
+
+    #[Test]
+    public function aThrownExceptionReleasesTheClaimAndIsNotReplayed(): void
+    {
+        $context = $this->context('key-8', '{}', 'https://agent-a.example/profile');
+
+        try {
+            $this->stage->process($context, static function (): never {
+                throw new UcpProtocolException(ProtocolErrorCode::NotFound);
+            });
+            self::fail('Expected the exception to propagate.');
+        } catch (UcpProtocolException $exception) {
+            self::assertSame(ProtocolErrorCode::NotFound, $exception->errorCode);
+        }
+
+        self::assertSame([], $this->repository->records);
+        self::assertSame('{"ok":true}', $this->process($context, 200, '{"ok":true}')->response->body);
+    }
+
+    #[Test]
+    public function aRetryWhileTheFirstRequestIsStillRunningIsAConflict(): void
+    {
+        $context = $this->context('key-9', '{}', 'https://agent-a.example/profile');
+        $nested = null;
+
+        $this->stage->process($context, function () use ($context, &$nested): TransportResponse {
+            try {
+                $this->stage->process($context, fn (): TransportResponse => $this->respond(200, '{}'));
+            } catch (UcpProtocolException $exception) {
+                $nested = $exception;
+            }
+
+            return $this->respond(200, '{}');
+        });
+
+        self::assertInstanceOf(UcpProtocolException::class, $nested);
+        self::assertSame(ProtocolErrorCode::IdempotencyConflict, $nested->errorCode);
+        self::assertStringContainsString('still being processed', $nested->getMessage());
+    }
+
+    #[Test]
+    public function aResponseTooLargeToKeepCannotBeReplayedAndSaysSo(): void
+    {
+        $config = RuntimeConfig::builder('https://shop.example')->withIdempotency(new IdempotencyConfig(maxStoredResponseBytes: 8))->build();
+        $this->process($this->context('key-10', '{}', 'https://agent-a.example/profile', $config), 200, '{"too":"large to keep"}');
+
+        try {
+            $this->process($this->context('key-10', '{}', 'https://agent-a.example/profile', $config), 200, '{}');
+            self::fail('Expected a conflict.');
+        } catch (UcpProtocolException $exception) {
+            self::assertSame(ProtocolErrorCode::IdempotencyConflict, $exception->errorCode);
+            self::assertStringContainsString('too large', $exception->getMessage());
+        }
+
+        self::assertSame(1, $this->executions);
+    }
+
+    #[Test]
+    public function aMissingKeyIsRefusedWhenTheConfigurationRequiresOne(): void
+    {
+        $config = RuntimeConfig::builder('https://shop.example')->withIdempotency(new IdempotencyConfig(required: true))->build();
+
+        try {
+            $this->process($this->context(null, '{}', 'https://agent-a.example/profile', $config), 200, '{}');
+            self::fail('Expected a refusal.');
+        } catch (UcpProtocolException $exception) {
+            self::assertSame(ProtocolErrorCode::InvalidRequest, $exception->errorCode);
+        }
+    }
+
+    #[Test]
+    public function aMissingKeyJustRunsTheOperationWhenNoneIsRequired(): void
+    {
+        $this->process($this->context(null, '{}', 'https://agent-a.example/profile'), 200, '{}');
+        $this->process($this->context(null, '{}', 'https://agent-a.example/profile'), 200, '{}');
+
+        self::assertSame(2, $this->executions);
+        self::assertSame([], $this->repository->records);
+    }
+
+    #[Test]
+    public function aKeyOver255CharactersIsRefused(): void
+    {
+        $this->expectException(UcpProtocolException::class);
+        $this->process($this->context(str_repeat('k', 256), '{}', 'https://agent-a.example/profile'), 200, '{}');
+    }
+
+    #[Test]
+    public function anOperationThatIsNotIdempotentIsNotTracked(): void
+    {
+        $this->operation = 'get_checkout';
+        $this->resourceId = 'chk_1';
+
+        $this->process($this->context('key-11', '', 'https://agent-a.example/profile'), 200, '{}');
+        $this->process($this->context('key-11', '', 'https://agent-a.example/profile'), 200, '{}');
+
+        self::assertSame(2, $this->executions);
+        self::assertSame([], $this->repository->records);
+    }
+
+    #[Test]
+    public function aKeyCarriedAsAnAttributeCountsLikeTheHeader(): void
+    {
+        $context = $this->context(null, '{}', 'https://agent-a.example/profile')->withAttribute(RequestContext::ATTR_IDEMPOTENCY_KEY, 'from-meta');
+        $this->process($context, 200, '{"n":1}');
+
+        self::assertSame('{"n":1}', $this->process($context, 200, '{"n":2}')->response->body);
+    }
+
+    #[Test]
+    public function aRequestWithoutAPlatformProfileIsScopedToAnAnonymousCaller(): void
+    {
+        $this->process($this->context('key-12', '{}', null), 200, '{"anon":true}');
+
+        self::assertSame(hash('sha256', 'anonymous'), array_values($this->repository->records)[0]->key->agentProfileHash);
+    }
+
+    #[Test]
+    public function theStoredScopeIsAHashOfTheProfileUriNeverTheUriItself(): void
+    {
+        $this->process($this->context('key-13', '{}', 'https://agent-a.example/profile'), 200, '{}');
+
+        self::assertSame(hash('sha256', 'https://agent-a.example/profile'), array_values($this->repository->records)[0]->key->agentProfileHash);
+    }
+
+    #[Test]
+    public function aStorageFailureFailsClosedWith503(): void
+    {
+        $this->repository->failing = true;
+
+        try {
+            $this->process($this->context('key-14', '{}', 'https://agent-a.example/profile'), 200, '{}');
+            self::fail('Expected a 503.');
+        } catch (UcpProtocolException $exception) {
+            self::assertSame(ProtocolErrorCode::ServiceUnavailable, $exception->errorCode);
+        }
+
+        self::assertSame(0, $this->executions);
+    }
+
+    #[Test]
+    public function aFailureToSaveTheResponseDoesNotFailTheRequest(): void
+    {
+        $this->repository->failOnSave = true;
+
+        $response = $this->process($this->context('key-15', '{}', 'https://agent-a.example/profile'), 200, '{"done":true}');
+
+        self::assertSame('{"done":true}', $response->response->body);
+        self::assertSame([], $this->repository->records);
+    }
+
+    private function process(RequestContext $context, int $status, string $body): TransportResponse
+    {
+        return $this->stage->process($context, function () use ($status, $body): TransportResponse {
+            ++$this->executions;
+
+            return $this->respond($status, $body);
+        });
+    }
+
+    private function respond(int $status, string $body): TransportResponse
+    {
+        return new TransportResponse(Transport::Rest, new HttpResponse($status, ['Content-Type' => 'application/json'], $body));
+    }
+
+    private function context(?string $key, string $body, ?string $profileUri, ?RuntimeConfig $config = null): RequestContext
+    {
+        $context = new RequestContext(
+            Transport::Rest,
+            new HttpRequest('POST', 'https://shop.example/ucp/checkout-sessions', $key !== null ? ['Idempotency-Key' => $key] : [], [], $body),
+            $config ?? RuntimeConfig::builder('https://shop.example')->build(),
+            'req-1',
+        );
+
+        return $profileUri !== null ? $context->withAttribute(RequestContext::ATTR_PLATFORM_PROFILE, new PlatformProfile($profileUri, '2026-08-25')) : $context;
+    }
+
+    private function expectConflict(): void
+    {
+        $this->expectExceptionObject(new UcpProtocolException(ProtocolErrorCode::IdempotencyConflict));
+    }
+}
+
+/**
+ * Smaller than mock callbacks for the five repository methods the stage drives.
+ */
+final class InMemoryIdempotencyRepository implements IdempotencyRepositoryInterface
+{
+    /** @var array<string, IdempotencyRecord> */
+    public array $records = [];
+
+    public bool $failing = false;
+
+    public bool $failOnSave = false;
+
+    public function claimPending(IdempotencyKey $key, string $fingerprint, ?string $tenantId = null): bool
+    {
+        $this->guard();
+        $id = $this->id($key);
+
+        if (isset($this->records[$id])) {
+            return false;
+        }
+
+        $this->records[$id] = new IdempotencyRecord($key, $fingerprint, \Ucp\Sdk\Repository\Record\IdempotencyStatus::InFlight);
+
+        return true;
+    }
+
+    public function find(IdempotencyKey $key, ?string $tenantId = null): ?IdempotencyRecord
+    {
+        $this->guard();
+
+        return $this->records[$this->id($key)] ?? null;
+    }
+
+    public function save(IdempotencyRecord $record, ?string $tenantId = null): void
+    {
+        if ($this->failOnSave) {
+            throw new \RuntimeException('disk full');
+        }
+
+        $this->records[$this->id($record->key)] = $record;
+    }
+
+    public function delete(IdempotencyKey $key, ?string $tenantId = null): void
+    {
+        unset($this->records[$this->id($key)]);
+    }
+
+    public function purgeExpired(int $olderThanUnixTimestamp): void
+    {
+    }
+
+    private function guard(): void
+    {
+        if ($this->failing) {
+            throw new \RuntimeException('database down');
+        }
+    }
+
+    private function id(IdempotencyKey $key): string
+    {
+        return $key->agentProfileHash . '|' . $key->operation . '|' . $key->key;
+    }
+}
