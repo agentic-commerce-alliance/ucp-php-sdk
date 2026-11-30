@@ -44,7 +44,10 @@ abstract class AbstractCartCodec implements WireEncoderInterface, WireDecoderInt
     public function decode(OperationDefinition $operation, array $payload): object
     {
         if (! in_array($operation->name, self::BODY, true)) {
-            throw new \LogicException(sprintf('"%s" has no request body to decode.', $operation->name));
+            // `supports()` answers for the encoder too, so the bus also asks about the operations
+            // that have no body (get and cancel). They carry nothing to decode: the module reads
+            // the cart id from the call, so an empty command stands in.
+            return new \stdClass();
         }
 
         $lineItems = [];
