@@ -142,9 +142,8 @@ Two defaults need attention:
 - `storage.dsn` now defaults to an in-memory SQLite database, which loses all state between
   processes. Set a persistent DSN, or point `storage.connection_service` at an existing DBAL
   connection.
-- `storage.encryption_secret` defaults to the placeholder
-  `ucp-dev-encryption-secret-change-in-production`. Set a real secret in every deployed
-  environment.
+- `storage.encryption_secret` falls back to `%kernel.secret%` when unset, as 0.0.10 did. An
+  empty secret makes the encryptor throw instead of falling back to a built-in value.
 
 Enabling `mcp` in `transport.enabled` still requires `transport.endpoints.mcp`.
 
@@ -238,8 +237,8 @@ Stored secrets are also sealed with a new key:
 
 - 0.0.10 encrypted private keys with `DefaultPrivateKeyEncryptor`, derived from `%kernel.secret%`.
 - 1.0.0 encrypts private keys, OAuth refresh tokens, and stored idempotent response bodies with
-  `DefaultSecretEncryptor`, derived from `ucp_sdk.storage.encryption_secret` with a different HKDF
-  context.
+  `DefaultSecretEncryptor`, derived from `ucp_sdk.storage.encryption_secret` (or `%kernel.secret%`
+  when it is unset) with a different HKDF context.
 
 v1 cannot decrypt anything 0.0.10 wrote.
 
@@ -250,7 +249,8 @@ v1 cannot read. The migration therefore recreates them rather than converting ro
 
 1. Back up the database.
 2. Drop or rename every `ucp_*` table listed above.
-3. Set `ucp_sdk.storage.encryption_secret` to a real secret.
+3. Set `ucp_sdk.storage.encryption_secret` to a real secret, or leave it unset to use
+   `%kernel.secret%`.
 4. Run `bin/console ucp:storage:bootstrap`, or call `SchemaBootstrapper::ensureSchema()` from your
    install or update lifecycle.
 5. Generate a signing key with `bin/console ucp:signing-keys:generate`. The new key has a new public
