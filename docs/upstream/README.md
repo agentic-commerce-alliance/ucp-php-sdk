@@ -13,6 +13,7 @@ findings from the same failing suite.
 | [conformance-suite-defects.md](conformance-suite-defects.md) | `Universal-Commerce-Protocol/conformance` | **filed** — [#101](https://github.com/Universal-Commerce-Protocol/conformance/issues/101), [#102](https://github.com/Universal-Commerce-Protocol/conformance/issues/102), [#103](https://github.com/Universal-Commerce-Protocol/conformance/issues/103) |
 | [spec-request-time-validation.md](spec-request-time-validation.md) | `Universal-Commerce-Protocol/ucp` | **filed** — [#805](https://github.com/Universal-Commerce-Protocol/ucp/issues/805) |
 | [conformance-suite-protocol-version.md](conformance-suite-protocol-version.md) | `Universal-Commerce-Protocol/conformance` | **filed** — [#104](https://github.com/Universal-Commerce-Protocol/conformance/issues/104); 0.5.0 works, patch `0004` |
+| [conformance-agent/0001-embedded-binding-without-endpoint.patch](conformance-agent/0001-embedded-binding-without-endpoint.patch) | `shopware/ucp-conformance-agent` | **proposed** — [#8](https://github.com/shopware/ucp-conformance-agent/pull/8), fixes [#7](https://github.com/shopware/ucp-conformance-agent/issues/7); awaiting review |
 
 Seven `.patch` files are the proposed fixes for the conformance suite. `scripts/run-conformance.sh`
 applies all of them to the pinned checkout, so the lane measures this SDK rather than the state of
@@ -29,6 +30,13 @@ UCP_CONFORMANCE_NO_CHECKOUT=1 ./scripts/run-conformance.sh
 
 `UCP_CONFORMANCE_NO_CHECKOUT` stops the runner resetting the checkout to the pinned commit,
 which would otherwise discard them.
+
+`conformance-agent/` holds the same kind of patch for `shopware/ucp-conformance-agent`, applied by
+`scripts/run-conformance-agent.sh` to the checkout pinned in `.conformance-agent-version`. Without
+`0001` the agent crashes with `KeyError: 'endpoint'` on the merchant's `embedded` binding, which
+carries no endpoint in either release. Decision P3 wants a released tag in that pin; until #8 is
+merged and released, the pin is the commit the patch was written against. A patch that stops
+applying fails the run, so the pin cannot move silently past it.
 
 ## Keeping this honest
 
