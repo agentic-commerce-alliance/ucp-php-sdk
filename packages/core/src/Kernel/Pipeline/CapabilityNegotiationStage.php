@@ -41,7 +41,7 @@ final class CapabilityNegotiationStage implements PipelineStageInterface
 
     public function process(RequestContext $context, \Closure $next): TransportResponse
     {
-        $call = $this->dispatch->binding($context->transport)?->resolve($context);
+        $call = $this->dispatch->resolve($context);
         $definition = $call !== null ? $this->operations->get($call->operation) : null;
 
         if ($definition === null) {

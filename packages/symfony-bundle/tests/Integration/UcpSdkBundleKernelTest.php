@@ -241,6 +241,59 @@ final class UcpSdkBundleKernelTest extends TestCase
         self::assertSame('cart_1', $okBody['result']['parts'][0]['data']['a2a.ucp.response']['id']);
     }
 
+    /**
+     * Through the whole kernel, not the dispatch stage alone: the negotiation and idempotency
+     * stages run first, and resolving the message there refused it before dispatch could answer.
+     */
+    #[Test]
+    public function a2aTextOnlyMessageSendIsAnsweredThroughTheWholeKernel(): void
+    {
+        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
+        $kernel = $this->bootKernel(['agent_public_jwk' => (new DefaultSigningKeyManager())->toPublicKey($agentKey)->toJwk()]);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $rpcBody = json_encode([
+            'jsonrpc' => '2.0',
+            'id' => 'req-7',
+            'method' => 'message/send',
+            'params' => ['message' => [
+                'role' => 'user',
+                'kind' => 'message',
+                'messageId' => 'm-2',
+                'contextId' => 'c-2',
+                'parts' => [['kind' => 'text', 'text' => 'jacket']],
+            ]],
+        ], \JSON_THROW_ON_ERROR);
+        $a2aRequest = new HttpRequest(
+            'POST',
+            'https://shop.example/ucp/a2a',
+            [
+                'content-type' => 'application/json',
+                'ucp-agent' => 'profile="https://agent.example/.well-known/ucp"',
+                'x-a2a-extensions' => 'https://ucp.dev/2026-08-25/specification/reference',
+            ],
+            [],
+            $rpcBody,
+        );
+        $server = ['CONTENT_TYPE' => 'application/json'];
+        foreach (array_merge($a2aRequest->headers, (new Rfc9421RequestSigner(new SystemClock()))->sign($a2aRequest, $agentKey)) as $name => $value) {
+            $server['HTTP_' . strtoupper(str_replace('-', '_', $name))] = $value;
+        }
+
+        $response = $kernel->handle(Request::create('https://shop.example/ucp/a2a', 'POST', [], [], [], $server, $rpcBody));
+
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+        $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($body);
+        self::assertSame('req-7', $body['id']);
+        self::assertArrayNotHasKey('error', $body);
+        self::assertIsArray($body['result']);
+        self::assertSame('agent', $body['result']['role']);
+        self::assertIsArray($body['result']['parts']);
+        self::assertIsArray($body['result']['parts'][0]);
+        self::assertSame('text', $body['result']['parts'][0]['kind']);
+    }
+
     #[Test]
     public function embeddedAlwaysSetsCspFrameAncestorsWithoutXFrameOptionsAndEnforcesCors(): void
     {
