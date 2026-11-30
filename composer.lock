@@ -2976,10 +2976,11 @@
             "dist": {
                 "type": "path",
                 "url": "packages/symfony-bundle",
-                "reference": "2a4807eb4744b4b5448400c3802f003ab417c4c5"
+                "reference": "c4196cf7d75b90023850edfb7b0f5ed5946b1f23"
             },
             "require": {
                 "doctrine/dbal": "^3.7 || ^4.0",
+                "ext-ctype": "*",
                 "ext-openssl": "*",
                 "opis/json-schema": "^2.3",
                 "php": "^8.2",

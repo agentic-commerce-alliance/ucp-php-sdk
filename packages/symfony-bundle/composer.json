@@ -5,6 +5,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.2",
+        "ext-ctype": "*",
         "ext-openssl": "*",
         "doctrine/dbal": "^3.7 || ^4.0",
         "opis/json-schema": "^2.3",
