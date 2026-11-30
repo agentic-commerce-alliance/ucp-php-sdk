@@ -5,5 +5,7 @@ parameters:
         - packages/core/tests
         - packages/symfony-bundle/src
         - packages/symfony-bundle/tests
+        - examples/merchant-symfony-app/src
+        - examples/bootstrap-symfony-app/src
     tmpDir: var/phpstan
     treatPhpDocTypesAsCertain: true

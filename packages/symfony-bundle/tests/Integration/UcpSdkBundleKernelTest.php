@@ -165,7 +165,7 @@ final class UcpSdkBundleKernelTest extends TestCase
         self::assertIsArray($card['capabilities']);
         self::assertIsArray($card['capabilities']['extensions']);
         self::assertIsArray($card['capabilities']['extensions'][0]);
-        self::assertSame('https://ucp.dev/specification/reference?v=2026-08-25', $card['capabilities']['extensions'][0]['uri']);
+        self::assertSame('https://ucp.dev/2026-08-25/specification/reference', $card['capabilities']['extensions'][0]['uri']);
 
         $rpcBody = json_encode([
             'jsonrpc' => '2.0',
@@ -216,7 +216,7 @@ final class UcpSdkBundleKernelTest extends TestCase
             [
                 'content-type' => 'application/json',
                 'ucp-agent' => 'profile="https://agent.example/.well-known/ucp"',
-                'x-a2a-extensions' => 'https://ucp.dev/specification/reference?v=2026-08-25',
+                'x-a2a-extensions' => 'https://ucp.dev/2026-08-25/specification/reference',
             ],
             [],
             $rpcBody,
