@@ -25,7 +25,7 @@ tag.
 ## What You Usually Do Not Need To Implement
 
 - You do not need to touch the wire codecs in `Ucp\Sdk\Protocol\Version\*`.
-- You do not need to replace `PublicRequestUriResolverInterface` unless your host derives its public request URI from something other than the `Forwarded`/`X-Forwarded-*` headers and `protocol.base_uri`.
+- You do not need to replace `PublicRequestUriResolverInterface` unless your host derives its public request URI from something other than Symfony's request and `protocol.base_uri`. Behind a reverse proxy, configure `framework.trusted_proxies` and `framework.trusted_headers` (including `x-forwarded-prefix` when the proxy strips a path prefix): the default resolver honours forwarded headers only from a proxy Symfony trusts, because they decide the `@target-uri` a signature is checked against.
 - You do not need to replace repository interfaces if the default Symfony DBAL storage is enough.
 - You do not need to create a platform-specific storage layer on day one just because the interfaces exist.
 

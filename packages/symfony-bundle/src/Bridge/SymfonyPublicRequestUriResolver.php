@@ -10,9 +10,13 @@ use Ucp\Sdk\Domain\Http\HttpRequest;
 use Ucp\Sdk\Service\PublicRequestUriResolverInterface;
 
 /**
- * Resolves the public URI a peer signed against, honouring reverse-proxy headers
- * (`Forwarded`, `X-Forwarded-Proto`, `X-Forwarded-Host`, `X-Forwarded-Port`, `X-Forwarded-Prefix`)
- * and configured `RuntimeConfig::$protocol->baseUri` rather than Symfony's internal `$request->getUri()` (#213).
+ * Resolves the public URI a peer signed against.
+ *
+ * Proxy headers count only when Symfony trusts the proxy that sent them: {@see rawRequestUri()} takes
+ * scheme, host, port and `X-Forwarded-Prefix` from Symfony's trusted-proxy-aware getters, so a host
+ * behind a reverse proxy configures `framework.trusted_proxies` and `framework.trusted_headers`. This
+ * resolver reads no forwarded header itself; it only adds the path of the configured
+ * `RuntimeConfig::$protocol->baseUri` when the request path lacks it (#213).
  */
 final readonly class SymfonyPublicRequestUriResolver implements PublicRequestUriResolverInterface
 {
@@ -24,19 +28,15 @@ final readonly class SymfonyPublicRequestUriResolver implements PublicRequestUri
     public function resolve(HttpRequest $request): string
     {
         [$scheme, $host, $port, $path, $query] = $this->parseBaseUri($request->absoluteUri);
-        $headers = array_change_key_case($request->headers, \CASE_LOWER);
-        $forwarded = $this->parseForwarded($headers['forwarded'] ?? null);
-
-        $scheme = strtolower($forwarded['proto'] ?? $this->firstHeaderValue($headers['x-forwarded-proto'] ?? null) ?? $scheme);
-        [$host, $port] = $this->resolveHostAndPort($host, $port, $forwarded, $headers);
-        $path = $this->applyPathPrefix($path, $this->firstHeaderValue($headers['x-forwarded-prefix'] ?? null));
+        $path = self::prefixed($path, $this->configuredBasePath());
 
         return sprintf('%s://%s%s%s%s', $scheme, $host, $this->formatPort($scheme, $port), $path, $query);
     }
 
     /**
-     * Builds the raw absolute URI from a Symfony {@see Request} using the original `REQUEST_URI`
-     * server parameter so host-rewritten path prefixes survive untouched.
+     * Builds the absolute URI from a Symfony {@see Request} using the original `REQUEST_URI`
+     * server parameter so host-rewritten path prefixes survive untouched. Scheme, host, port and a
+     * forwarded path prefix come from a proxy only when Symfony trusts it for that header.
      */
     public static function rawRequestUri(Request $request): string
     {
@@ -49,13 +49,44 @@ final readonly class SymfonyPublicRequestUriResolver implements PublicRequestUri
                 return $rawUri;
             }
 
-            return $scheme . '://' . $host . '/' . ltrim($rawUri, '/');
+            return $scheme . '://' . $host . self::prefixed('/' . ltrim($rawUri, '/'), self::trustedPrefix($request));
         }
 
         $query = $request->server->get('QUERY_STRING');
         $suffix = is_string($query) && $query !== '' ? '?' . $query : '';
 
+        // getBaseUrl() already carries a trusted X-Forwarded-Prefix.
         return $scheme . '://' . $host . $request->getBaseUrl() . $request->getPathInfo() . $suffix;
+    }
+
+    /**
+     * The `X-Forwarded-Prefix` Symfony itself would honour in `getBaseUrl()`: only from a trusted
+     * proxy, and only when that header is in the trusted header set.
+     */
+    private static function trustedPrefix(Request $request): ?string
+    {
+        if ((Request::getTrustedHeaderSet() & Request::HEADER_X_FORWARDED_PREFIX) === 0 || ! $request->isFromTrustedProxy()) {
+            return null;
+        }
+
+        $header = $request->headers->get('X-Forwarded-Prefix');
+
+        return $header === null ? null : trim(explode(',', $header, 2)[0]);
+    }
+
+    private static function prefixed(string $path, ?string $prefix): string
+    {
+        if ($prefix === null || $prefix === '') {
+            return $path;
+        }
+
+        $normalized = '/' . trim($prefix, '/');
+
+        if ($normalized === '/' || $path === $normalized || str_starts_with($path, $normalized . '/')) {
+            return $path;
+        }
+
+        return $normalized . '/' . ltrim($path, '/');
     }
 
     /**
@@ -78,46 +109,6 @@ final readonly class SymfonyPublicRequestUriResolver implements PublicRequestUri
         return [$scheme, $host, $port, $path, $query];
     }
 
-    /**
-     * @param array{proto?: string, host?: string} $forwarded
-     * @param array<string, string>                $headers
-     *
-     * @return array{0: string, 1: int|null}
-     */
-    private function resolveHostAndPort(string $host, ?int $port, array $forwarded, array $headers): array
-    {
-        $hostHeader = $forwarded['host'] ?? $this->firstHeaderValue($headers['x-forwarded-host'] ?? null);
-
-        if ($hostHeader !== null && $hostHeader !== '') {
-            [$host, $port] = $this->splitHostPort($hostHeader);
-        }
-
-        $forwardedPort = $this->firstHeaderValue($headers['x-forwarded-port'] ?? null);
-
-        if ($forwardedPort !== null && ctype_digit($forwardedPort)) {
-            $port = (int) $forwardedPort;
-        }
-
-        return [$host, $port];
-    }
-
-    private function applyPathPrefix(string $path, ?string $headerPrefix): string
-    {
-        $prefix = $headerPrefix ?? $this->configuredBasePath();
-
-        if ($prefix === null || $prefix === '') {
-            return $path;
-        }
-
-        $normalized = '/' . trim($prefix, '/');
-
-        if ($normalized === '/' || $path === $normalized || str_starts_with($path, $normalized . '/')) {
-            return $path;
-        }
-
-        return $normalized . '/' . ltrim($path, '/');
-    }
-
     private function configuredBasePath(): ?string
     {
         if ($this->config === null || $this->config->protocol->baseUri === '') {
@@ -127,67 +118,6 @@ final readonly class SymfonyPublicRequestUriResolver implements PublicRequestUri
         $basePath = parse_url($this->config->protocol->baseUri, \PHP_URL_PATH);
 
         return is_string($basePath) && $basePath !== '' ? $basePath : null;
-    }
-
-    /**
-     * @return array{proto?: string, host?: string}
-     */
-    private function parseForwarded(?string $header): array
-    {
-        if ($header === null || trim($header) === '') {
-            return [];
-        }
-
-        $first = trim(explode(',', $header, 2)[0]);
-        $result = [];
-
-        foreach (explode(';', $first) as $part) {
-            $segments = explode('=', trim($part), 2);
-
-            if (count($segments) !== 2) {
-                continue;
-            }
-
-            $key = strtolower(trim($segments[0]));
-            $value = trim($segments[1], " \t\"");
-
-            if (($key === 'proto' || $key === 'host') && $value !== '') {
-                $result[$key] = $value;
-            }
-        }
-
-        return $result;
-    }
-
-    private function firstHeaderValue(?string $header): ?string
-    {
-        if ($header === null || trim($header) === '') {
-            return null;
-        }
-
-        return trim(explode(',', $header, 2)[0]);
-    }
-
-    /**
-     * @return array{0: string, 1: int|null}
-     */
-    private function splitHostPort(string $authority): array
-    {
-        if (str_starts_with($authority, '[')) {
-            if (preg_match('/^(\[[^\]]+\])(?::(\d+))?$/', $authority, $matches) === 1) {
-                return [$matches[1], isset($matches[2]) ? (int) $matches[2] : null];
-            }
-
-            return [$authority, null];
-        }
-
-        $parts = explode(':', $authority, 2);
-
-        if (count($parts) === 2 && ctype_digit($parts[1])) {
-            return [$parts[0], (int) $parts[1]];
-        }
-
-        return [$authority, null];
     }
 
     private function formatPort(string $scheme, ?int $port): string

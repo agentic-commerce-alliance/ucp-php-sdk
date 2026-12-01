@@ -19,74 +19,79 @@ use Ucp\Sdk\Symfony\Bridge\SymfonyPublicRequestUriResolver;
 #[CoversClass(OriginMatcher::class)]
 final class SymfonyPublicRequestUriResolverTest extends TestCase
 {
-    #[Test]
-    public function itReconstructsHostRewrittenPublicUriFromProxyHeadersAndRawRequestUri(): void
+    private const FORWARDED = Request::HEADER_X_FORWARDED_PROTO | Request::HEADER_X_FORWARDED_HOST | Request::HEADER_X_FORWARDED_PORT;
+
+    protected function tearDown(): void
     {
-        $symfonyRequest = Request::create(
-            'http://internal.local/ucp/v1/carts?currency=EUR',
-            'POST',
-            [],
-            [],
-            [],
-            [
-                'HTTP_X_FORWARDED_PROTO' => 'https',
-                'HTTP_X_FORWARDED_HOST' => 'shop.example',
-                'HTTP_X_FORWARDED_PORT' => '443',
-            ],
-            '{"line_items":[]}',
-        );
-        $symfonyRequest->server->set('REQUEST_URI', '/de/ucp/v1/carts?currency=EUR');
+        // Trusted proxies are process-wide. With none trusted, the header set is never read.
+        Request::setTrustedProxies([], 0);
+    }
+
+    #[Test]
+    public function aTrustedProxyRewritesSchemeHostAndPrefix(): void
+    {
+        // Request::create() sets REMOTE_ADDR to 127.0.0.1.
+        Request::setTrustedProxies(['127.0.0.1'], self::FORWARDED | Request::HEADER_X_FORWARDED_PREFIX);
+        $symfonyRequest = $this->proxiedRequest('/ucp/v1/carts?currency=EUR');
 
         $sdkRequest = SymfonyHttpBridge::toSdkRequest($symfonyRequest);
-        $resolver = new SymfonyPublicRequestUriResolver();
 
-        self::assertSame('https://shop.example/de/ucp/v1/carts?currency=EUR', $resolver->resolve($sdkRequest));
+        self::assertSame('https://shop.example/de/ucp/v1/carts?currency=EUR', (new SymfonyPublicRequestUriResolver())->resolve($sdkRequest));
     }
 
     #[Test]
-    public function itAppliesForwardedHeaderAndPrefixFromConfig(): void
+    public function forwardedHeadersFromAnUntrustedClientAreIgnored(): void
     {
-        $config = RuntimeConfig::builder('https://shop.example/de')->build();
-        $resolver = new SymfonyPublicRequestUriResolver($config);
-        $request = new HttpRequest(
-            'GET',
-            'http://backend:8080/ucp/v1/carts/c1',
-            ['Forwarded' => 'proto=https;host="shop.example:8443"'],
-        );
+        $symfonyRequest = $this->proxiedRequest('/ucp/v1/carts?currency=EUR');
 
-        self::assertSame('https://shop.example:8443/de/ucp/v1/carts/c1', $resolver->resolve($request));
+        $sdkRequest = SymfonyHttpBridge::toSdkRequest($symfonyRequest);
+
+        self::assertSame('http://internal.local/ucp/v1/carts?currency=EUR', (new SymfonyPublicRequestUriResolver())->resolve($sdkRequest));
     }
 
     #[Test]
-    public function itDoesNotRepeatAPrefixThePathAlreadyCarries(): void
+    public function aTrustedProxyAddsNoPrefixUnlessThePrefixHeaderIsTrusted(): void
     {
-        $request = new HttpRequest('GET', 'http://backend/de/ucp/v1/carts/c1', ['X-Forwarded-Prefix' => '/de/']);
+        Request::setTrustedProxies(['127.0.0.1'], self::FORWARDED);
 
-        self::assertSame('http://backend/de/ucp/v1/carts/c1', (new SymfonyPublicRequestUriResolver())->resolve($request));
+        self::assertSame('https://shop.example/ucp/v1/carts', SymfonyPublicRequestUriResolver::rawRequestUri($this->proxiedRequest('/ucp/v1/carts')));
     }
 
     #[Test]
-    public function itIgnoresForwardedPairsWithoutAValue(): void
+    public function aHostRewrittenPathKeepsItsPrefixOnce(): void
     {
-        $request = new HttpRequest('GET', 'http://backend/ucp/v1/carts/c1', ['Forwarded' => 'for;proto=https;host=shop.example']);
+        Request::setTrustedProxies(['127.0.0.1'], self::FORWARDED | Request::HEADER_X_FORWARDED_PREFIX);
 
-        self::assertSame('https://shop.example/ucp/v1/carts/c1', (new SymfonyPublicRequestUriResolver())->resolve($request));
+        self::assertSame('https://shop.example/de/ucp/v1/carts', SymfonyPublicRequestUriResolver::rawRequestUri($this->proxiedRequest('/de/ucp/v1/carts')));
     }
 
     #[Test]
-    public function itKeepsTheBracketsAndPortOfAForwardedIpv6Host(): void
+    public function theResolverReadsNoForwardedHeaderItself(): void
     {
-        $request = new HttpRequest('GET', 'http://backend/ucp/v1/carts/c1', ['X-Forwarded-Proto' => 'https', 'X-Forwarded-Host' => '[2001:db8::1]:8443']);
+        $request = new HttpRequest('GET', 'http://backend:8080/ucp/v1/carts/c1', [
+            'Forwarded' => 'proto=https;host="evil.example"',
+            'X-Forwarded-Proto' => 'https',
+            'X-Forwarded-Host' => 'evil.example',
+            'X-Forwarded-Prefix' => '/evil',
+        ]);
 
-        self::assertSame('https://[2001:db8::1]:8443/ucp/v1/carts/c1', (new SymfonyPublicRequestUriResolver())->resolve($request));
+        self::assertSame('http://backend:8080/ucp/v1/carts/c1', (new SymfonyPublicRequestUriResolver())->resolve($request));
     }
 
     #[Test]
-    public function itPassesAMalformedBracketedHostThroughWithoutAPort(): void
+    public function itAddsTheConfiguredBasePath(): void
     {
-        $request = new HttpRequest('GET', 'http://backend:8080/ucp/v1/carts/c1', ['X-Forwarded-Host' => '[2001:db8::1']);
+        $resolver = new SymfonyPublicRequestUriResolver(RuntimeConfig::builder('https://shop.example/de')->build());
 
-        self::assertSame('http://[2001:db8::1/ucp/v1/carts/c1', (new SymfonyPublicRequestUriResolver())->resolve($request));
+        self::assertSame('https://shop.example:8443/de/ucp/v1/carts/c1', $resolver->resolve(new HttpRequest('GET', 'https://shop.example:8443/ucp/v1/carts/c1')));
+    }
+
+    #[Test]
+    public function itDoesNotRepeatAConfiguredBasePathThePathAlreadyCarries(): void
+    {
+        $resolver = new SymfonyPublicRequestUriResolver(RuntimeConfig::builder('https://shop.example/de')->build());
+
+        self::assertSame('http://backend/de/ucp/v1/carts/c1', $resolver->resolve(new HttpRequest('GET', 'http://backend/de/ucp/v1/carts/c1')));
     }
 
     #[Test]
@@ -129,5 +134,18 @@ final class SymfonyPublicRequestUriResolverTest extends TestCase
             "frame-ancestors 'self' https://host.example https://*.agent.example",
             OriginMatcher::frameAncestorsPolicy($allowed),
         );
+    }
+
+    private function proxiedRequest(string $requestUri): Request
+    {
+        $request = Request::create('http://internal.local' . $requestUri, 'POST', [], [], [], [
+            'HTTP_X_FORWARDED_PROTO' => 'https',
+            'HTTP_X_FORWARDED_HOST' => 'shop.example',
+            'HTTP_X_FORWARDED_PORT' => '443',
+            'HTTP_X_FORWARDED_PREFIX' => '/de',
+        ], '{"line_items":[]}');
+        $request->server->set('REQUEST_URI', $requestUri);
+
+        return $request;
     }
 }
