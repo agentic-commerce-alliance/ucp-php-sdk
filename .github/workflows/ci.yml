@@ -144,8 +144,11 @@ jobs:
   # exactly that to #118 the moment the check started working. The second question is a
   # release question: pre-1.0 breaks are allowed, so its answer belongs in the changelog and
   # the version bump, not in a merge gate.
+  # Skipped for pull requests into `v1` (decision A3a): while v1 is pre-1.0 every change breaks
+  # the 0.0.x API by design, so the result was informational there and cost a runner for nothing.
+  # Runs again once 1.0.0 is tagged and pull requests target 1.x.
   bc:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && github.base_ref != 'v1'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -169,10 +172,7 @@ jobs:
       # request's own. HEAD already contains the base branch because `actions/checkout`
       # checks out the merge ref for `pull_request` events — if that is ever pinned to the
       # head SHA, this has to become `git merge-base origin/${{ github.base_ref }} HEAD`.
-      # Informational for pull requests into `v1` (decision A3): while v1 is pre-1.0 every change
-      # breaks the 0.0.x API by design. Blocking again once 1.0.0 is tagged and PRs target 1.x.
       - name: Backward compatibility check (this pull request)
-        continue-on-error: ${{ github.base_ref == 'v1' }}
         run: docker compose run --rm php sh scripts/bc-check.sh "origin/${{ github.base_ref }}"
       - name: Resolve the newest release tag
         id: baseline
