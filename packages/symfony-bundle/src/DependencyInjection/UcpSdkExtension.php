@@ -84,6 +84,7 @@ use Ucp\Sdk\Service\SystemClock;
 use Ucp\Sdk\Service\WebhookTransportInterface;
 use Ucp\Sdk\Symfony\Bridge\A2aAgentCardBuilder;
 use Ucp\Sdk\Symfony\Bridge\EmbeddedPageRendererInterface;
+use Ucp\Sdk\Symfony\Bridge\OAuthAuthorizationFlow;
 use Ucp\Sdk\Symfony\Bridge\PsrDiagnosticLogger;
 use Ucp\Sdk\Symfony\Bridge\PublishedSigningKeysResolver;
 use Ucp\Sdk\Symfony\Bridge\StaticRuntimeConfigResolver;
@@ -507,9 +508,9 @@ final class UcpSdkExtension extends Extension
         $container->setDefinition(OAuthController::class, (new Definition(OAuthController::class, [
             new Reference(RuntimeConfigResolverInterface::class),
             new Reference(ProtocolPackRegistry::class),
-            new Reference(OAuthStateRepositoryInterface::class),
+            new Reference(RestErrorRenderer::class),
             new Reference(IdentityLinkingModule::class, ContainerInterface::NULL_ON_INVALID_REFERENCE),
-            new Reference(ClockInterface::class),
+            new Reference(OAuthAuthorizationFlow::class, ContainerInterface::NULL_ON_INVALID_REFERENCE),
         ]))->addTag('controller.service_arguments')->setPublic(true));
 
         $container->setDefinition(PermalinkController::class, (new Definition(PermalinkController::class, [

@@ -19,6 +19,7 @@ use Ucp\Example\Merchant\Provider\DemoCartProvider;
 use Ucp\Example\Merchant\Provider\DemoCatalogProvider;
 use Ucp\Example\Merchant\Provider\DemoCheckoutProvider;
 use Ucp\Example\Merchant\Provider\DemoDiscountProvider;
+use Ucp\Example\Merchant\Provider\DemoIdentityLinkingAuthorization;
 use Ucp\Example\Merchant\Provider\DemoIdentityLinkingProvider;
 use Ucp\Example\Merchant\Provider\DemoLocationProvider;
 use Ucp\Example\Merchant\Provider\DemoLoyaltyProvider;
@@ -158,6 +159,7 @@ final class Kernel extends BaseKernel
         $services->set(DemoLocationProvider::class);
         $services->set(DemoLoyaltyProvider::class);
         $services->set(DemoIdentityLinkingProvider::class);
+        $services->set(DemoIdentityLinkingAuthorization::class);
         $services->set(DemoEmbeddedPageRenderer::class);
         $services->set(DemoAp2KeysProvider::class);
         $services->set(ReferenceMcpController::class)->public();

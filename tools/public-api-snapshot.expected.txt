@@ -110,8 +110,21 @@ class Ucp\Sdk\Domain\Capability\MembershipTier
   - __construct(string $id, string $name, array $benefits = [])
 class Ucp\Sdk\Domain\Capability\MembershipTierBenefit
   - __construct(string $id, string $description)
+class Ucp\Sdk\Domain\Capability\OAuthAuthorizationDecision
+  - static denied(string $error = 'access_denied', ?string $description = null): self
+  - static granted(string $subject, ?string $scope = null): self
+  - static interactionRequired(string $uri): self
+  - isGranted(): bool
+  - requiresInteraction(): bool
+class Ucp\Sdk\Domain\Capability\OAuthAuthorizationRequest
+  - __construct(string $clientId, string $redirectUri, string $scope = '', ?string $state = null)
+class Ucp\Sdk\Domain\Capability\OAuthGrant
+  - __construct(string $subject, string $clientId, string $scope = '')
 class Ucp\Sdk\Domain\Capability\OAuthServerMetadata
   - __construct(string $issuer, string $authorizationEndpoint, string $tokenEndpoint, array $scopesSupported = [], array $responseTypesSupported = [], array $grantTypesSupported = [], array $tokenEndpointAuthMethodsSupported = [], bool $authorizationResponseIssParameterSupported = true)
+  - toWire(): array
+class Ucp\Sdk\Domain\Capability\OAuthTokenResponse
+  - __construct(string $accessToken, int $expiresIn, ?string $refreshToken = null, ?string $scope = null, string $tokenType = 'Bearer')
   - toWire(): array
 class Ucp\Sdk\Domain\Capability\PermalinkIntent
   - __construct(array $items = [], array $fields = [], ?string $continueTo = null)
@@ -541,6 +554,10 @@ interface Ucp\Sdk\Provider\Extension\OrderWebhookEnricherInterface
   - extend(Ucp\Sdk\Domain\Order\Order $order, Ucp\Sdk\Enum\UcpProtocolVersion $version): array
 interface Ucp\Sdk\Provider\Extension\PaymentMandateVerifierInterface
   - verify(string $paymentMandate, array $checkout, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Security\MandateVerificationResult
+interface Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface
+  - authorize(Ucp\Sdk\Domain\Capability\OAuthAuthorizationRequest $request, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\OAuthAuthorizationDecision
+  - isRedirectUriAllowed(string $clientId, string $redirectUri, Ucp\Sdk\Kernel\RequestContext $context): bool
+  - issueTokens(Ucp\Sdk\Domain\Capability\OAuthGrant $grant, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\OAuthTokenResponse
 interface Ucp\Sdk\Provider\IdentityLinkingProviderInterface
   - authorizationServerMetadata(Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\OAuthServerMetadata
   - protectedResourceMetadata(Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\ProtectedResourceMetadata
