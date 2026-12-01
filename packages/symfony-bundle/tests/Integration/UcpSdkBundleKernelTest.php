@@ -170,6 +170,70 @@ final class UcpSdkBundleKernelTest extends TestCase
     }
 
     #[Test]
+    public function aRestRetrySignedWithAFreshNonceReplaysTheFirstResponseUnderAFreshSignature(): void
+    {
+        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
+        $kernel = $this->bootKernel(['agent_public_jwk' => (new DefaultSigningKeyManager())->toPublicKey($agentKey)->toJwk(), 'trust_local_proxy' => true]);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $first = $kernel->handle($this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey, 'nonce-1'));
+        $retry = $kernel->handle($this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey, 'nonce-2'));
+
+        self::assertSame(201, $first->getStatusCode(), (string) $first->getContent());
+        self::assertFalse($first->headers->has('Idempotency-Replay'));
+        self::assertSame(201, $retry->getStatusCode(), (string) $retry->getContent());
+        self::assertSame('1', $retry->headers->get('Idempotency-Replay'));
+        self::assertSame($first->getContent(), $retry->getContent());
+        self::assertTrue($retry->headers->has('Signature'));
+        self::assertSame($first->headers->get('Content-Digest'), $retry->headers->get('Content-Digest'));
+    }
+
+    #[Test]
+    public function aRetryResentWithTheSameNonceIsReChallengedWith429(): void
+    {
+        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
+        $kernel = $this->bootKernel(['agent_public_jwk' => (new DefaultSigningKeyManager())->toPublicKey($agentKey)->toJwk(), 'trust_local_proxy' => true]);
+        $this->bootstrapAndGenerateKey($kernel);
+        $request = $this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey, 'nonce-1');
+
+        $first = $kernel->handle($request);
+        $resent = $kernel->handle($request->duplicate());
+
+        self::assertSame(201, $first->getStatusCode(), (string) $first->getContent());
+        self::assertSame(429, $resent->getStatusCode(), (string) $resent->getContent());
+        $payload = json_decode((string) $resent->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($payload);
+        self::assertSame('rate_limited', $payload['code']);
+    }
+
+    #[Test]
+    public function anA2aRetryOfTheSameMessageReplaysUnderTheRetrysJsonRpcId(): void
+    {
+        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
+        $kernel = $this->bootKernel(['agent_public_jwk' => (new DefaultSigningKeyManager())->toPublicKey($agentKey)->toJwk()]);
+        $this->bootstrapAndGenerateKey($kernel);
+        $message = [
+            'role' => 'user',
+            'kind' => 'message',
+            'messageId' => 'm-retry',
+            'parts' => [['kind' => 'data', 'data' => ['a2a.ucp.action' => 'create_cart', 'a2a.ucp.payload' => ['line_items' => [['item' => ['id' => 'sku-1'], 'quantity' => 1]]]]]],
+        ];
+
+        $first = $kernel->handle($this->signedA2aRequest(['jsonrpc' => '2.0', 'id' => 'rpc-1', 'method' => 'message/send', 'params' => ['message' => $message]], $agentKey));
+        $retry = $kernel->handle($this->signedA2aRequest(['jsonrpc' => '2.0', 'id' => 'rpc-2', 'method' => 'message/send', 'params' => ['message' => $message]], $agentKey));
+
+        self::assertSame(200, $first->getStatusCode(), (string) $first->getContent());
+        self::assertSame(200, $retry->getStatusCode(), (string) $retry->getContent());
+        self::assertSame('1', $retry->headers->get('Idempotency-Replay'));
+        $firstBody = json_decode((string) $first->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        $retryBody = json_decode((string) $retry->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($firstBody);
+        self::assertIsArray($retryBody);
+        self::assertSame('rpc-2', $retryBody['id']);
+        self::assertSame($firstBody['result'], $retryBody['result']);
+    }
+
+    #[Test]
     public function forwardedHeadersFromAnUntrustedProxyDoNotRewriteTheSignedUri(): void
     {
         $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
@@ -729,7 +793,7 @@ final class UcpSdkBundleKernelTest extends TestCase
      * A cart request the agent signed for $publicUri, arriving from 127.0.0.1 at the internal
      * address with the proxy headers that map it back to $publicUri.
      */
-    private function proxiedCartRequestSignedFor(string $publicUri, ManagedSigningKey $agentKey): Request
+    private function proxiedCartRequestSignedFor(string $publicUri, ManagedSigningKey $agentKey, ?string $nonce = null): Request
     {
         $body = json_encode(['line_items' => [['item' => ['id' => 'sku-1'], 'quantity' => 1]]], \JSON_THROW_ON_ERROR);
         $publicRequest = new HttpRequest(
@@ -743,7 +807,7 @@ final class UcpSdkBundleKernelTest extends TestCase
             [],
             $body,
         );
-        $signedHeaders = (new Rfc9421RequestSigner(new SystemClock()))->sign($publicRequest, $agentKey);
+        $signedHeaders = (new Rfc9421RequestSigner(new SystemClock()))->sign($publicRequest, $agentKey, nonce: $nonce);
 
         $server = [
             'HTTP_X_FORWARDED_PROTO' => 'https',
@@ -756,6 +820,32 @@ final class UcpSdkBundleKernelTest extends TestCase
         }
 
         return Request::create('http://internal.local/ucp/v1/carts', 'POST', [], [], [], $server, $body);
+    }
+
+    /**
+     * @param array<string, mixed> $rpc
+     */
+    private function signedA2aRequest(array $rpc, ManagedSigningKey $agentKey): Request
+    {
+        $body = json_encode($rpc, \JSON_THROW_ON_ERROR);
+        $request = new HttpRequest(
+            'POST',
+            'https://shop.example/ucp/a2a',
+            [
+                'content-type' => 'application/json',
+                'ucp-agent' => 'profile="https://agent.example/.well-known/ucp"',
+                'x-a2a-extensions' => 'https://ucp.dev/2026-08-25/specification/reference',
+            ],
+            [],
+            $body,
+        );
+
+        $server = ['CONTENT_TYPE' => 'application/json'];
+        foreach (array_merge($request->headers, (new Rfc9421RequestSigner(new SystemClock()))->sign($request, $agentKey)) as $name => $value) {
+            $server['HTTP_' . strtoupper(str_replace('-', '_', $name))] = $value;
+        }
+
+        return Request::create('https://shop.example/ucp/a2a', 'POST', [], [], [], $server, $body);
     }
 
     private function bootstrapAndGenerateKey(BundleTestKernel $kernel): void

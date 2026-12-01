@@ -14,6 +14,7 @@ use Ucp\Sdk\Security\Exception\KeyNotFoundException;
 use Ucp\Sdk\Security\Exception\MissingSignatureException;
 use Ucp\Sdk\Security\Exception\SecurityException;
 use Ucp\Sdk\Security\Exception\SignatureInvalidException;
+use Ucp\Sdk\Security\Exception\SignatureNonceReplayedException;
 use Ucp\Sdk\Security\Exception\UnsafeUrlException;
 use Ucp\Sdk\Security\Exception\UnsupportedAlgorithmException;
 
@@ -23,6 +24,7 @@ use Ucp\Sdk\Security\Exception\UnsupportedAlgorithmException;
 #[CoversClass(KeyNotFoundException::class)]
 #[CoversClass(MissingSignatureException::class)]
 #[CoversClass(SignatureInvalidException::class)]
+#[CoversClass(SignatureNonceReplayedException::class)]
 #[CoversClass(UnsafeUrlException::class)]
 #[CoversClass(UnsupportedAlgorithmException::class)]
 final class SecurityExceptionMappingTest extends TestCase
@@ -51,6 +53,7 @@ final class SecurityExceptionMappingTest extends TestCase
         yield 'key not found' => [KeyNotFoundException::class, 'key_not_found', 401];
         yield 'missing signature' => [MissingSignatureException::class, 'signature_missing', 401];
         yield 'signature invalid' => [SignatureInvalidException::class, 'signature_invalid', 401];
+        yield 'replayed nonce' => [SignatureNonceReplayedException::class, 'rate_limited', 429];
         yield 'unsafe url' => [UnsafeUrlException::class, 'profile_not_trusted', 403];
         yield 'unsupported algorithm' => [UnsupportedAlgorithmException::class, 'algorithm_unsupported', 400];
     }

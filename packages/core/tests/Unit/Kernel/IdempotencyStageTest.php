@@ -62,11 +62,15 @@ final class IdempotencyStageTest extends TestCase
         ]);
         $registry = new OperationRegistry([$module]);
 
-        $binding = $this->createMock(TransportBindingInterface::class);
-        $binding->method('transport')->willReturn(Transport::Rest);
-        $binding->method('resolve')->willReturnCallback(fn (): OperationCall => new OperationCall($this->operation, [], $this->resourceId));
+        $bindings = [];
+        foreach ([Transport::Rest, Transport::Mcp, Transport::A2a] as $transport) {
+            $binding = $this->createMock(TransportBindingInterface::class);
+            $binding->method('transport')->willReturn($transport);
+            $binding->method('resolve')->willReturnCallback(fn (): OperationCall => new OperationCall($this->operation, [], $this->resourceId));
+            $bindings[] = $binding;
+        }
 
-        $dispatch = new OperationDispatchStage(new UcpOperationBus($registry, $this->createMock(SchemaValidatorInterface::class), new ResponseEnvelopeAssembler()), [$binding]);
+        $dispatch = new OperationDispatchStage(new UcpOperationBus($registry, $this->createMock(SchemaValidatorInterface::class), new ResponseEnvelopeAssembler()), $bindings);
         $this->stage = new IdempotencyStage($this->repository, $dispatch, $registry);
     }
 
@@ -312,6 +316,149 @@ final class IdempotencyStageTest extends TestCase
 
         self::assertSame('{"done":true}', $response->response->body);
         self::assertSame([], $this->repository->records);
+    }
+
+    #[Test]
+    public function aReplayIsMarkedAsOne(): void
+    {
+        $first = $this->process($this->context('key-16', '{"a":1}', 'https://agent-a.example/profile'), 201, '{"id":"chk_1"}');
+        $replay = $this->process($this->context('key-16', '{"a":1}', 'https://agent-a.example/profile'), 201, 'unused');
+
+        self::assertNull($first->response->headers['Idempotency-Replay'] ?? null);
+        self::assertSame('1', $replay->response->headers['Idempotency-Replay']);
+        self::assertSame('application/json', $replay->response->headers['Content-Type']);
+    }
+
+    #[Test]
+    public function aBlankHeaderFallsBackToTheKeyTheTransportCarries(): void
+    {
+        $context = $this->context('  ', '{"a":1}', 'https://agent-a.example/profile')->withAttribute(RequestContext::ATTR_IDEMPOTENCY_KEY, 'meta-key');
+        $this->process($context, 200, '{"id":"chk_1"}');
+        $replay = $this->process($context, 200, 'unused');
+
+        self::assertSame('{"id":"chk_1"}', $replay->response->body);
+        self::assertSame(1, $this->executions);
+    }
+
+    #[Test]
+    public function aBlankHeaderWithoutATransportKeyIsNoKeyAtAll(): void
+    {
+        $this->process($this->context(' ', '{"a":1}', 'https://agent-a.example/profile'), 200, '{"n":1}');
+        $second = $this->process($this->context(' ', '{"a":1}', 'https://agent-a.example/profile'), 200, '{"n":2}');
+
+        self::assertSame('{"n":2}', $second->response->body);
+        self::assertSame([], $this->repository->records);
+    }
+
+    #[Test]
+    public function aHeaderKeyIsTrimmed(): void
+    {
+        $this->process($this->context(' key-17 ', '{"a":1}', 'https://agent-a.example/profile'), 200, '{"id":"chk_1"}');
+        $replay = $this->process($this->context('key-17', '{"a":1}', 'https://agent-a.example/profile'), 200, 'unused');
+
+        self::assertSame('{"id":"chk_1"}', $replay->response->body);
+    }
+
+    #[Test]
+    public function anMcpRetryUnderAFreshRequestIdReplaysUnderTheRetrysId(): void
+    {
+        $call = '"method":"tools/call","params":{"name":"create_checkout","arguments":{"meta":{"idempotency-key":"k"},"checkout":{"line_items":[]}}}';
+        $this->process($this->jsonRpc(Transport::Mcp, '{"jsonrpc":"2.0","id":1,' . $call . '}', 1), 200, '{"jsonrpc":"2.0","id":1,"result":{"structuredContent":{"id":"chk_1"}}}');
+        $replay = $this->process($this->jsonRpc(Transport::Mcp, '{"jsonrpc":"2.0","id":"retry-2",' . $call . '}', 'retry-2'), 200, 'unused');
+
+        self::assertSame('{"jsonrpc":"2.0","id":"retry-2","result":{"structuredContent":{"id":"chk_1"}}}', $replay->response->body);
+        self::assertSame('1', $replay->response->headers['Idempotency-Replay']);
+        self::assertSame(1, $this->executions);
+    }
+
+    #[Test]
+    public function anMcpRetryWhoseMetaDiffersIsStillTheSameCall(): void
+    {
+        $this->process($this->jsonRpc(Transport::Mcp, '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"create_checkout","arguments":{"meta":{"idempotency-key":"k","ucp-agent":{"profile":"a"}},"checkout":{"x":1,"y":2}}}}', 1), 200, '{"jsonrpc":"2.0","id":1,"result":{}}');
+        $replay = $this->process($this->jsonRpc(Transport::Mcp, '{"params":{"arguments":{"checkout":{"y":2,"x":1},"meta":{"idempotency-key":"k"}},"name":"create_checkout"},"method":"tools/call","id":2,"jsonrpc":"2.0"}', 2), 200, 'unused');
+
+        self::assertSame('{"jsonrpc":"2.0","id":2,"result":{}}', $replay->response->body);
+    }
+
+    #[Test]
+    public function anMcpRetryWithDifferentArgumentsIsAConflict(): void
+    {
+        $this->process($this->jsonRpc(Transport::Mcp, '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"create_checkout","arguments":{"checkout":{"x":1}}}}', 1), 200, '{"jsonrpc":"2.0","id":1,"result":{}}');
+
+        $this->expectConflict();
+        $this->process($this->jsonRpc(Transport::Mcp, '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"create_checkout","arguments":{"checkout":{"x":2}}}}', 2), 200, 'unused');
+    }
+
+    #[Test]
+    public function anA2aRetryReplaysUnderTheRetrysId(): void
+    {
+        $message = '"method":"message/send","params":{"message":{"messageId":"m-1","parts":[]}}';
+        $this->process($this->jsonRpc(Transport::A2a, '{"jsonrpc":"2.0","id":1,' . $message . '}', 1), 200, '{"jsonrpc":"2.0","id":1,"result":{"kind":"message"}}');
+        $replay = $this->process($this->jsonRpc(Transport::A2a, '{"jsonrpc":"2.0","id":7,' . $message . '}', 7), 200, 'unused');
+
+        self::assertSame('{"jsonrpc":"2.0","id":7,"result":{"kind":"message"}}', $replay->response->body);
+    }
+
+    #[Test]
+    public function aRestRetryIsFingerprintedByItsExactBytes(): void
+    {
+        $this->process($this->context('key-18', '{"a":1,"b":2}', 'https://agent-a.example/profile'), 200, '{}');
+
+        $this->expectConflict();
+        $this->process($this->context('key-18', '{"b":2,"a":1}', 'https://agent-a.example/profile'), 200, 'unused');
+    }
+
+    #[Test]
+    public function aJsonRpcBodyThatIsNotAnObjectIsFingerprintedByItsBytes(): void
+    {
+        $this->process($this->jsonRpc(Transport::Mcp, '[1]', 1), 200, '[]');
+        $replay = $this->process($this->jsonRpc(Transport::Mcp, '[1]', 2), 200, 'unused');
+
+        self::assertSame('[]', $replay->response->body);
+    }
+
+    #[Test]
+    public function aJsonRpcCallIsFingerprintedByItsMethodAndParamsWithoutMeta(): void
+    {
+        $this->process($this->jsonRpc(Transport::Mcp, '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"create_checkout","arguments":{"meta":{"idempotency-key":"k"},"checkout":{"b":1,"a":2}}}}', 1), 200, '{}');
+
+        $record = array_values($this->repository->records)[0];
+        self::assertSame(hash('sha256', '{"method":"tools/call","params":{"arguments":{"checkout":{"a":2,"b":1}},"name":"create_checkout"}}'), $record->fingerprint);
+    }
+
+    #[Test]
+    public function anA2aMessageIsFingerprintedWithItsParamsAsSent(): void
+    {
+        $this->process($this->jsonRpc(Transport::A2a, '{"jsonrpc":"2.0","id":1,"method":"message/send","params":{"message":{"messageId":"m-1"}}}', 1), 200, '{}');
+
+        $record = array_values($this->repository->records)[0];
+        self::assertSame(hash('sha256', '{"method":"message/send","params":{"message":{"messageId":"m-1"}}}'), $record->fingerprint);
+    }
+
+    #[Test]
+    public function theKeyIsScopedToTheOperationAndTheResourceItAddresses(): void
+    {
+        $this->operation = 'complete_checkout';
+        $this->resourceId = 'chk_1';
+        $this->process($this->context('key-19', '{}', 'https://agent-a.example/profile'), 200, '{}');
+
+        self::assertSame('complete_checkout:chk_1', array_values($this->repository->records)[0]->key->operation);
+    }
+
+    #[Test]
+    public function aKeyOfExactly255CharactersIsAccepted(): void
+    {
+        $response = $this->process($this->context(str_repeat('k', 255), '{}', 'https://agent-a.example/profile'), 200, '{"ok":true}');
+
+        self::assertSame('{"ok":true}', $response->response->body);
+        self::assertCount(1, $this->repository->records);
+    }
+
+    private function jsonRpc(Transport $transport, string $body, string|int $id): RequestContext
+    {
+        return (new RequestContext($transport, new HttpRequest('POST', 'https://shop.example/ucp/mcp', [], [], $body), RuntimeConfig::builder('https://shop.example')->build(), 'req-1'))
+            ->withAttribute(RequestContext::ATTR_IDEMPOTENCY_KEY, 'k')
+            ->withAttribute(RequestContext::ATTR_JSON_RPC_ID, $id);
     }
 
     private function process(RequestContext $context, int $status, string $body): TransportResponse

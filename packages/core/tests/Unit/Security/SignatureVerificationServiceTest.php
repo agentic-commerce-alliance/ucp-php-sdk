@@ -13,7 +13,7 @@ use Ucp\Sdk\Domain\Security\PublicSigningKey;
 use Ucp\Sdk\Enum\SignaturePolicy;
 use Ucp\Sdk\Security\DefaultSigningKeyManager;
 use Ucp\Sdk\Security\Exception\MissingSignatureException;
-use Ucp\Sdk\Security\Exception\SignatureInvalidException;
+use Ucp\Sdk\Security\Exception\SignatureNonceReplayedException;
 use Ucp\Sdk\Security\Rfc9421RequestSigner;
 use Ucp\Sdk\Security\Rfc9421RequestVerifier;
 use Ucp\Sdk\Security\SignatureNonceStoreInterface;
@@ -171,7 +171,7 @@ final class SignatureVerificationServiceTest extends TestCase
     {
         $this->nonces->method('consume')->willReturn(false);
 
-        $this->expectException(SignatureInvalidException::class);
+        $this->expectException(SignatureNonceReplayedException::class);
         $this->expectExceptionMessage('already used');
 
         $this->service()->verify($this->signed(nonce: 'n-3'), [$this->public]);
@@ -186,7 +186,7 @@ final class SignatureVerificationServiceTest extends TestCase
         $result = $this->service()->verify($this->signed(nonce: 'n-3'), [$this->public]);
 
         self::assertFalse($result->verified);
-        self::assertSame('signature_invalid', $result->failureCode);
+        self::assertSame('rate_limited', $result->failureCode);
     }
 
     public function testWithoutANonceStoreANonceIsNotRemembered(): void

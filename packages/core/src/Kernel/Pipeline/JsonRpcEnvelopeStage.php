@@ -20,7 +20,9 @@ use Ucp\Sdk\Kernel\RequestContext;
  * For an MCP `tools/call` it also lifts the UCP binding's `arguments.meta` into request
  * attributes: `idempotency-key` and `ucp-agent.profile` are the MCP spelling of the
  * `Idempotency-Key` and `UCP-Agent` headers, and the stages that read those headers fall back to
- * these attributes.
+ * these attributes. For an A2A `message/send` the message's `messageId` becomes the idempotency
+ * key: the A2A binding names it for detecting platform retries (`shopping/checkout/a2a.md`,
+ * "Request Idempotency"), and a retry resends the same message.
  */
 final class JsonRpcEnvelopeStage implements PipelineStageInterface
 {
@@ -54,7 +56,7 @@ final class JsonRpcEnvelopeStage implements PipelineStageInterface
             return new TransportResponse($context->transport, $this->errors->render($error, $id));
         }
 
-        return $next($context->transport === Transport::Mcp ? $this->withMcpMeta($context, $decoded) : $context);
+        return $next($context->transport === Transport::Mcp ? $this->withMcpMeta($context, $decoded) : $this->withA2aMessageId($context, $decoded));
     }
 
     /**
@@ -91,6 +93,18 @@ final class JsonRpcEnvelopeStage implements PipelineStageInterface
         }
 
         return $id;
+    }
+
+    /**
+     * @param array<array-key, mixed> $request
+     */
+    private function withA2aMessageId(RequestContext $context, array $request): RequestContext
+    {
+        $params = $request['method'] === 'message/send' ? ($request['params'] ?? null) : null;
+        $message = is_array($params) ? ($params['message'] ?? null) : null;
+        $messageId = is_array($message) ? ($message['messageId'] ?? null) : null;
+
+        return is_string($messageId) && trim($messageId) !== '' ? $context->withAttribute(RequestContext::ATTR_IDEMPOTENCY_KEY, $messageId) : $context;
     }
 
     /**

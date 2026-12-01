@@ -3,7 +3,6 @@
     "cyclomatic": {
         "Ucp\\Sdk\\Internal\\Profile\\ProfileDocumentCodec::schemaBelongsToNamespace": 11,
         "Ucp\\Sdk\\Kernel\\Operation\\McpTransportBinding::resolve": 13,
-        "Ucp\\Sdk\\Kernel\\Pipeline\\IdempotencyStage::process": 13,
         "Ucp\\Sdk\\Protocol\\Version\\Shared\\AbstractCartCodec::encodeCart": 12,
         "Ucp\\Sdk\\Protocol\\Version\\V20260825\\LocationCodec::decode": 12,
         "Ucp\\Sdk\\Security\\JcsCanonicalizer::canonicalize": 13,

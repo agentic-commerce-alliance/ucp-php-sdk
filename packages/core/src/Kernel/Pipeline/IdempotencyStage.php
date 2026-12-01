@@ -7,8 +7,11 @@ namespace Ucp\Sdk\Kernel\Pipeline;
 use Ucp\Sdk\Domain\Http\HttpResponse;
 use Ucp\Sdk\Domain\Http\TransportResponse;
 use Ucp\Sdk\Domain\Profile\PlatformProfile;
+use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
+use Ucp\Sdk\Internal\Json;
+use Ucp\Sdk\Internal\WireJson;
 use Ucp\Sdk\Kernel\Operation\OperationCall;
 use Ucp\Sdk\Kernel\Operation\OperationRegistry;
 use Ucp\Sdk\Kernel\RequestContext;
@@ -16,15 +19,24 @@ use Ucp\Sdk\Repository\IdempotencyRepositoryInterface;
 use Ucp\Sdk\Repository\Record\IdempotencyKey;
 use Ucp\Sdk\Repository\Record\IdempotencyRecord;
 use Ucp\Sdk\Repository\Record\IdempotencyStatus;
+use Ucp\Sdk\Security\JcsCanonicalizer;
 
 /**
  * Makes mutating operations safe to retry (spec: `idempotency` in the checkout REST and MCP
  * bindings, and the signatures page).
  *
- * The key is unique per calling platform and per operation. The fingerprint is the SHA-256 of the
- * raw request body, as the spec defines it, so two requests that differ in any byte are different
- * requests. A retry that matches replays the stored response bytes unchanged, status included,
- * without running the operation again; one that does not match is `idempotency_conflict` (409).
+ * The key is unique per calling platform and per operation. It comes from the `Idempotency-Key`
+ * header, else from the attribute a transport sets: `meta["idempotency-key"]` on MCP, the message's
+ * `messageId` on A2A ({@see JsonRpcEnvelopeStage}). A blank header counts as no header.
+ *
+ * On REST the fingerprint is the SHA-256 of the raw request body, as the spec defines it, so two
+ * requests that differ in any byte are different requests. On the JSON-RPC transports the body is
+ * an envelope whose `id` changes with every retry, so the fingerprint covers the call instead: the
+ * method and its params, without the MCP `arguments.meta` that carries the key itself.
+ *
+ * A retry that matches replays the stored response, status included, with `Idempotency-Replay: 1`
+ * and without running the operation again; a JSON-RPC replay answers with the retry's `id`. One
+ * that does not match is `idempotency_conflict` (409).
  *
  * Storage failing is not an excuse to run the operation twice: when the claim cannot be made the
  * request fails closed with 503. Server errors are never stored, and a request that fails before
@@ -36,6 +48,7 @@ use Ucp\Sdk\Repository\Record\IdempotencyStatus;
 final class IdempotencyStage implements PipelineStageInterface
 {
     private const HEADER = 'Idempotency-Key';
+    private const REPLAY_HEADER = 'Idempotency-Replay';
     private const MAX_KEY_LENGTH = 255;
     private const ANONYMOUS_SCOPE = 'anonymous';
 
@@ -43,6 +56,7 @@ final class IdempotencyStage implements PipelineStageInterface
         private readonly IdempotencyRepositoryInterface $repository,
         private readonly OperationDispatchStage $dispatch,
         private readonly OperationRegistry $operations,
+        private readonly JcsCanonicalizer $canonicalizer = new JcsCanonicalizer(),
     ) {
     }
 
@@ -53,29 +67,15 @@ final class IdempotencyStage implements PipelineStageInterface
 
     public function process(RequestContext $context, \Closure $next): TransportResponse
     {
-        $call = $this->dispatch->resolve($context);
-        $definition = $call instanceof OperationCall ? $this->operations->get($call->operation) : null;
+        $call = $this->idempotentCall($context);
+        $rawKey = $call !== null ? $this->rawKey($context) : null;
 
-        if ($call === null || $definition === null || ! $definition->idempotent) {
+        if ($call === null || $rawKey === null) {
             return $next($context);
-        }
-
-        $rawKey = $context->header(self::HEADER) ?? $context->attribute(RequestContext::ATTR_IDEMPOTENCY_KEY);
-
-        if (! is_string($rawKey) || $rawKey === '') {
-            if ($context->config->idempotency->required) {
-                throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'The Idempotency-Key header is required for this operation.');
-            }
-
-            return $next($context);
-        }
-
-        if (strlen($rawKey) > self::MAX_KEY_LENGTH) {
-            throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'The Idempotency-Key is longer than 255 characters.');
         }
 
         $key = new IdempotencyKey($this->scope($context), $call->operation . ($call->resourceId !== null ? ':' . $call->resourceId : ''), $rawKey);
-        $fingerprint = hash('sha256', $context->request->body);
+        $fingerprint = $this->fingerprint($context);
         $tenant = $context->config->tenantId;
 
         try {
@@ -90,6 +90,55 @@ final class IdempotencyStage implements PipelineStageInterface
         }
 
         return $this->execute($context, $next, $key, $fingerprint);
+    }
+
+    private function idempotentCall(RequestContext $context): ?OperationCall
+    {
+        $call = $this->dispatch->resolve($context);
+        $definition = $call instanceof OperationCall ? $this->operations->get($call->operation) : null;
+
+        return $definition !== null && $definition->idempotent ? $call : null;
+    }
+
+    /**
+     * The key the request carries, or null when it carries none and none is required.
+     */
+    private function rawKey(RequestContext $context): ?string
+    {
+        $header = trim($context->header(self::HEADER) ?? '');
+        $rawKey = $header !== '' ? $header : $context->attribute(RequestContext::ATTR_IDEMPOTENCY_KEY);
+
+        if (! is_string($rawKey) || $rawKey === '') {
+            if ($context->config->idempotency->required) {
+                throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'The Idempotency-Key header is required for this operation.');
+            }
+
+            return null;
+        }
+
+        if (strlen($rawKey) > self::MAX_KEY_LENGTH) {
+            throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'The Idempotency-Key is longer than 255 characters.');
+        }
+
+        return $rawKey;
+    }
+
+    private function fingerprint(RequestContext $context): string
+    {
+        $body = $context->request->body;
+        $request = $this->isJsonRpc($context) ? $this->decodeJson($body) : null;
+
+        if (! $request instanceof \stdClass) {
+            return hash('sha256', $body);
+        }
+
+        $params = $request->params ?? null;
+
+        if ($params instanceof \stdClass && ($params->arguments ?? null) instanceof \stdClass) {
+            unset($params->arguments->meta);
+        }
+
+        return hash('sha256', $this->canonicalizer->canonicalize(['method' => $request->method ?? null, 'params' => $params]));
     }
 
     private function scope(RequestContext $context): string
@@ -113,7 +162,40 @@ final class IdempotencyStage implements PipelineStageInterface
             throw new UcpProtocolException(ProtocolErrorCode::IdempotencyConflict, 'The response to this Idempotency-Key was too large to keep and cannot be replayed.');
         }
 
-        return new TransportResponse($context->transport, new HttpResponse($existing->statusCode, ['Content-Type' => 'application/json'], $existing->responseBody));
+        $headers = ['Content-Type' => 'application/json', self::REPLAY_HEADER => '1'];
+
+        return new TransportResponse($context->transport, new HttpResponse($existing->statusCode, $headers, $this->withRetryId($context, $existing->responseBody)));
+    }
+
+    /**
+     * The stored JSON-RPC response carries the first request's `id`; the retry is answered under
+     * its own, or the client cannot match the response to its request.
+     */
+    private function withRetryId(RequestContext $context, string $body): string
+    {
+        $response = $this->isJsonRpc($context) ? $this->decodeJson($body) : null;
+
+        if (! $response instanceof \stdClass || ! property_exists($response, 'id')) {
+            return $body;
+        }
+
+        $response->id = $context->attribute(RequestContext::ATTR_JSON_RPC_ID);
+
+        return Json::encode($response);
+    }
+
+    private function isJsonRpc(RequestContext $context): bool
+    {
+        return $context->transport === Transport::A2a || $context->transport === Transport::Mcp;
+    }
+
+    private function decodeJson(string $json): mixed
+    {
+        try {
+            return WireJson::decode($json);
+        } catch (\JsonException) {
+            return null;
+        }
     }
 
     /**
