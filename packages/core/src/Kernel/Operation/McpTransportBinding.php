@@ -40,33 +40,12 @@ final readonly class McpTransportBinding implements TransportBindingInterface
 
     public function resolve(RequestContext $context): OperationCall
     {
-        $envelope = self::decodeObject($context->request->body);
-        $method = $envelope->method ?? null;
-
-        if ($method !== self::METHOD) {
-            throw new UcpProtocolException(ProtocolErrorCode::EndpointNotFound, sprintf('Unsupported MCP method "%s"; expected "%s".', is_string($method) ? $method : '', self::METHOD));
-        }
-
-        $params = $envelope->params ?? null;
-        $name = $params instanceof \stdClass ? ($params->name ?? null) : null;
-
-        if (! is_string($name) || $name === '') {
-            throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'tools/call needs a tool "name".');
-        }
-
+        $params = self::params(self::decodeObject($context->request->body));
+        $name = self::toolName($params);
         $definition = $this->operations->byToolName($name) ?? throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, sprintf('Unknown tool "%s".', $name));
-        $arguments = $params->arguments ?? new \stdClass();
-
-        if (! $arguments instanceof \stdClass) {
-            throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'tools/call "arguments" must be an object.');
-        }
-
+        $arguments = self::arguments($params);
         $id = $definition->takesId() ? self::id($arguments, $name) : null;
-        $payload = $definition->hasPayload ? $arguments->{$definition->toolArgument} ?? null : new \stdClass();
-
-        if (! $payload instanceof \stdClass) {
-            throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, sprintf('Tool "%s" needs an object "%s" argument.', $name, $definition->toolArgument));
-        }
+        $payload = self::payload($definition, $arguments, $name);
 
         return new OperationCall($definition->name, WireJson::objectToArray($payload), $id, $id !== null ? ['id' => $id] : [], $payload);
     }
@@ -88,6 +67,52 @@ final readonly class McpTransportBinding implements TransportBindingInterface
             'id' => is_string($id) || is_int($id) ? $id : null,
             'result' => $toolResult,
         ]));
+    }
+
+    private static function params(\stdClass $envelope): \stdClass
+    {
+        $method = $envelope->method ?? null;
+
+        if ($method !== self::METHOD) {
+            throw new UcpProtocolException(ProtocolErrorCode::EndpointNotFound, sprintf('Unsupported MCP method "%s"; expected "%s".', is_string($method) ? $method : '', self::METHOD));
+        }
+
+        $params = $envelope->params ?? null;
+
+        return $params instanceof \stdClass ? $params : throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'tools/call needs a tool "name".');
+    }
+
+    private static function toolName(\stdClass $params): string
+    {
+        $name = $params->name ?? null;
+
+        if (! is_string($name) || $name === '') {
+            throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'tools/call needs a tool "name".');
+        }
+
+        return $name;
+    }
+
+    private static function arguments(\stdClass $params): \stdClass
+    {
+        $arguments = $params->arguments ?? new \stdClass();
+
+        if (! $arguments instanceof \stdClass) {
+            throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'tools/call "arguments" must be an object.');
+        }
+
+        return $arguments;
+    }
+
+    private static function payload(OperationDefinition $definition, \stdClass $arguments, string $tool): \stdClass
+    {
+        $payload = $definition->hasPayload ? $arguments->{$definition->toolArgument} ?? null : new \stdClass();
+
+        if (! $payload instanceof \stdClass) {
+            throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, sprintf('Tool "%s" needs an object "%s" argument.', $tool, $definition->toolArgument));
+        }
+
+        return $payload;
     }
 
     private static function id(\stdClass $arguments, string $tool): string
