@@ -7,7 +7,7 @@ namespace Ucp\Sdk\Protocol\Version\Checkout;
 use Ucp\Sdk\Domain\Checkout\Payment;
 use Ucp\Sdk\Domain\Checkout\PaymentInstrument;
 use Ucp\Sdk\Domain\Checkout\PaymentInstrumentDisplay;
-use Ucp\Sdk\Domain\Checkout\PostalAddress;
+use Ucp\Sdk\Domain\Common\Address;
 use Ucp\Sdk\Protocol\Version\Shared\WireInput;
 
 /**
@@ -92,7 +92,7 @@ final class CheckoutPaymentReader
     /**
      * @param array<string, mixed> $raw
      */
-    private function address(array $raw, string $path): ?PostalAddress
+    private function address(array $raw, string $path): ?Address
     {
         $address = WireInput::optionalObject($raw, 'billing_address', $path);
         if ($address === null) {
@@ -101,9 +101,9 @@ final class CheckoutPaymentReader
 
         $path .= '/billing_address';
 
-        return new PostalAddress(
-            WireInput::optionalString($address, 'extended_address', $path),
+        return new Address(
             WireInput::optionalString($address, 'street_address', $path),
+            WireInput::optionalString($address, 'extended_address', $path),
             WireInput::optionalString($address, 'address_locality', $path),
             WireInput::optionalString($address, 'address_region', $path),
             WireInput::optionalString($address, 'address_country', $path),

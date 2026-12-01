@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ucp\Sdk\Tests\Unit\Domain\Capability;
+namespace Ucp\Sdk\Tests\Unit\Protocol\Version\Shared;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -10,9 +10,9 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Ucp\Sdk\Domain\Capability\PermalinkIntent;
 use Ucp\Sdk\Domain\Capability\PermalinkItem;
-use Ucp\Sdk\Domain\Capability\PermalinkMalformedException;
-use Ucp\Sdk\Domain\Capability\PermalinkParser;
 use Ucp\Sdk\Domain\Capability\PermalinkRedirect;
+use Ucp\Sdk\Protocol\Version\Shared\PermalinkMalformedException;
+use Ucp\Sdk\Protocol\Version\Shared\PermalinkParser;
 
 #[CoversClass(PermalinkParser::class)]
 #[CoversClass(PermalinkIntent::class)]

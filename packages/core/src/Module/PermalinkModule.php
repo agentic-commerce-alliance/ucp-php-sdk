@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Module;
 
-use Ucp\Sdk\Domain\Capability\AbstractPermalinkCodec;
-use Ucp\Sdk\Domain\Capability\PermalinkMalformedException;
 use Ucp\Sdk\Domain\Capability\PermalinkRedirect;
 use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Error\ProtocolErrorCode;
@@ -13,6 +11,8 @@ use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Kernel\Operation\ConfiguredCapabilityModuleInterface;
 use Ucp\Sdk\Kernel\Operation\OperationCall;
 use Ucp\Sdk\Kernel\RequestContext;
+use Ucp\Sdk\Protocol\Version\Shared\AbstractPermalinkCodec;
+use Ucp\Sdk\Protocol\Version\Shared\PermalinkMalformedException;
 use Ucp\Sdk\Protocol\Version\V20260408\PermalinkCodec as PermalinkCodec20260408;
 use Ucp\Sdk\Protocol\Version\V20260825\PermalinkCodec as PermalinkCodec20260825;
 use Ucp\Sdk\Provider\PermalinkProviderInterface;

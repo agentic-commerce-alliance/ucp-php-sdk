@@ -8,8 +8,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use Ucp\Sdk\Domain\Checkout\Action;
-use Ucp\Sdk\Domain\Checkout\Actions;
 use Ucp\Sdk\Domain\Checkout\Ap2Data;
 use Ucp\Sdk\Domain\Checkout\Checkout;
 use Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand;
@@ -21,6 +19,7 @@ use Ucp\Sdk\Domain\Checkout\PaymentInstrument;
 use Ucp\Sdk\Domain\Checkout\PaymentInstrumentDisplay;
 use Ucp\Sdk\Domain\Checkout\PaymentSchedule;
 use Ucp\Sdk\Domain\Checkout\PaymentTerm;
+use Ucp\Sdk\Domain\Common\Actions;
 use Ucp\Sdk\Domain\Common\Buyer;
 use Ucp\Sdk\Domain\Common\BuyerConsent;
 use Ucp\Sdk\Domain\Common\ConsentPurpose;
@@ -98,7 +97,7 @@ final class CheckoutCodecTest extends TestCase
 
         yield 'three ds action 2026-08-25' => ['three_ds_action', '2026-08-25', static fn (): Checkout => self::standard(
             null,
-            actions: new Actions([Action::threeDsChallenge('act_1', 'pi_1', 'https://acs.example/challenge')]),
+            actions: Actions::threeDsChallenge('act_1', 'pi_1', 'https://acs.example/challenge'),
             payment: new Payment([new PaymentInstrument('pi_1', 'psp', 'card', display: new PaymentInstrumentDisplay('visa', '4242', 12, 2030))]),
             messages: [],
         ), ['common/payment_authentication.json']];
@@ -146,7 +145,7 @@ final class CheckoutCodecTest extends TestCase
     {
         $checkout = self::standard(
             null,
-            actions: new Actions([Action::threeDsChallenge('act_1', 'pi_1', 'https://acs.example/challenge')]),
+            actions: Actions::threeDsChallenge('act_1', 'pi_1', 'https://acs.example/challenge'),
             payment: new Payment([new PaymentInstrument('pi_1', 'psp', 'card', amount: 2500)], [new PaymentTerm('now', 'Pay now', [new PaymentSchedule('s1', 'immediate', Description::plain('now'), 2500)])], 'now'),
             policies: [['type' => 'return']],
             messages: [],

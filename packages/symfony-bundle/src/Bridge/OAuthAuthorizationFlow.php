@@ -9,12 +9,12 @@ use Symfony\Component\HttpFoundation\Response;
 use Ucp\Sdk\Domain\Capability\OAuthAuthorizationDecision;
 use Ucp\Sdk\Domain\Capability\OAuthAuthorizationRequest;
 use Ucp\Sdk\Domain\Capability\OAuthGrant;
-use Ucp\Sdk\Domain\Capability\PkceVerifier;
 use Ucp\Sdk\Internal\Json;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface;
 use Ucp\Sdk\Repository\OAuthStateRepositoryInterface;
 use Ucp\Sdk\Repository\Record\OAuthStateRecord;
+use Ucp\Sdk\Security\PkceVerifier;
 use Ucp\Sdk\Service\ClockInterface;
 
 /**

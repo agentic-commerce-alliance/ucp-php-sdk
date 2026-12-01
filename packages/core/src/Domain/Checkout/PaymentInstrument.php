@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Domain\Checkout;
 
+use Ucp\Sdk\Domain\Common\Address;
+
 /**
  * A payment instrument of `payment.instruments` (`common/types/payment_instrument.json`).
  *
@@ -23,7 +25,7 @@ final class PaymentInstrument
         public readonly string $type,
         public readonly ?array $credential = null,
         public readonly ?PaymentInstrumentDisplay $display = null,
-        public readonly ?PostalAddress $billingAddress = null,
+        public readonly ?Address $billingAddress = null,
         public readonly ?bool $selected = null,
         public readonly ?int $amount = null,
         public readonly ?string $network = null,

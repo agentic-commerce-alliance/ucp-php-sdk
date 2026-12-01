@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ucp\Sdk\Domain\Capability;
+namespace Ucp\Sdk\Security;
 
 /**
  * Verifies an RFC 7636 `S256` code challenge at the token endpoint. `plain` is deliberately not

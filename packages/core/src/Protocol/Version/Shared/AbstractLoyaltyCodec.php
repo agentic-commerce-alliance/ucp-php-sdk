@@ -2,8 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Ucp\Sdk\Domain\Capability;
+namespace Ucp\Sdk\Protocol\Version\Shared;
 
+use Ucp\Sdk\Domain\Capability\EarningBreakdown;
+use Ucp\Sdk\Domain\Capability\LoyaltyMembership;
+use Ucp\Sdk\Domain\Capability\MembershipReward;
+use Ucp\Sdk\Domain\Capability\MembershipTier;
+use Ucp\Sdk\Domain\Capability\MembershipTierBenefit;
 use Ucp\Sdk\Domain\Common\JsonObject;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
 

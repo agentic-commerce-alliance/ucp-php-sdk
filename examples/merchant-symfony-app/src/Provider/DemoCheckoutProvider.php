@@ -6,8 +6,6 @@ namespace Ucp\Example\Merchant\Provider;
 
 use Ucp\Example\Merchant\Catalog\DemoCatalogFixture;
 use Ucp\Example\Merchant\State\MerchantStateStore;
-use Ucp\Sdk\Domain\Checkout\Action;
-use Ucp\Sdk\Domain\Checkout\Actions;
 use Ucp\Sdk\Domain\Checkout\Checkout;
 use Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand;
 use Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand;
@@ -19,7 +17,9 @@ use Ucp\Sdk\Domain\Checkout\PaymentInstrumentDisplay;
 use Ucp\Sdk\Domain\Checkout\PaymentOutcomeStatus;
 use Ucp\Sdk\Domain\Checkout\PaymentSchedule;
 use Ucp\Sdk\Domain\Checkout\PaymentTerm;
-use Ucp\Sdk\Domain\Checkout\PostalAddress;
+use Ucp\Sdk\Domain\Common\ActionInstance;
+use Ucp\Sdk\Domain\Common\Actions;
+use Ucp\Sdk\Domain\Common\Address;
 use Ucp\Sdk\Domain\Common\Buyer;
 use Ucp\Sdk\Domain\Common\BuyerConsent;
 use Ucp\Sdk\Domain\Common\ConsentPurpose;
@@ -191,8 +191,10 @@ final class DemoCheckoutProvider implements CheckoutProviderInterface
                 }
 
                 if ($outcome->status === PaymentOutcomeStatus::RequiresAction) {
-                    foreach ($outcome->actions->actions as $action) {
-                        $collectedActions[] = ['type' => $action->type, 'id' => $action->id, 'config' => $action->config];
+                    foreach ($outcome->actions->byKey as $type => $instances) {
+                        foreach ($instances as $instance) {
+                            $collectedActions[] = ['type' => $type, 'id' => $instance->id, 'config' => $instance->config];
+                        }
                     }
                 }
             }
@@ -442,7 +444,7 @@ final class DemoCheckoutProvider implements CheckoutProviderInterface
             if (is_array($rawAction) && is_string($rawAction['type'] ?? null) && is_string($rawAction['id'] ?? null)) {
                 /** @var array<string, mixed> $cfg */
                 $cfg = is_array($rawAction['config'] ?? null) ? $rawAction['config'] : [];
-                $actions[] = new Action($rawAction['type'], $rawAction['id'], $cfg);
+                $actions[$rawAction['type']][] = new ActionInstance($rawAction['id'], $cfg);
             }
         }
 
@@ -759,7 +761,7 @@ final class DemoCheckoutProvider implements CheckoutProviderInterface
 
             if (is_array($raw['billing_address'] ?? null)) {
                 $b = $raw['billing_address'];
-                $billing = new PostalAddress(
+                $billing = new Address(
                     streetAddress: is_string($b['street_address'] ?? null) ? $b['street_address'] : null,
                     addressLocality: is_string($b['address_locality'] ?? null) ? $b['address_locality'] : null,
                     addressRegion: is_string($b['address_region'] ?? null) ? $b['address_region'] : null,

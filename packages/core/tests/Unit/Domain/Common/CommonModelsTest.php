@@ -84,6 +84,7 @@ final class CommonModelsTest extends TestCase
         yield 'total without a type' => [static fn (): object => new Total('', 1)];
         yield 'action instance without an id' => [static fn (): object => new ActionInstance('')];
         yield 'action without instances' => [static fn (): object => new Actions(['com.example.pay' => []])];
+        yield 'action with a blank key' => [static fn (): object => new Actions([' ' => [new ActionInstance('a1')]])];
     }
 
     /**
@@ -115,6 +116,22 @@ final class CommonModelsTest extends TestCase
     {
         self::assertTrue((new Actions())->isEmpty());
         self::assertFalse((new Actions(['com.example.pay' => [new ActionInstance('a1')]]))->isEmpty());
+    }
+
+    #[Test]
+    public function theThreeDsNamedConstructorsKeyOneInstanceByTheirActionType(): void
+    {
+        $collection = Actions::deviceDataCollection('act_1', 'pi_1', 'https://acs.example/ddc');
+        $challenge = Actions::threeDsChallenge('act_2', 'pi_1', 'https://acs.example/challenge');
+
+        self::assertEquals(
+            ['dev.ucp.common.payment.device_data_collection' => [new ActionInstance('act_1', ['payment_instrument_id' => 'pi_1', 'url' => 'https://acs.example/ddc'])]],
+            $collection->byKey,
+        );
+        self::assertEquals(
+            ['dev.ucp.common.payment.three_ds_challenge' => [new ActionInstance('act_2', ['payment_instrument_id' => 'pi_1', 'url' => 'https://acs.example/challenge'])]],
+            $challenge->byKey,
+        );
     }
 
     #[Test]

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Protocol\Version\Checkout;
 
-use Ucp\Sdk\Domain\Checkout\Actions;
 use Ucp\Sdk\Domain\Checkout\Checkout;
+use Ucp\Sdk\Domain\Common\Actions;
 use Ucp\Sdk\Protocol\Version\Shared\AbstractCommonCodec;
 
 /**
@@ -72,14 +72,14 @@ final class CheckoutResponseWriter
         }
 
         $wire = [];
-        foreach ($actions->byType() as $type => $instances) {
-            foreach ($instances as $action) {
-                $entry = ['id' => $action->id];
-                if ($action->config !== []) {
-                    $entry['config'] = $action->config;
+        foreach ($actions->byKey as $key => $instances) {
+            foreach ($instances as $instance) {
+                $entry = ['id' => $instance->id];
+                if ($instance->config !== []) {
+                    $entry['config'] = $instance->config;
                 }
 
-                $wire[$type][] = $entry;
+                $wire[$key][] = $entry;
             }
         }
 
