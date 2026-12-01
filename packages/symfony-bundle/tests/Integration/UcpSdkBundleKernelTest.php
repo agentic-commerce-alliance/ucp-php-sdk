@@ -199,6 +199,7 @@ final class UcpSdkBundleKernelTest extends TestCase
         $card = json_decode((string) $cardResponse->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         self::assertIsArray($card);
         self::assertSame('https://shop.example/ucp/a2a', $card['url']);
+        self::assertSame('0.3.0', $card['protocolVersion'], 'protocolVersion names the A2A release, not the UCP one');
         self::assertIsArray($card['capabilities']);
         self::assertIsArray($card['capabilities']['extensions']);
         self::assertIsArray($card['capabilities']['extensions'][0]);

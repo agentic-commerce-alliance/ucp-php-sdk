@@ -24,7 +24,9 @@ use Ucp\Sdk\Error\ResourceNotFoundException;
 use Ucp\Sdk\Error\RestErrorRenderer;
 use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Event\VersionNegotiationObservedEvent;
+use Ucp\Sdk\Kernel\Operation\A2aTransportBinding;
 use Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface;
+use Ucp\Sdk\Kernel\Operation\McpTransportBinding;
 use Ucp\Sdk\Kernel\Operation\OperationCall;
 use Ucp\Sdk\Kernel\Operation\OperationDefinition;
 use Ucp\Sdk\Kernel\Operation\OperationRegistry;
@@ -32,7 +34,9 @@ use Ucp\Sdk\Kernel\Operation\OperationResult;
 use Ucp\Sdk\Kernel\Operation\RestTransportBinding;
 use Ucp\Sdk\Kernel\Operation\UcpOperationBus;
 use Ucp\Sdk\Kernel\Pipeline\BodySizeLimitStage;
+use Ucp\Sdk\Kernel\Pipeline\JsonRpcEnvelopeStage;
 use Ucp\Sdk\Kernel\Pipeline\OperationDispatchStage;
+use Ucp\Sdk\Kernel\Pipeline\OperationResolutionStage;
 use Ucp\Sdk\Kernel\Pipeline\PipelineStageInterface;
 use Ucp\Sdk\Kernel\Pipeline\ProtocolVersionStage;
 use Ucp\Sdk\Kernel\Pipeline\StageOrder;
@@ -56,6 +60,8 @@ use Ucp\Sdk\Tests\Support\WireJson;
 #[CoversClass(UcpKernel::class)]
 #[CoversClass(UcpOperationBus::class)]
 #[CoversClass(OperationDispatchStage::class)]
+#[CoversClass(OperationResolutionStage::class)]
+#[CoversClass(JsonRpcEnvelopeStage::class)]
 #[CoversClass(RestTransportBinding::class)]
 #[CoversClass(TransportAvailabilityStage::class)]
 #[CoversClass(BodySizeLimitStage::class)]
@@ -226,9 +232,111 @@ final class UcpKernelTest extends TestCase
     }
 
     #[Test]
-    public function itRendersABusinessOutcomeThrownByAStageAsAJsonRpcResultOnA2a(): void
+    public function itRendersABusinessOutcomeThrownByAStageAsAnAgentMessageOnA2a(): void
     {
         $this->config = RuntimeConfig::builder(self::BASE)->withTransport(new TransportConfig([Transport::A2a]))->build();
+        $this->extraStages[] = $this->stage(650, static fn (RequestContext $context, $next): never => throw new ResourceNotFoundException(ProtocolErrorCode::NotFound, 'gone'));
+
+        $response = $this->handle('POST', '/a2a', self::a2aMessage(9, 'get_gift_wrap'), transport: Transport::A2a);
+        $body = WireJson::object($response->response->body);
+
+        self::assertSame(200, $response->response->statusCode);
+        self::assertArrayNotHasKey('error', $body);
+        self::assertSame(9, WireJson::at($body, 'id'));
+        self::assertSame('message', WireJson::at($body, 'result', 'kind'));
+        self::assertSame('not_found', WireJson::at($body, 'result', 'parts', 0, 'data', 'a2a.ucp.response', 'messages', 0, 'code'));
+    }
+
+    #[Test]
+    public function itRendersABusinessOutcomeThrownByAStageAsAFailedToolResultOnMcp(): void
+    {
+        $this->config = RuntimeConfig::builder(self::BASE)->withTransport(new TransportConfig([Transport::Mcp], [Transport::Mcp->value => self::BASE . '/mcp']))->build();
+        $this->extraStages[] = $this->stage(650, static fn (RequestContext $context, $next): never => throw new ResourceNotFoundException(ProtocolErrorCode::NotFound, 'gone'));
+
+        $response = $this->handle('POST', '/mcp', '{"jsonrpc":"2.0","id":"call-1","method":"tools/call","params":{"name":"get_gift_wrap","arguments":{"meta":{},"id":"w-1"}}}', transport: Transport::Mcp);
+        $body = WireJson::object($response->response->body);
+
+        self::assertSame(200, $response->response->statusCode);
+        self::assertSame('call-1', WireJson::at($body, 'id'));
+        self::assertTrue(WireJson::at($body, 'result', 'isError'));
+        self::assertSame('not_found', WireJson::at($body, 'result', 'structuredContent', 'messages', 0, 'code'));
+    }
+
+    #[Test]
+    public function itEchoesTheRequestIdOnAJsonRpcFramingError(): void
+    {
+        $this->config = RuntimeConfig::builder(self::BASE)->withTransport(new TransportConfig([Transport::Mcp], [Transport::Mcp->value => self::BASE . '/mcp']))->build();
+
+        $response = $this->handle('POST', '/mcp', '{"jsonrpc":"1.0","id":42,"method":"tools/call","params":{"name":"get_gift_wrap","arguments":{"meta":{},"id":"w-1"}}}', transport: Transport::Mcp);
+        $body = WireJson::object($response->response->body);
+
+        self::assertSame(422, $response->response->statusCode);
+        self::assertSame(42, WireJson::at($body, 'id'));
+        self::assertSame('invalid_request', WireJson::at($body, 'error', 'data', 'code'));
+        self::assertSame('JSON-RPC request must declare "jsonrpc": "2.0" and a non-empty "method".', WireJson::at($body, 'error', 'message'));
+    }
+
+    #[Test]
+    public function itDispatchesTheOperationResolvedBeforeTheStagesThatNeedIt(): void
+    {
+        $seen = null;
+        $this->extraStages[] = $this->stage(650, static function (RequestContext $context, $next) use (&$seen): TransportResponse {
+            $seen = $context->attribute(RequestContext::ATTR_OPERATION_CALL);
+
+            return $next($context->withAttribute(RequestContext::ATTR_OPERATION_CALL, new OperationCall('get_gift_wrap', [], 'resolved-once')));
+        });
+
+        $response = $this->handle('GET', '/ucp/v1/gift-wraps/1');
+
+        self::assertInstanceOf(OperationCall::class, $seen);
+        self::assertSame('get_gift_wrap', $seen->operation);
+        self::assertSame('1', $seen->resourceId);
+        self::assertSame(200, $response->response->statusCode);
+        self::assertStringContainsString('"resolved-once"', $response->response->body);
+    }
+
+    #[Test]
+    public function itAnswersAnA2aMessageWithoutAnActionBeforeTheStagesThatNeedAnOperation(): void
+    {
+        $this->config = RuntimeConfig::builder(self::BASE)->withTransport(new TransportConfig([Transport::A2a]))->build();
+        $this->extraStages[] = $this->stage(650, static fn (RequestContext $context, $next): never => self::fail('No operation, so no stage after resolution runs.'));
+        $body = '{"jsonrpc":"2.0","id":3,"method":"message/send","params":{"message":{"role":"user","kind":"message","messageId":"m-1","parts":[{"kind":"text","text":"Hello?"}]}}}';
+
+        $response = $this->handle('POST', '/a2a', $body, transport: Transport::A2a);
+        $rpc = WireJson::object($response->response->body);
+
+        self::assertSame(3, WireJson::at($rpc, 'id'));
+        self::assertSame('text', WireJson::at($rpc, 'result', 'parts', 0, 'kind'));
+    }
+
+    #[Test]
+    public function itRendersABusinessOutcomeThrownByAStageAsTheRestBody(): void
+    {
+        $this->extraStages[] = $this->stage(650, static fn (RequestContext $context, $next): never => throw new ResourceNotFoundException(ProtocolErrorCode::NotFound, 'gone'));
+
+        $response = $this->handle('GET', '/ucp/v1/gift-wraps/1');
+
+        self::assertSame(200, $response->response->statusCode);
+        self::assertSame('error', WireJson::at(WireJson::object($response->response->body), 'ucp', 'status'));
+    }
+
+    #[Test]
+    public function itRendersABusinessOutcomeAsTheRestBodyWhenNoBindingServesTheTransport(): void
+    {
+        $this->withDefaultStages = false;
+        $this->extraStages[] = $this->stage(150, static fn (RequestContext $context, $next): never => throw new ResourceNotFoundException(ProtocolErrorCode::NotFound, 'gone'));
+
+        $response = $this->handle('GET', '/ucp/v1/gift-wraps/1');
+
+        self::assertSame(200, $response->response->statusCode);
+        self::assertSame('application/json', $response->response->headers['Content-Type'] ?? null);
+        self::assertSame('not_found', WireJson::at(WireJson::object($response->response->body), 'messages', 0, 'code'));
+    }
+
+    #[Test]
+    public function itRendersABusinessOutcomeAsAJsonRpcResultWhenNoBindingServesTheTransport(): void
+    {
+        $this->withDefaultStages = false;
         $this->extraStages[] = $this->stage(150, static fn (RequestContext $context, $next): never => throw new ResourceNotFoundException(ProtocolErrorCode::NotFound, 'gone'));
 
         $response = $this->handle('POST', '/a2a', '{}', transport: Transport::A2a);
@@ -236,6 +344,7 @@ final class UcpKernelTest extends TestCase
 
         self::assertSame(200, $response->response->statusCode);
         self::assertArrayNotHasKey('error', $body);
+        self::assertTrue(WireJson::at($body, 'result', 'isError'));
         self::assertSame('not_found', WireJson::at($body, 'result', 'structuredContent', 'messages', 0, 'code'));
     }
 
@@ -386,6 +495,16 @@ final class UcpKernelTest extends TestCase
         self::assertSame('endpoint_not_found', WireJson::at(WireJson::object($response->response->body), 'code'));
     }
 
+    private static function a2aMessage(int $id, string $action): string
+    {
+        return json_encode([
+            'jsonrpc' => '2.0',
+            'id' => $id,
+            'method' => 'message/send',
+            'params' => ['message' => ['role' => 'user', 'kind' => 'message', 'messageId' => 'm-1', 'parts' => [['kind' => 'data', 'data' => ['a2a.ucp.action' => $action, 'id' => 'w-1']]]]],
+        ], \JSON_THROW_ON_ERROR);
+    }
+
     /**
      * @param array<string, string> $headers
      */
@@ -433,11 +552,14 @@ final class UcpKernelTest extends TestCase
 
         $envelopes = new ResponseEnvelopeAssembler();
         $registry = new OperationRegistry([new GiftWrapModule()]);
+        $dispatch = new OperationDispatchStage(new UcpOperationBus($registry, $validator, $envelopes), [new RestTransportBinding($registry), new A2aTransportBinding($registry), new McpTransportBinding($registry)]);
         $stages = $this->withDefaultStages ? [
             new TransportAvailabilityStage(),
             new BodySizeLimitStage(),
+            new JsonRpcEnvelopeStage(),
             new ProtocolVersionStage(new ProtocolPackRegistry([$pack]), $events),
-            new OperationDispatchStage(new UcpOperationBus($registry, $validator, $envelopes), [new RestTransportBinding($registry)]),
+            new OperationResolutionStage($dispatch),
+            $dispatch,
             ...$this->extraStages,
         ] : $this->extraStages;
 

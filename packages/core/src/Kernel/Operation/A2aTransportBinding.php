@@ -6,6 +6,7 @@ namespace Ucp\Sdk\Kernel\Operation;
 
 use Ucp\Sdk\Domain\Http\HttpResponse;
 use Ucp\Sdk\Enum\Transport;
+use Ucp\Sdk\Enum\UcpProtocolVersion;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Internal\Json;
@@ -34,6 +35,16 @@ final class A2aTransportBinding implements DirectReplyBindingInterface
         private readonly OperationRegistry $operations,
         private readonly ClockInterface $clock = new SystemClock(),
     ) {
+    }
+
+    /**
+     * The URI that activates UCP on an A2A message, the release's versioned reference URI
+     * (`a2a_message.json#/$defs/extension`). The agent card advertises it, and a request naming
+     * extensions must name exactly this one.
+     */
+    public static function extensionUri(UcpProtocolVersion $version): string
+    {
+        return sprintf('https://ucp.dev/%s/specification/reference', $version->value);
     }
 
     public function transport(): Transport
@@ -108,11 +119,20 @@ final class A2aTransportBinding implements DirectReplyBindingInterface
         ]]);
     }
 
+    /**
+     * True when the request names no extensions, or names this release's UCP extension URI as one
+     * member of the comma-separated `X-A2A-Extensions` list. A URI that merely starts like it, or
+     * one for another release, does not activate UCP.
+     */
     private function extensionsAccepted(RequestContext $context): bool
     {
         $extensions = $context->header('X-A2A-Extensions');
 
-        return $extensions === null || trim($extensions) === '' || str_contains($extensions, 'https://ucp.dev/');
+        if ($extensions === null || trim($extensions) === '') {
+            return true;
+        }
+
+        return in_array(self::extensionUri($context->version()), array_map(trim(...), explode(',', $extensions)), true);
     }
 
     /**

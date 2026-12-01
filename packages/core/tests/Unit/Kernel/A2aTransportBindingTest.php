@@ -80,6 +80,7 @@ final class A2aTransportBindingTest extends TestCase
         $location->method('operations')->willReturn([new OperationDefinition('search_locations', 'dev.ucp.common.location.search', 'POST', '/locations/search')]);
         $location->method('availableIn')->willReturn([UcpProtocolVersion::V20260825]);
         $binding = new A2aTransportBinding(new OperationRegistry([$this->module, $location]));
+        $this->headers = [];
         $context = $this->context([['kind' => 'text', 'text' => 'Any stores nearby?']]);
         $context08 = new RequestContext($context->transport, $context->request, $context->config, $context->requestId, UcpProtocolVersion::V20260408);
 
@@ -90,6 +91,36 @@ final class A2aTransportBindingTest extends TestCase
         self::assertIsString($text08);
         self::assertStringEndsWith('one of: create_checkout, get_checkout, search_locations.', $text25);
         self::assertStringEndsWith('one of: create_checkout, get_checkout.', $text08);
+    }
+
+    #[Test]
+    public function anExtensionListNamingTheReleaseUriAmongOthersActivatesUcp(): void
+    {
+        $this->headers = ['X-A2A-Extensions' => 'https://example.com/other-extension, https://ucp.dev/2026-08-25/specification/reference'];
+
+        self::assertSame('create_checkout', $this->binding->resolve($this->context([['kind' => 'data', 'data' => ['a2a.ucp.action' => 'create_checkout']]]))->operation);
+    }
+
+    #[Test]
+    public function anExtensionUriThatOnlyStartsLikeTheReleaseUriIsRefused(): void
+    {
+        $this->headers = ['X-A2A-Extensions' => 'https://ucp.dev/2026-08-25/specification/reference-evil'];
+
+        $this->expectException(UcpProtocolException::class);
+        $this->expectExceptionMessage('X-A2A-Extensions does not reference a supported UCP extension URI.');
+
+        $this->binding->resolve($this->context([['kind' => 'data', 'data' => ['a2a.ucp.action' => 'create_checkout']]]));
+    }
+
+    #[Test]
+    public function anotherReleasesExtensionUriIsRefused(): void
+    {
+        $this->headers = ['X-A2A-Extensions' => 'https://ucp.dev/2026-04-08/specification/reference'];
+
+        $this->expectException(UcpProtocolException::class);
+        $this->expectExceptionMessage('X-A2A-Extensions does not reference a supported UCP extension URI.');
+
+        $this->binding->resolve($this->context([['kind' => 'data', 'data' => ['a2a.ucp.action' => 'create_checkout']]]));
     }
 
     #[Test]

@@ -17,6 +17,7 @@ use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\RestErrorRenderer;
 use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Internal\Json;
+use Ucp\Sdk\Kernel\Pipeline\BusinessOutcomeRendererInterface;
 use Ucp\Sdk\Kernel\Pipeline\PipelineStageInterface;
 use Ucp\Sdk\Service\DiagnosticLoggerInterface;
 use Ucp\Sdk\Service\PublicRequestUriResolverInterface;
@@ -29,6 +30,9 @@ use Ucp\Sdk\Service\RuntimeConfigResolverInterface;
  * The kernel knows no stage by name. Stages arrive as an iterable and are sorted by `order()`, so
  * a slice adds signature verification, idempotency or negotiation by registering a stage. Each
  * stage boundary renders whatever is thrown below it, so an outer stage always receives a response.
+ * A business outcome is rendered by the first stage that renders business outcomes for the
+ * transport ({@see BusinessOutcomeRendererInterface}), so it has the same framing as one the
+ * operation returned.
  */
 final class UcpKernel
 {
@@ -101,12 +105,27 @@ final class UcpKernel
         if ($error->descriptor->isBusinessOutcome) {
             $envelope = $this->envelopes->assembleError($error, $context?->version() ?? UcpProtocolVersion::current(), $context?->pack, null, $context?->attribute(RequestContext::ATTR_NEGOTIATED_CAPABILITIES));
 
-            return $jsonRpc
-                ? $this->jsonRpcErrors->renderBusinessOutcome($envelope, $id)
-                : new HttpResponse(200, ['Content-Type' => 'application/json'], Json::encode($envelope));
+            return ($context !== null ? $this->renderInTransport($context, $envelope) : null)
+                ?? ($jsonRpc ? $this->jsonRpcErrors->renderBusinessOutcome($envelope, $id) : new HttpResponse(200, ['Content-Type' => 'application/json'], Json::encode($envelope)));
         }
 
         return $this->renderTransportError($error, $jsonRpc, $id);
+    }
+
+    /**
+     * @param array<array-key, mixed> $envelope
+     */
+    private function renderInTransport(RequestContext $context, array $envelope): ?HttpResponse
+    {
+        foreach ($this->stages as $stage) {
+            $rendered = $stage instanceof BusinessOutcomeRendererInterface ? $stage->renderBusinessOutcome($context, $envelope) : null;
+
+            if ($rendered !== null) {
+                return $rendered;
+            }
+        }
+
+        return null;
     }
 
     private function renderTransportError(ProtocolError $error, bool $jsonRpc, string|int|null $id): HttpResponse
