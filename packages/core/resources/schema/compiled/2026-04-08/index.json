@@ -1,0 +1,86 @@
+{
+  "request complete shopping/checkout.json": {
+    "file": "dev.ucp.shopping.checkout.json",
+    "type": "CheckoutCompleteRequest"
+  },
+  "request create shopping/cart.json": {
+    "file": "dev.ucp.shopping.cart.json",
+    "type": "CartCreateRequest"
+  },
+  "request create shopping/checkout.json": {
+    "file": "dev.ucp.shopping.checkout.json",
+    "type": "CheckoutCreateRequest"
+  },
+  "request get_product shopping/catalog_lookup.json#get_product_request": {
+    "file": "dev.ucp.shopping.catalog.lookup.json",
+    "type": "CatalogGetProductRequest"
+  },
+  "request lookup shopping/catalog_lookup.json#lookup_request": {
+    "file": "dev.ucp.shopping.catalog.lookup.json",
+    "type": "CatalogLookupRequest"
+  },
+  "request search shopping/catalog_search.json#search_request": {
+    "file": "dev.ucp.shopping.catalog.search.json",
+    "type": "CatalogSearchRequest"
+  },
+  "request update shopping/cart.json": {
+    "file": "dev.ucp.shopping.cart.json",
+    "type": "CartUpdateRequest"
+  },
+  "request update shopping/checkout.json": {
+    "file": "dev.ucp.shopping.checkout.json",
+    "type": "CheckoutUpdateRequest"
+  },
+  "response complete shopping/checkout.json": {
+    "file": "dev.ucp.shopping.checkout.json",
+    "type": "Checkout"
+  },
+  "response create shopping/cart.json": {
+    "file": "dev.ucp.shopping.cart.json",
+    "type": "Cart"
+  },
+  "response create shopping/checkout.json": {
+    "file": "dev.ucp.shopping.checkout.json",
+    "type": "Checkout"
+  },
+  "response get_product shopping/catalog_lookup.json#get_product_response": {
+    "file": "dev.ucp.shopping.catalog.lookup.json",
+    "type": "CatalogGetProductResponse"
+  },
+  "response lookup shopping/catalog_lookup.json#lookup_response": {
+    "file": "dev.ucp.shopping.catalog.lookup.json",
+    "type": "CatalogLookupResponse"
+  },
+  "response read discovery/profile.json#business_profile": {
+    "file": "full.json",
+    "type": "BusinessProfile"
+  },
+  "response read discovery/profile.json#platform_profile": {
+    "file": "full.json",
+    "type": "PlatformProfile"
+  },
+  "response read shopping/cart.json": {
+    "file": "dev.ucp.shopping.cart.json",
+    "type": "Cart"
+  },
+  "response read shopping/checkout.json": {
+    "file": "dev.ucp.shopping.checkout.json",
+    "type": "Checkout"
+  },
+  "response read shopping/order.json": {
+    "file": "dev.ucp.shopping.order.json",
+    "type": "Order"
+  },
+  "response search shopping/catalog_search.json#search_response": {
+    "file": "dev.ucp.shopping.catalog.search.json",
+    "type": "CatalogSearchResponse"
+  },
+  "response update shopping/cart.json": {
+    "file": "dev.ucp.shopping.cart.json",
+    "type": "Cart"
+  },
+  "response update shopping/checkout.json": {
+    "file": "dev.ucp.shopping.checkout.json",
+    "type": "Checkout"
+  }
+}
