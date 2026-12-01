@@ -67,7 +67,7 @@ final readonly class DefaultAgentProfileFetcher implements AgentProfileFetcherIn
             : 'profile.json#/$defs/platform_schema';
 
         $payload = json_decode($rawJson, false, 512, \JSON_THROW_ON_ERROR);
-        $violations = $this->schemaValidator->validate($version, new SchemaReference($path, SchemaDirection::Request), $payload);
+        $violations = $this->schemaValidator->validate($version, new SchemaReference($path, SchemaDirection::Response), $payload);
 
         if ($violations !== []) {
             $details = array_map(static fn ($violation): array => ['path' => $violation->path, 'content' => $violation->message], $violations);

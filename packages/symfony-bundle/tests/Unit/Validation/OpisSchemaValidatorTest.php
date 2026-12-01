@@ -5,17 +5,23 @@ declare(strict_types=1);
 namespace Ucp\Sdk\Symfony\Tests\Unit\Validation;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Ucp\Sdk\Domain\Common\JsonObject;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
+use Ucp\Sdk\Protocol\ProtocolPackInterface;
 use Ucp\Sdk\Protocol\SchemaDirection;
 use Ucp\Sdk\Protocol\SchemaReference;
+use Ucp\Sdk\Protocol\Version\V20260408\ProtocolPack as ProtocolPack20260408;
+use Ucp\Sdk\Protocol\Version\V20260825\ProtocolPack as ProtocolPack20260825;
 use Ucp\Sdk\Symfony\Validation\OpisSchemaValidator;
 
 #[CoversClass(OpisSchemaValidator::class)]
 final class OpisSchemaValidatorTest extends TestCase
 {
+    private const LINE_ITEMS = [['item' => ['id' => 'sku-1'], 'quantity' => 2]];
+
     private OpisSchemaValidator $validator;
 
     protected function setUp(): void
@@ -24,14 +30,12 @@ final class OpisSchemaValidatorTest extends TestCase
     }
 
     #[Test]
-    public function itValidatesA20260825PlatformProfileAgainstThePinnedSchema(): void
+    public function itValidatesA20260825PlatformProfileAgainstTheCompiledSchema(): void
     {
-        $document = json_decode($this->fixture('platform-2026-08-25.json'), true, 512, \JSON_THROW_ON_ERROR);
-
         $violations = $this->validator->validate(
             UcpProtocolVersion::V20260825,
-            new SchemaReference('profile.json#/$defs/platform_schema', SchemaDirection::Request),
-            $document,
+            new SchemaReference('profile.json#/$defs/platform_schema', SchemaDirection::Response),
+            json_decode($this->fixture('platform-2026-08-25.json'), true, 512, \JSON_THROW_ON_ERROR),
         );
 
         self::assertSame([], $violations);
@@ -40,12 +44,10 @@ final class OpisSchemaValidatorTest extends TestCase
     #[Test]
     public function itValidatesA20260408PlatformProfileAgainstTheLegacyDiscoverySchema(): void
     {
-        $document = json_decode($this->fixture('platform-2026-04-08.json'), true, 512, \JSON_THROW_ON_ERROR);
-
         $violations = $this->validator->validate(
             UcpProtocolVersion::V20260408,
-            new SchemaReference('discovery/profile.json#/$defs/platform_profile', SchemaDirection::Request),
-            $document,
+            new SchemaReference('discovery/profile.json#/$defs/platform_profile', SchemaDirection::Response),
+            json_decode($this->fixture('platform-2026-04-08.json'), true, 512, \JSON_THROW_ON_ERROR),
         );
 
         self::assertSame([], $violations);
@@ -56,7 +58,7 @@ final class OpisSchemaValidatorTest extends TestCase
     {
         $violations = $this->validator->validate(
             UcpProtocolVersion::V20260825,
-            new SchemaReference('profile.json#/$defs/platform_schema', SchemaDirection::Request),
+            new SchemaReference('profile.json#/$defs/platform_schema', SchemaDirection::Response),
             ['ucp' => ['version' => 'not-a-date']],
         );
 
@@ -70,7 +72,7 @@ final class OpisSchemaValidatorTest extends TestCase
     {
         $violations = $this->validator->validate(
             UcpProtocolVersion::V20260825,
-            new SchemaReference('profile.json#/$defs/platform_schema', SchemaDirection::Request),
+            new SchemaReference('profile.json#/$defs/platform_schema', SchemaDirection::Response),
             new JsonObject([
                 'ucp' => [
                     'version' => '2026-08-25',
@@ -87,15 +89,104 @@ final class OpisSchemaValidatorTest extends TestCase
     #[Test]
     public function itAcceptsFullHttpsSchemaUrisAndStdClassPayloads(): void
     {
-        $payload = json_decode($this->fixture('platform-2026-08-25.json'), false, 512, \JSON_THROW_ON_ERROR);
-
         $violations = $this->validator->validate(
             UcpProtocolVersion::V20260825,
-            new SchemaReference('https://ucp.dev/schemas/profile.json#/$defs/platform_schema', SchemaDirection::Request),
+            new SchemaReference('https://ucp.dev/schemas/profile.json#/$defs/platform_schema', SchemaDirection::Response),
+            json_decode($this->fixture('platform-2026-08-25.json'), false, 512, \JSON_THROW_ON_ERROR),
+        );
+
+        self::assertSame([], $violations);
+    }
+
+    #[Test]
+    #[DataProvider('versions')]
+    public function aCreateCartRequestWithLineItemsIsValid(UcpProtocolVersion $version): void
+    {
+        $violations = $this->validator->validate(
+            $version,
+            new SchemaReference('shopping/cart.json', SchemaDirection::Request, 'create_cart'),
+            ['line_items' => self::LINE_ITEMS],
+        );
+
+        self::assertSame([], $violations);
+    }
+
+    #[Test]
+    #[DataProvider('versions')]
+    public function aCreateCartRequestWithoutTheRequiredLineItemsIsRejected(UcpProtocolVersion $version): void
+    {
+        $violations = $this->validator->validate(
+            $version,
+            new SchemaReference('shopping/cart.json', SchemaDirection::Request, 'create_cart'),
+            ['buyer' => ['email' => 'buyer@example.com']],
+        );
+
+        self::assertNotSame([], $violations);
+        self::assertStringContainsString('line_items', $violations[0]->message);
+    }
+
+    /**
+     * `currency` is `ucp_request: omit`: ucp-schema removes it from `properties` as well as from
+     * `required`, so its response-side `type: string` no longer constrains a request.
+     */
+    #[Test]
+    #[DataProvider('versions')]
+    public function anOmittedFieldIsNoLongerPartOfTheRequestSchema(UcpProtocolVersion $version): void
+    {
+        $violations = $this->validator->validate(
+            $version,
+            new SchemaReference('shopping/checkout.json', SchemaDirection::Request, 'create_checkout'),
+            ['line_items' => self::LINE_ITEMS, 'currency' => 42],
+        );
+
+        self::assertSame([], $violations);
+    }
+
+    /**
+     * `line_items` is required on create but `ucp_request: {"complete": "omit"}`: the complete
+     * request has no `line_items` property left to constrain.
+     */
+    #[Test]
+    #[DataProvider('versions')]
+    public function theSameFieldIsConstrainedPerOperation(UcpProtocolVersion $version): void
+    {
+        $create = $this->validator->validate(
+            $version,
+            new SchemaReference('shopping/checkout.json', SchemaDirection::Request, 'create_checkout'),
+            ['line_items' => 42],
+        );
+        $complete = $this->validator->validate(
+            $version,
+            new SchemaReference('shopping/checkout.json', SchemaDirection::Request, 'complete_checkout'),
+            json_decode('{"payment":{},"line_items":42}', false, 512, \JSON_THROW_ON_ERROR),
+        );
+
+        self::assertSame(['$.line_items'], array_map(static fn ($violation): string => $violation->path, $create));
+        self::assertSame([], $complete);
+    }
+
+    #[Test]
+    #[DataProvider('versions')]
+    public function anEmptyObjectMemberIsAnObjectToTheValidator(UcpProtocolVersion $version): void
+    {
+        $payload = json_decode('{"line_items":[{"item":{"id":"sku-1"},"quantity":1}],"buyer":{},"context":{}}', false, 512, \JSON_THROW_ON_ERROR);
+
+        $violations = $this->validator->validate(
+            $version,
+            new SchemaReference('shopping/cart.json', SchemaDirection::Request, 'create_cart'),
             $payload,
         );
 
         self::assertSame([], $violations);
+    }
+
+    #[Test]
+    #[DataProvider('operationSchemas')]
+    public function everyOperationSchemaAPackResolvesHasACompiledSchema(ProtocolPackInterface $pack, string $operation, SchemaDirection $direction): void
+    {
+        $this->validator->validate($pack->version(), $pack->resolveOperationSchema($operation, $direction), new \stdClass());
+
+        $this->addToAssertionCount(1);
     }
 
     #[Test]
@@ -108,9 +199,48 @@ final class OpisSchemaValidatorTest extends TestCase
 
         $validator->validate(
             UcpProtocolVersion::V20260825,
-            new SchemaReference('profile.json', SchemaDirection::Request),
+            new SchemaReference('profile.json', SchemaDirection::Response),
             new \stdClass(),
         );
+    }
+
+    #[Test]
+    public function itThrowsWhenNoSchemaWasCompiledForTheReference(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('scripts/compile-ucp-schemas.sh');
+
+        $this->validator->validate(
+            UcpProtocolVersion::V20260825,
+            new SchemaReference('shopping/checkout.json', SchemaDirection::Request, 'get_checkout'),
+            new \stdClass(),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{UcpProtocolVersion}>
+     */
+    public static function versions(): iterable
+    {
+        yield '2026-08-25' => [UcpProtocolVersion::V20260825];
+        yield '2026-04-08' => [UcpProtocolVersion::V20260408];
+    }
+
+    /**
+     * @return iterable<string, array{ProtocolPackInterface, string, SchemaDirection}>
+     */
+    public static function operationSchemas(): iterable
+    {
+        foreach ([new ProtocolPack20260825(), new ProtocolPack20260408()] as $pack) {
+            foreach (['REQUEST_SCHEMAS' => SchemaDirection::Request, 'RESPONSE_SCHEMAS' => SchemaDirection::Response] as $constant => $direction) {
+                $schemas = (new \ReflectionClassConstant($pack, $constant))->getValue();
+                self::assertIsArray($schemas);
+
+                foreach (array_keys($schemas) as $operation) {
+                    yield sprintf('%s %s %s', $pack->version()->value, $direction->value, $operation) => [$pack, (string) $operation, $direction];
+                }
+            }
+        }
     }
 
     private function fixture(string $name): string
