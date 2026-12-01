@@ -8,20 +8,20 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Ucp\Sdk\Domain\Common\Item;
+use Ucp\Sdk\Domain\Common\Total;
 use Ucp\Sdk\Domain\Order\Order;
 use Ucp\Sdk\Domain\Order\OrderAdjustment;
 use Ucp\Sdk\Domain\Order\OrderExpectation;
 use Ucp\Sdk\Domain\Order\OrderFulfillmentEvent;
-use Ucp\Sdk\Domain\Order\OrderItem;
 use Ucp\Sdk\Domain\Order\OrderLineQuantity;
-use Ucp\Sdk\Domain\Order\OrderTotal;
 use Ucp\Sdk\Domain\Webhook\WebhookDispatchResult;
 use Ucp\Sdk\Enum\OrderAdjustmentStatus;
 use Ucp\Sdk\Tests\Support\OrderFixtures;
 
 #[CoversClass(Order::class)]
-#[CoversClass(OrderItem::class)]
-#[CoversClass(OrderTotal::class)]
+#[CoversClass(Item::class)]
+#[CoversClass(Total::class)]
 #[CoversClass(OrderLineQuantity::class)]
 #[CoversClass(OrderExpectation::class)]
 #[CoversClass(OrderFulfillmentEvent::class)]
@@ -67,7 +67,7 @@ final class OrderValueObjectsTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        new OrderItem('', 'Shirt', 100);
+        new Item('', 'Shirt', 100);
     }
 
     #[Test]
@@ -75,7 +75,7 @@ final class OrderValueObjectsTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        new OrderItem('sku', 'Shirt', -1);
+        new Item('sku', 'Shirt', -1);
     }
 
     #[Test]
@@ -83,7 +83,7 @@ final class OrderValueObjectsTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        new OrderTotal('', 100);
+        new Total('', 100);
     }
 
     #[Test]

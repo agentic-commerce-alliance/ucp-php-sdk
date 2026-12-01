@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Protocol\Version\Checkout;
 
-use Ucp\Sdk\Domain\Checkout\Buyer;
-use Ucp\Sdk\Domain\Checkout\BuyerConsent;
-use Ucp\Sdk\Domain\Checkout\Link;
+use Ucp\Sdk\Domain\Common\Buyer;
+use Ucp\Sdk\Domain\Common\BuyerConsent;
 use Ucp\Sdk\Domain\Common\JsonObject;
+use Ucp\Sdk\Domain\Common\Link;
 
 final readonly class CheckoutBuyerWriter
 {
@@ -31,7 +31,7 @@ final readonly class CheckoutBuyerWriter
             $wire['consent'] = $this->consent($buyer->consent);
         }
 
-        return $wire + $buyer->extra;
+        return $wire + $buyer->extensions;
     }
 
     private function consent(BuyerConsent $consent): JsonObject

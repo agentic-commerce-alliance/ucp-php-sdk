@@ -7,11 +7,13 @@ namespace Ucp\Sdk\Protocol\Version\Checkout;
 use Ucp\Sdk\Domain\Checkout\Checkout;
 use Ucp\Sdk\Kernel\Operation\OperationDefinition;
 use Ucp\Sdk\Module\CheckoutModule;
+use Ucp\Sdk\Protocol\Version\Shared\AbstractCommonCodec;
 use Ucp\Sdk\Protocol\WireDecoderInterface;
 use Ucp\Sdk\Protocol\WireEncoderInterface;
 
 /**
- * Shared checkout wire codec. Concrete version codecs only pass their {@see CheckoutWireStyle}.
+ * Shared checkout wire codec. Concrete version codecs only pass their {@see CheckoutWireStyle} and
+ * their common codec.
  *
  * `get_checkout` and `cancel_checkout` have no request body: they decode to an empty object and
  * the module reads the id from the call.
@@ -22,10 +24,10 @@ abstract readonly class AbstractCheckoutCodec implements WireDecoderInterface, W
 
     private CheckoutResponseWriter $writer;
 
-    public function __construct(CheckoutWireStyle $style)
+    public function __construct(CheckoutWireStyle $style, AbstractCommonCodec $common)
     {
         $this->reader = new CheckoutRequestReader($style);
-        $this->writer = new CheckoutResponseWriter($style);
+        $this->writer = new CheckoutResponseWriter($style, $common);
     }
 
     public function supports(OperationDefinition $operation): bool

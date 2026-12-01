@@ -14,6 +14,6 @@ final readonly class CheckoutCodec extends AbstractCheckoutCodec
 {
     public function __construct()
     {
-        parent::__construct(CheckoutWireStyle::v20260408());
+        parent::__construct(CheckoutWireStyle::v20260408(), new CommonCodec());
     }
 }

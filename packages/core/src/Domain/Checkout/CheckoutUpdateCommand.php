@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Domain\Checkout;
 
+use Ucp\Sdk\Domain\Common\Buyer;
+use Ucp\Sdk\Domain\Common\LineItem;
+
 /**
  * `update_checkout`: a full replacement of the mutable parts of the session, as the spec's `PUT`
  * defines. `id` comes from the path on 2026-08-25 and from the body or path on 2026-04-08.

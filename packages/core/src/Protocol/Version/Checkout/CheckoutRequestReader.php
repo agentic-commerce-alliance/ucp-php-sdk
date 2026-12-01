@@ -8,7 +8,9 @@ use Ucp\Sdk\Domain\Checkout\Ap2Data;
 use Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand;
 use Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand;
 use Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand;
-use Ucp\Sdk\Domain\Checkout\LineItem;
+use Ucp\Sdk\Domain\Common\Item;
+use Ucp\Sdk\Domain\Common\LineItem;
+use Ucp\Sdk\Protocol\Version\Shared\WireInput;
 
 /**
  * Decodes the three checkout request bodies into commands. Members this reader does not model
@@ -34,7 +36,7 @@ final readonly class CheckoutRequestReader
     public function create(array $payload): CheckoutCreateCommand
     {
         $body = WireInput::object($payload, '');
-        $cartId = WireInput::optString($body, 'cart_id', '');
+        $cartId = WireInput::optionalString($body, 'cart_id', '');
         [$buyer, $context, $signals, $attribution, $payment, $extensions] = $this->envelopeFields($body);
 
         return new CheckoutCreateCommand(
@@ -60,7 +62,7 @@ final readonly class CheckoutRequestReader
         [$buyer, $context, $signals, $attribution, $payment, $extensions] = $this->envelopeFields($body);
 
         return new CheckoutUpdateCommand(
-            WireInput::optString($body, 'id', '') ?? '',
+            WireInput::optionalString($body, 'id', '') ?? '',
             $this->lineItems($body, true),
             $buyer,
             $context,
@@ -74,15 +76,15 @@ final readonly class CheckoutRequestReader
     /**
      * @param array<string, mixed> $body
      *
-     * @return array{?\Ucp\Sdk\Domain\Checkout\Buyer, ?array<string, mixed>, ?array<string, mixed>, ?array<string, mixed>, ?\Ucp\Sdk\Domain\Checkout\Payment, array<string, mixed>}
+     * @return array{?\Ucp\Sdk\Domain\Common\Buyer, ?array<string, mixed>, ?array<string, mixed>, ?array<string, mixed>, ?\Ucp\Sdk\Domain\Checkout\Payment, array<string, mixed>}
      */
     private function envelopeFields(array $body): array
     {
         return [
             $this->buyers->read($body, ''),
-            WireInput::optObject($body, 'context', ''),
-            WireInput::optObject($body, 'signals', ''),
-            WireInput::optObject($body, 'attribution', ''),
+            WireInput::optionalObject($body, 'context', ''),
+            WireInput::optionalObject($body, 'signals', ''),
+            WireInput::optionalObject($body, 'attribution', ''),
             $this->payments->read($body, false),
             $this->extensions($body, ['cart_id', 'ap2']),
         ];
@@ -100,12 +102,12 @@ final readonly class CheckoutRequestReader
         \assert($payment !== null);
 
         return new CheckoutCompleteCommand(
-            WireInput::optString($body, 'id', '') ?? '',
+            WireInput::optionalString($body, 'id', '') ?? '',
             $payment,
             $this->ap2($body),
             null,
-            WireInput::optObject($body, 'signals', ''),
-            WireInput::optObject($body, 'attribution', ''),
+            WireInput::optionalObject($body, 'signals', ''),
+            WireInput::optionalObject($body, 'attribution', ''),
             $this->extensions($body, ['cart_id', 'ap2']),
         );
     }
@@ -135,20 +137,16 @@ final readonly class CheckoutRequestReader
     private function lineItem(array $raw, string $path): LineItem
     {
         $item = WireInput::object($raw['item'] ?? null, $path . '/item');
-        $quantity = WireInput::int($raw, 'quantity', $path);
+        $quantity = WireInput::requiredInt($raw, 'quantity', $path);
         if ($quantity < 1) {
             throw WireInput::fail($path . '/quantity', '"quantity" must be at least 1.');
         }
 
         return new LineItem(
-            WireInput::string($item, 'id', $path . '/item'),
+            WireInput::optionalString($raw, 'id', $path),
+            new Item(WireInput::nonEmptyString($item, 'id', $path . '/item')),
             $quantity,
-            WireInput::optString($raw, 'id', $path),
-            null,
-            null,
-            null,
-            [],
-            WireInput::optString($raw, 'parent_id', $path),
+            parentId: WireInput::optionalString($raw, 'parent_id', $path),
         );
     }
 
@@ -157,14 +155,14 @@ final readonly class CheckoutRequestReader
      */
     private function ap2(array $body): ?Ap2Data
     {
-        $ap2 = WireInput::optObject($body, 'ap2', '');
+        $ap2 = WireInput::optionalObject($body, 'ap2', '');
         if ($ap2 === null) {
             return null;
         }
 
         return new Ap2Data(
-            WireInput::optString($ap2, 'merchant_authorization', '/ap2'),
-            WireInput::optString($ap2, 'checkout_mandate', '/ap2'),
+            WireInput::optionalString($ap2, 'merchant_authorization', '/ap2'),
+            WireInput::optionalString($ap2, 'checkout_mandate', '/ap2'),
         );
     }
 

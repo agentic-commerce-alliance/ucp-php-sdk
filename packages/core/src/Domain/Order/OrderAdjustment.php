@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Domain\Order;
 
+use Ucp\Sdk\Domain\Common\Total;
 use Ucp\Sdk\Enum\OrderAdjustmentStatus;
 
 /**
@@ -14,7 +15,7 @@ final readonly class OrderAdjustment
     /**
      * @param string                  $occurredAt RFC 3339 date-time
      * @param list<OrderLineQuantity> $lineItems  signed quantities
-     * @param list<OrderTotal>        $totals
+     * @param list<Total>        $totals
      */
     public function __construct(
         public string $id,

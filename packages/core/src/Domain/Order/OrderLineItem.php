@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Domain\Order;
 
+use Ucp\Sdk\Domain\Common\Item;
+use Ucp\Sdk\Domain\Common\Total;
 use Ucp\Sdk\Enum\OrderLineStatus;
 
 /**
@@ -15,11 +17,11 @@ use Ucp\Sdk\Enum\OrderLineStatus;
 final readonly class OrderLineItem
 {
     /**
-     * @param list<OrderTotal> $totals
+     * @param list<Total> $totals
      */
     public function __construct(
         public string $id,
-        public OrderItem $item,
+        public Item $item,
         public OrderQuantity $quantity,
         public array $totals = [],
         public ?string $parentId = null,

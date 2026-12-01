@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ucp\Sdk\Domain\Order;
 
 use Ucp\Sdk\Domain\Common\JsonObject;
+use Ucp\Sdk\Domain\Common\Total;
 
 /**
  * The canonical, wire-free order a platform adapter hands to the SDK.
@@ -16,7 +17,7 @@ final readonly class Order
 {
     /**
      * @param list<OrderLineItem>        $lineItems
-     * @param list<OrderTotal>           $totals       must hold one `subtotal` and one `total`
+     * @param list<Total>           $totals       must hold one `subtotal` and one `total`
      * @param list<OrderExpectation>     $expectations
      * @param list<OrderFulfillmentEvent> $events
      * @param list<OrderAdjustment>      $adjustments

@@ -7,6 +7,7 @@ namespace Ucp\Sdk\Protocol\Version\Checkout;
 use Ucp\Sdk\Domain\Checkout\DetokenizeCommand;
 use Ucp\Sdk\Domain\Checkout\TokenBinding;
 use Ucp\Sdk\Domain\Checkout\TokenizeCommand;
+use Ucp\Sdk\Protocol\Version\Shared\WireInput;
 
 /**
  * Reads the tokenization handler requests. The two spec versions bind differently: 2026-08-25 sends
@@ -24,7 +25,7 @@ final readonly class TokenizationWireReader
         $body = WireInput::object($payload, '');
         [$binding, $accessToken] = $this->binding($body);
         $credential = WireInput::object($body['credential'] ?? null, '/credential');
-        WireInput::string($credential, 'type', '/credential');
+        WireInput::nonEmptyString($credential, 'type', '/credential');
 
         return new TokenizeCommand($credential, $binding, $accessToken);
     }
@@ -37,7 +38,7 @@ final readonly class TokenizationWireReader
         $body = WireInput::object($payload, '');
         [$binding, $accessToken] = $this->binding($body);
 
-        return new DetokenizeCommand(WireInput::string($body, 'token', ''), $binding, $accessToken);
+        return new DetokenizeCommand(WireInput::nonEmptyString($body, 'token', ''), $binding, $accessToken);
     }
 
     /**
@@ -48,13 +49,13 @@ final readonly class TokenizationWireReader
     private function binding(array $body): array
     {
         $binding = WireInput::object($body['binding'] ?? null, '/binding');
-        $identity = WireInput::optObject($binding, 'identity', '/binding') ?? WireInput::optObject($body, 'identity', '');
-        $accessToken = $identity === null ? null : WireInput::string($identity, 'access_token', '/identity');
+        $identity = WireInput::optionalObject($binding, 'identity', '/binding') ?? WireInput::optionalObject($body, 'identity', '');
+        $accessToken = $identity === null ? null : WireInput::nonEmptyString($identity, 'access_token', '/identity');
 
         if (array_key_exists('checkout_id', $binding)) {
-            return [new TokenBinding(TokenBinding::CHECKOUT, WireInput::string($binding, 'checkout_id', '/binding')), $accessToken];
+            return [new TokenBinding(TokenBinding::CHECKOUT, WireInput::nonEmptyString($binding, 'checkout_id', '/binding')), $accessToken];
         }
 
-        return [new TokenBinding(WireInput::string($binding, 'type', '/binding'), WireInput::string($binding, 'id', '/binding')), $accessToken];
+        return [new TokenBinding(WireInput::nonEmptyString($binding, 'type', '/binding'), WireInput::nonEmptyString($binding, 'id', '/binding')), $accessToken];
     }
 }

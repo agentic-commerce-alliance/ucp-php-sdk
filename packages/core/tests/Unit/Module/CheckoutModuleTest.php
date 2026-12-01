@@ -14,10 +14,11 @@ use Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand;
 use Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand;
 use Ucp\Sdk\Domain\Checkout\CheckoutStatus;
 use Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand;
-use Ucp\Sdk\Domain\Checkout\LineItem;
-use Ucp\Sdk\Domain\Checkout\Link;
 use Ucp\Sdk\Domain\Checkout\Payment;
-use Ucp\Sdk\Domain\Checkout\Total;
+use Ucp\Sdk\Domain\Common\Item;
+use Ucp\Sdk\Domain\Common\LineItem;
+use Ucp\Sdk\Domain\Common\Link;
+use Ucp\Sdk\Domain\Common\Total;
 use Ucp\Sdk\Domain\Http\HttpRequest;
 use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Error\ProtocolErrorCode;
@@ -43,7 +44,7 @@ final class CheckoutModuleTest extends TestCase
     protected function setUp(): void
     {
         $this->provider = $this->createMock(CheckoutProviderInterface::class);
-        $this->checkout = new Checkout('chk_1', CheckoutStatus::ReadyForComplete, 'EUR', [new LineItem('sku-1', 1)], [new Total('total', 500)], [new Link('terms_of_service', 'https://shop.example/tos')]);
+        $this->checkout = new Checkout('chk_1', CheckoutStatus::ReadyForComplete, 'EUR', [new LineItem(null, new Item('sku-1'), 1)], [new Total('total', 500)], [new Link('terms_of_service', 'https://shop.example/tos')]);
         $pack = $this->createMock(ProtocolPackInterface::class);
         $pack->method('wireEncoder')->willReturn(new CheckoutCodec());
         $this->context = new RequestContext(Transport::Rest, new HttpRequest('POST', 'https://shop.example/ucp/v1/checkout-sessions'), RuntimeConfig::builder('https://shop.example')->build(), 'req-1', null, $pack);
@@ -98,7 +99,7 @@ final class CheckoutModuleTest extends TestCase
     {
         $this->provider->expects(self::once())->method('update')->with(self::callback(static fn (CheckoutUpdateCommand $command): bool => $command->id === 'chk_1'), $this->context)->willReturn($this->checkout);
 
-        (new CheckoutModule($this->provider))->execute(new OperationCall('update_checkout', [], 'chk_1'), new CheckoutUpdateCommand('chk_other', [new LineItem('sku-1', 1)]), $this->context);
+        (new CheckoutModule($this->provider))->execute(new OperationCall('update_checkout', [], 'chk_1'), new CheckoutUpdateCommand('chk_other', [new LineItem(null, new Item('sku-1'), 1)]), $this->context);
     }
 
     #[Test]

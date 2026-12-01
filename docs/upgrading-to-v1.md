@@ -317,8 +317,8 @@ For an MCP endpoint built on the kernel, see
 | `CatalogProductRequest`, `CatalogProductResponse` | `Domain\Catalog\ProductQuery`, `ProductDetail` |
 | `Model\Catalog\Product` | `Domain\Catalog\Product` |
 | `Checkout*Request` | `Domain\Checkout\Checkout*Command` |
-| `Checkout`, `BuyerConsent`, `ConsentPurpose`, `PaymentInstrument` | Same names in `Domain\Checkout` |
-| `Buyer`, `LineItem`, `Link`, `Measure`, `Media`, `Message`, `Money`, `Signals`, `Unit`, `UnitPrice` | Same names in `Domain\Common` |
+| `Checkout`, `PaymentInstrument` | Same names in `Domain\Checkout` |
+| `Buyer`, `BuyerConsent`, `ConsentPurpose`, `LineItem`, `Link`, `Measure`, `Media`, `Message`, `Money`, `Signals`, `Unit`, `UnitPrice` | Same names in `Domain\Common`, shared by cart, checkout and order |
 | `HttpRequest`, `HttpResponse` | `Domain\Http\HttpRequest`, `HttpResponse` |
 | `OrderView` | `Domain\Order\Order` |
 | `Adjustment` | `Domain\Order\OrderAdjustment` |

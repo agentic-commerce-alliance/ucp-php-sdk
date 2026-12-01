@@ -251,7 +251,7 @@ abstract class AbstractCatalogCodec implements WireEncoderInterface, WireDecoder
         return new CatalogSearchQuery(
             WireInput::optionalString($payload, 'query', ''),
             $this->decodeFilters($payload),
-            $pagination === null ? null : new PaginationRequest(WireInput::optionalString($pagination, 'cursor', 'pagination.'), WireInput::optionalInt($pagination, 'limit', 'pagination.')),
+            $pagination === null ? null : new PaginationRequest(WireInput::optionalString($pagination, 'cursor', '/pagination'), WireInput::optionalInt($pagination, 'limit', '/pagination')),
             ...$this->decodeHints($payload),
         );
     }
@@ -272,11 +272,11 @@ abstract class AbstractCatalogCodec implements WireEncoderInterface, WireDecoder
         $selected = [];
 
         foreach (WireInput::optionalList($payload, 'selected', '') as $index => $row) {
-            $row = WireInput::object($row, sprintf('selected[%d]', $index));
+            $row = WireInput::object($row, '/selected/' . $index);
             $selected[] = new SelectedOption(
-                WireInput::requiredString($row, 'name', sprintf('selected[%d].', $index)),
-                WireInput::requiredString($row, 'label', sprintf('selected[%d].', $index)),
-                WireInput::optionalString($row, 'id', sprintf('selected[%d].', $index)),
+                WireInput::requiredString($row, 'name', '/selected/' . $index),
+                WireInput::requiredString($row, 'label', '/selected/' . $index),
+                WireInput::optionalString($row, 'id', '/selected/' . $index),
             );
         }
 
@@ -300,11 +300,11 @@ abstract class AbstractCatalogCodec implements WireEncoderInterface, WireDecoder
             return null;
         }
 
-        $price = WireInput::optionalObject($filters, 'price', 'filters.');
+        $price = WireInput::optionalObject($filters, 'price', '/filters');
 
         return new SearchFilters(
-            WireInput::stringList($filters, 'categories', 'filters.'),
-            $price === null ? null : new PriceFilter(WireInput::optionalInt($price, 'min', 'filters.price.'), WireInput::optionalInt($price, 'max', 'filters.price.')),
+            WireInput::stringList($filters, 'categories', '/filters'),
+            $price === null ? null : new PriceFilter(WireInput::optionalInt($price, 'min', '/filters/price'), WireInput::optionalInt($price, 'max', '/filters/price')),
             WireInput::remainder($filters, ['categories', 'price']),
         );
     }
@@ -324,9 +324,9 @@ abstract class AbstractCatalogCodec implements WireEncoderInterface, WireDecoder
         $attribution = WireInput::optionalObject($payload, 'attribution', '');
 
         return [
-            'context' => $context === null ? null : $this->common->decodeContext($context, 'context.'),
+            'context' => $context === null ? null : $this->common->decodeContext($context, '/context'),
             'signals' => $signals === null ? null : $this->common->decodeSignals($signals),
-            'attribution' => $attribution === null ? null : $this->common->decodeAttribution($attribution, 'attribution.'),
+            'attribution' => $attribution === null ? null : $this->common->decodeAttribution($attribution, '/attribution'),
         ];
     }
 

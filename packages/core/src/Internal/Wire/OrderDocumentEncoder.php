@@ -4,23 +4,26 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Internal\Wire;
 
+use Ucp\Sdk\Domain\Common\Item;
+use Ucp\Sdk\Domain\Common\Total;
 use Ucp\Sdk\Domain\Order\Order;
 use Ucp\Sdk\Domain\Order\OrderAdjustment;
 use Ucp\Sdk\Domain\Order\OrderExpectation;
 use Ucp\Sdk\Domain\Order\OrderFulfillmentEvent;
 use Ucp\Sdk\Domain\Order\OrderLineItem;
 use Ucp\Sdk\Domain\Order\OrderLineQuantity;
-use Ucp\Sdk\Domain\Order\OrderTotal;
+use Ucp\Sdk\Protocol\Version\Shared\AbstractCommonCodec;
 
 /**
  * Turns an `Order` into the members of `shopping/order.json`, without the `ucp` envelope.
  *
  * The two spec versions share the order shape; they differ in what 2026-08-25 added (`policies`,
- * `item.quantity_unit`), so the version codecs pick the flavour and nothing else.
+ * `item.quantity_unit`), so the version codecs pick the flavour and nothing else. Units and unit
+ * prices go through the version's common codec, as they do on a cart.
  */
 final readonly class OrderDocumentEncoder
 {
-    public function __construct(private bool $withPolicies, private bool $withQuantityUnit)
+    public function __construct(private bool $withPolicies, private AbstractCommonCodec $common)
     {
     }
 
@@ -70,15 +73,7 @@ final readonly class OrderDocumentEncoder
      */
     private function line(OrderLineItem $line): array
     {
-        $item = ['id' => $line->item->id, 'title' => $line->item->title, 'price' => $line->item->price];
-
-        if ($line->item->imageUrl !== null) {
-            $item['image_url'] = $line->item->imageUrl;
-        }
-
-        if ($this->withQuantityUnit && $line->item->quantityUnit !== null) {
-            $item['quantity_unit'] = $line->item->quantityUnit;
-        }
+        $item = $this->item($line->item);
 
         $quantity = ['total' => $line->quantity->total, 'fulfilled' => $line->quantity->fulfilled];
 
@@ -98,13 +93,53 @@ final readonly class OrderDocumentEncoder
     }
 
     /**
+     * `item.json` requires `title` and `price` on an order, which the common `Item` leaves optional
+     * for the requests that only name an id.
+     *
      * @return array<string, mixed>
      */
-    private function total(OrderTotal $total): array
+    private function item(Item $item): array
+    {
+        if ($item->title === null || $item->price === null) {
+            throw new \LogicException(sprintf('Order item "%s" needs a title and a price.', $item->id));
+        }
+
+        $wire = ['id' => $item->id, 'title' => $item->title, 'price' => $item->price];
+
+        if ($item->imageUrl !== null) {
+            $wire['image_url'] = $item->imageUrl;
+        }
+
+        if ($item->quantityUnit !== null && $this->common->carriesStructuredUnits()) {
+            $wire['quantity_unit'] = $this->common->encodeQuantityUnit($item->quantityUnit);
+        }
+
+        if ($item->unitPrice !== null) {
+            $wire['unit_price'] = $this->common->encodeUnitPrice($item->unitPrice);
+        }
+
+        return $wire;
+    }
+
+    /**
+     * Keeps the order document's own member order (`amount` before `display_text`), so it cannot
+     * reuse the common codec's total encoder.
+     *
+     * @return array<string, mixed>
+     */
+    private function total(Total $total): array
     {
         $wire = ['type' => $total->type, 'amount' => $total->amount];
 
-        return $total->displayText === null ? $wire : $wire + ['display_text' => $total->displayText];
+        if ($total->displayText !== null) {
+            $wire['display_text'] = $total->displayText;
+        }
+
+        if ($total->lines !== []) {
+            $wire['lines'] = array_map(static fn ($line): array => ['display_text' => $line->displayText, 'amount' => $line->amount], $total->lines);
+        }
+
+        return $wire;
     }
 
     /**

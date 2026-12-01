@@ -8,6 +8,7 @@ use Ucp\Sdk\Domain\Checkout\Payment;
 use Ucp\Sdk\Domain\Checkout\PaymentInstrument;
 use Ucp\Sdk\Domain\Checkout\PaymentInstrumentDisplay;
 use Ucp\Sdk\Domain\Checkout\PostalAddress;
+use Ucp\Sdk\Protocol\Version\Shared\WireInput;
 
 /**
  * Reads the request `payment` object. The credential is kept exactly as sent: under AP2 it holds
@@ -43,7 +44,7 @@ final readonly class CheckoutPaymentReader
         return new Payment(
             $instruments,
             [],
-            $this->style->terms ? WireInput::optString($payment, 'selected_term_id', '/payment') : null,
+            $this->style->terms ? WireInput::optionalString($payment, 'selected_term_id', '/payment') : null,
         );
     }
 
@@ -53,15 +54,15 @@ final readonly class CheckoutPaymentReader
     private function instrument(array $raw, string $path): PaymentInstrument
     {
         return new PaymentInstrument(
-            WireInput::string($raw, 'id', $path),
-            WireInput::string($raw, 'handler_id', $path),
-            WireInput::string($raw, 'type', $path),
-            WireInput::optObject($raw, 'credential', $path),
+            WireInput::nonEmptyString($raw, 'id', $path),
+            WireInput::nonEmptyString($raw, 'handler_id', $path),
+            WireInput::nonEmptyString($raw, 'type', $path),
+            WireInput::optionalObject($raw, 'credential', $path),
             $this->display($raw, $path),
             $this->address($raw, $path),
-            WireInput::optBool($raw, 'selected', $path),
-            $this->style->splitPayments ? WireInput::optInt($raw, 'amount', $path) : null,
-            WireInput::optString($raw, 'network', $path),
+            WireInput::optionalBool($raw, 'selected', $path),
+            $this->style->splitPayments ? WireInput::optionalInt($raw, 'amount', $path) : null,
+            WireInput::optionalString($raw, 'network', $path),
             array_diff_key($raw, array_flip(self::INSTRUMENT_KEYS)),
         );
     }
@@ -71,7 +72,7 @@ final readonly class CheckoutPaymentReader
      */
     private function display(array $raw, string $path): ?PaymentInstrumentDisplay
     {
-        $display = WireInput::optObject($raw, 'display', $path);
+        $display = WireInput::optionalObject($raw, 'display', $path);
         if ($display === null) {
             return null;
         }
@@ -79,11 +80,11 @@ final readonly class CheckoutPaymentReader
         $path .= '/display';
 
         return new PaymentInstrumentDisplay(
-            WireInput::optString($display, 'brand', $path),
-            WireInput::optString($display, 'last_digits', $path),
-            WireInput::optInt($display, 'expiry_month', $path),
-            WireInput::optInt($display, 'expiry_year', $path),
-            WireInput::optString($display, 'card_art', $path),
+            WireInput::optionalString($display, 'brand', $path),
+            WireInput::optionalString($display, 'last_digits', $path),
+            WireInput::optionalInt($display, 'expiry_month', $path),
+            WireInput::optionalInt($display, 'expiry_year', $path),
+            WireInput::optionalString($display, 'card_art', $path),
             array_diff_key($display, array_flip(['brand', 'last_digits', 'expiry_month', 'expiry_year', 'card_art'])),
         );
     }
@@ -93,7 +94,7 @@ final readonly class CheckoutPaymentReader
      */
     private function address(array $raw, string $path): ?PostalAddress
     {
-        $address = WireInput::optObject($raw, 'billing_address', $path);
+        $address = WireInput::optionalObject($raw, 'billing_address', $path);
         if ($address === null) {
             return null;
         }
@@ -101,15 +102,15 @@ final readonly class CheckoutPaymentReader
         $path .= '/billing_address';
 
         return new PostalAddress(
-            WireInput::optString($address, 'extended_address', $path),
-            WireInput::optString($address, 'street_address', $path),
-            WireInput::optString($address, 'address_locality', $path),
-            WireInput::optString($address, 'address_region', $path),
-            WireInput::optString($address, 'address_country', $path),
-            WireInput::optString($address, 'postal_code', $path),
-            WireInput::optString($address, 'first_name', $path),
-            WireInput::optString($address, 'last_name', $path),
-            WireInput::optString($address, 'phone_number', $path),
+            WireInput::optionalString($address, 'extended_address', $path),
+            WireInput::optionalString($address, 'street_address', $path),
+            WireInput::optionalString($address, 'address_locality', $path),
+            WireInput::optionalString($address, 'address_region', $path),
+            WireInput::optionalString($address, 'address_country', $path),
+            WireInput::optionalString($address, 'postal_code', $path),
+            WireInput::optionalString($address, 'first_name', $path),
+            WireInput::optionalString($address, 'last_name', $path),
+            WireInput::optionalString($address, 'phone_number', $path),
         );
     }
 }

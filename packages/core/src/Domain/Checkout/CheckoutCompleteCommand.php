@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Domain\Checkout;
 
+use Ucp\Sdk\Domain\Common\Buyer;
+
 /**
  * `complete_checkout`. `payment` is required; `ap2` carries the checkout mandate when AP2 was
  * negotiated. A `cart_id` sent here is ignored by the codec, as the spec requires.

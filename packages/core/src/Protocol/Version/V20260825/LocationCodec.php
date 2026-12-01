@@ -43,25 +43,11 @@ final class LocationCodec implements WireDecoderInterface, WireEncoderInterface
         $filters = $this->objectOrNull($payload['filters'] ?? null, 'filters') ?? [];
 
         if ($operation->name === self::OPERATION_LOOKUP) {
-            $ids = $payload['ids'] ?? null;
-            if (! is_array($ids) || $ids === [] || array_filter($ids, is_string(...)) !== $ids) {
-                throw $this->invalid('ids', 'ids must be a non-empty list of strings.');
-            }
-
-            return new LocationLookupRequest(array_values($ids), $context, $signals, $distance, $serves, $filters);
+            return new LocationLookupRequest($this->ids($payload['ids'] ?? null), $context, $signals, $distance, $serves, $filters);
         }
 
-        $query = $payload['query'] ?? null;
-        if ($query !== null && ! is_string($query)) {
-            throw $this->invalid('query', 'query must be a string.');
-        }
-
-        $pagination = $this->objectOrNull($payload['pagination'] ?? null, 'pagination') ?? [];
-        $cursor = $pagination['cursor'] ?? null;
-        $limit = $pagination['limit'] ?? null;
-        if (($cursor !== null && ! is_string($cursor)) || ($limit !== null && (! is_int($limit) || $limit < 1))) {
-            throw $this->invalid('pagination', 'pagination needs a string cursor and an integer limit of at least 1.');
-        }
+        $query = $this->query($payload['query'] ?? null);
+        [$cursor, $limit] = $this->pagination($payload['pagination'] ?? null);
 
         return new LocationSearchRequest($query, $context, $signals, $distance, $serves, $filters, $cursor, $limit);
     }
@@ -179,6 +165,42 @@ final class LocationCodec implements WireDecoderInterface, WireEncoderInterface
         } catch (\InvalidArgumentException $e) {
             throw $this->invalid('distance', $e->getMessage());
         }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function ids(mixed $ids): array
+    {
+        if (! is_array($ids) || $ids === [] || array_filter($ids, is_string(...)) !== $ids) {
+            throw $this->invalid('ids', 'ids must be a non-empty list of strings.');
+        }
+
+        return array_values($ids);
+    }
+
+    private function query(mixed $query): ?string
+    {
+        if ($query !== null && ! is_string($query)) {
+            throw $this->invalid('query', 'query must be a string.');
+        }
+
+        return $query;
+    }
+
+    /**
+     * @return array{?string, ?int}
+     */
+    private function pagination(mixed $value): array
+    {
+        $pagination = $this->objectOrNull($value, 'pagination') ?? [];
+        $cursor = $pagination['cursor'] ?? null;
+        $limit = $pagination['limit'] ?? null;
+        if (($cursor !== null && ! is_string($cursor)) || ($limit !== null && (! is_int($limit) || $limit < 1))) {
+            throw $this->invalid('pagination', 'pagination needs a string cursor and an integer limit of at least 1.');
+        }
+
+        return [$cursor, $limit];
     }
 
     /**

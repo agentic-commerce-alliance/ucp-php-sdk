@@ -3,7 +3,6 @@
     "cyclomatic": {
         "Ucp\\Sdk\\Internal\\Profile\\ProfileDocumentCodec::schemaBelongsToNamespace": 11,
         "Ucp\\Sdk\\Protocol\\Version\\Shared\\AbstractCartCodec::encodeCart": 12,
-        "Ucp\\Sdk\\Protocol\\Version\\V20260825\\LocationCodec::decode": 12,
         "Ucp\\Sdk\\Security\\JcsCanonicalizer::canonicalize": 13,
         "Ucp\\Sdk\\Security\\JcsCanonicalizer::number": 15,
         "Ucp\\Sdk\\Security\\SdJwtMandateVerifier::assertKeyBinding": 11,
@@ -28,8 +27,7 @@
         "Ucp\\Sdk\\Domain\\Catalog\\ProductVariant::__construct": 20,
         "Ucp\\Sdk\\Domain\\Checkout\\Checkout::__construct": 19,
         "Ucp\\Sdk\\Domain\\Checkout\\CheckoutCreateCommand::__construct": 8,
-        "Ucp\\Sdk\\Domain\\Checkout\\ConsentPurpose::__construct": 6,
-        "Ucp\\Sdk\\Domain\\Checkout\\LineItem::__construct": 8,
+        "Ucp\\Sdk\\Domain\\Common\\ConsentPurpose::__construct": 6,
         "Ucp\\Sdk\\Domain\\Checkout\\PaymentHandlerDescriptor::__construct": 7,
         "Ucp\\Sdk\\Domain\\Checkout\\PaymentInstrument::__construct": 10,
         "Ucp\\Sdk\\Domain\\Common\\Item::__construct": 6,

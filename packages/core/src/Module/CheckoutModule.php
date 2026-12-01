@@ -13,7 +13,7 @@ use Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface;
 use Ucp\Sdk\Kernel\Operation\OperationCall;
 use Ucp\Sdk\Kernel\Operation\OperationDefinition;
 use Ucp\Sdk\Kernel\RequestContext;
-use Ucp\Sdk\Protocol\Version\Checkout\WireInput;
+use Ucp\Sdk\Protocol\Version\Shared\WireInput;
 use Ucp\Sdk\Provider\CheckoutProviderInterface;
 use Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface;
 
