@@ -63,9 +63,10 @@ $result = $bus->execute(new OperationCall('get_cart', resourceId: $cartId), $con
 transport rather than the payload, so callers do not have to duplicate it into
 `$payload`. Signature verification, negotiation, and idempotency are kernel
 pipeline stages, not part of the bus; a custom transport that bypasses
-`UcpKernel` must provide them itself. See
+`UcpKernel` must provide them itself. A transport that runs through `UcpKernel` gets them
+without further work; see
 [ReferenceMcpController](../examples/merchant-symfony-app/src/Controller/ReferenceMcpController.php)
-for a complete example.
+for MCP.
 
 ## Bootstrapping storage
 

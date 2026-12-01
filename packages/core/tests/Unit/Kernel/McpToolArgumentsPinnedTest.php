@@ -58,7 +58,8 @@ final class McpToolArgumentsPinnedTest extends TestCase
             $tools[$tool->name] = $tool;
         }
 
-        $methods = WireJson::at(WireJson::object((string) file_get_contents(\dirname(__DIR__, 3) . '/resources/schema/pinned/' . $binding)), 'methods');
+        $document = WireJson::object((string) file_get_contents(\dirname(__DIR__, 3) . '/resources/schema/pinned/' . $binding));
+        $methods = WireJson::at($document, 'methods');
         self::assertIsArray($methods);
         self::assertNotSame([], $methods);
 
@@ -75,6 +76,11 @@ final class McpToolArgumentsPinnedTest extends TestCase
                 self::assertIsArray($param);
                 $names[] = WireJson::at($param, 'name');
 
+                if (WireJson::at($param, 'name') === 'meta') {
+                    self::assertArrayHasKey($name, $tools, sprintf('No tool for "%s".', $name));
+                    self::assertSame(self::metaRequired($document, WireJson::at($param, 'schema')), WireJson::at($tools[$name]->inputSchema, 'properties', 'meta', 'required'), sprintf('Required meta of "%s".', $name));
+                }
+
                 if (WireJson::has($param, 'required') && WireJson::at($param, 'required') === true) {
                     $required[] = WireJson::at($param, 'name');
                 }
@@ -84,5 +90,33 @@ final class McpToolArgumentsPinnedTest extends TestCase
             self::assertSame($names, array_keys((array) WireJson::at($tools[$name]->inputSchema, 'properties')), sprintf('Arguments of "%s".', $name));
             self::assertSame($required, WireJson::at($tools[$name]->inputSchema, 'required'), sprintf('Required arguments of "%s".', $name));
         }
+    }
+
+    /**
+     * The keys a binding's `meta` schema requires: its `$ref` to `#/components/schemas/meta`, or
+     * the union over an `allOf` of that reference and further `required` lists.
+     *
+     * @param array<array-key, mixed> $document
+     *
+     * @return list<string>
+     */
+    private static function metaRequired(array $document, mixed $schema): array
+    {
+        self::assertIsArray($schema);
+
+        if (WireJson::has($schema, '$ref')) {
+            self::assertSame('#/components/schemas/meta', WireJson::at($schema, '$ref'));
+
+            return self::metaRequired($document, WireJson::at($document, 'components', 'schemas', 'meta'));
+        }
+
+        $required = WireJson::has($schema, 'required') ? WireJson::at($schema, 'required') : [];
+        self::assertIsArray($required);
+
+        foreach (WireJson::has($schema, 'allOf') ? (array) WireJson::at($schema, 'allOf') : [] as $part) {
+            $required = [...$required, ...self::metaRequired($document, $part)];
+        }
+
+        return array_values(array_unique(array_map(strval(...), $required)));
     }
 }

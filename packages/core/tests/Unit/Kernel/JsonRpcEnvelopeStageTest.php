@@ -28,6 +28,15 @@ final class JsonRpcEnvelopeStageTest extends TestCase
     }
 
     #[Test]
+    public function theMethodIsKeptForLaterStages(): void
+    {
+        $context = $this->through(Transport::Mcp, ['jsonrpc' => '2.0', 'method' => 'notifications/initialized']);
+
+        self::assertSame('notifications/initialized', $context->attribute(RequestContext::ATTR_JSON_RPC_METHOD));
+        self::assertNull($context->attribute(RequestContext::ATTR_JSON_RPC_ID));
+    }
+
+    #[Test]
     public function aBlankA2aMessageIdIsNoKey(): void
     {
         $context = $this->through(Transport::A2a, ['jsonrpc' => '2.0', 'id' => 3, 'method' => 'message/send', 'params' => ['message' => ['messageId' => ' ', 'parts' => []]]]);

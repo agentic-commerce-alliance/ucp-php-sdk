@@ -94,11 +94,13 @@ name, tagged `ucp_sdk.capability_module`.
 ### MCP
 
 The SDK advertises the MCP endpoint configured in `transport.endpoints.mcp` but does
-not serve one. The plugin's MCP controller should be a thin proxy: build an
-`OperationCall`, call `UcpOperationBus::execute()`, describe tools with
-`ToolDescriptorGenerator::generate()`, and render failures with
-`JsonRpcErrorRenderer::render()`. The reference merchant's
-`ReferenceMcpController` shows the shape.
+not serve one. The plugin's MCP controller should hand every JSON-RPC message to
+`UcpKernel::handle()` on `Transport::Mcp`, so `tools/call` gets signature verification,
+idempotency and negotiation, and every message gets the body-size limit and one JSON-RPC decode.
+The MCP session methods (`initialize`, `tools/list`, notifications) belong to the plugin's MCP
+server; answer them from a pipeline stage ordered before the agent-profile stage, describing tools
+with `ToolDescriptorGenerator::generate()`. The reference merchant's `ReferenceMcpController` and
+`ReferenceMcpSessionStage` show the shape.
 
 ### Order webhooks
 

@@ -420,6 +420,57 @@ final class ReferenceMerchantAppTest extends TestCase
         }
     }
 
+    #[Test]
+    public function referenceMcpEndpointRunsSessionMethodsThroughTheKernel(): void
+    {
+        putenv('UCP_MERCHANT_STATE_DIR=' . $this->tmpDir . '/state');
+        putenv('UCP_MERCHANT_CACHE_DIR=' . $this->tmpDir . '/cache');
+        putenv('UCP_MERCHANT_BASE_URI=https://merchant.ucp.test');
+        putenv('UCP_SIGNATURE_POLICY=strict');
+
+        $kernel = new MerchantKernel('test_' . bin2hex(random_bytes(4)), false);
+        $kernel->boot();
+        $post = static fn (string $body, string $path = '/ucp/mcp'): \Symfony\Component\HttpFoundation\Response => $kernel->handle(
+            Request::create('https://merchant.ucp.test' . $path, 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], $body),
+        );
+
+        try {
+            // A notification is acknowledged with 202 and no body, even under a strict signature policy.
+            $notification = $post('{"jsonrpc":"2.0","method":"notifications/initialized"}');
+            self::assertSame(202, $notification->getStatusCode());
+            self::assertSame('', (string) $notification->getContent());
+
+            $initialize = json_decode((string) $post('{"jsonrpc":"2.0","id":"init-1","method":"initialize","params":{}}', '/ucp/2026-04-08/mcp')->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+            self::assertIsArray($initialize);
+            self::assertSame('init-1', $initialize['id']);
+            self::assertSame('2026-04-08', $initialize['result']['serverInfo']['version'] ?? null);
+
+            // The kernel decodes the body: malformed JSON is a parse error, not an invalid request.
+            $malformed = json_decode((string) $post('{"jsonrpc":"2.0","method":')->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+            self::assertIsArray($malformed);
+            self::assertSame(-32700, $malformed['error']['code'] ?? null);
+
+            // The body-size limit applies to session methods too.
+            $oversized = $post(json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list', 'params' => ['pad' => str_repeat('x', 262_144)]], \JSON_THROW_ON_ERROR));
+            self::assertSame(413, $oversized->getStatusCode());
+            self::assertStringContainsString('payload_too_large', (string) $oversized->getContent());
+
+            $unknown = json_decode((string) $post('{"jsonrpc":"2.0","id":7,"method":"resources/list"}')->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+            self::assertIsArray($unknown);
+            self::assertSame(7, $unknown['id']);
+            self::assertSame(-32601, $unknown['error']['code'] ?? null);
+
+            $list = json_decode((string) $post('{"jsonrpc":"2.0","id":1,"method":"tools/list"}')->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+            self::assertIsArray($list);
+            self::assertIsArray($list['result']['tools'] ?? null);
+            $tools = array_column($list['result']['tools'], 'inputSchema', 'name');
+            self::assertSame(['ucp-agent', 'idempotency-key'], $tools['complete_checkout']['properties']['meta']['required'] ?? null);
+            self::assertSame(['ucp-agent'], $tools['create_checkout']['properties']['meta']['required'] ?? null);
+        } finally {
+            $kernel->shutdown();
+        }
+    }
+
     private function seedAgentProfile(
         string $sqlitePath,
         string $version,
