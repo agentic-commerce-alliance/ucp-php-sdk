@@ -6,6 +6,10 @@
 
 - `Ucp\Sdk\Symfony\Routing\DynamicVersionRouteLoader` takes `Ucp\Sdk\Protocol\ProtocolPackRegistry` instead of `RuntimeConfig` and is now `@internal`. It mounts the versioned routes for every protocol version the SDK ships a pack for, not only `protocol.enabled_versions`; whether a request may use a version is decided from the resolved `RuntimeConfig`, and a version it does not serve answers `404 endpoint_not_found`. The bundle wires the loader itself, so only code that constructed it by hand is affected.
 
+### Added
+
+- `Ucp\Sdk\Kernel\Operation\ConfiguredCapabilityModuleInterface`, an optional module contract whose `capabilityConfig(RequestContext)` the profile builder publishes as the capability's `config`. `IdentityLinkingModule` and `PermalinkModule` implement it, so the profile now carries `config.scopes` for identity linking and the required `config.endpoint` for permalink.
+
 ### Fixed
 
 - AP2 is advertised once per release: `dev.ucp.common.payment.ap2_mandate` in the 2026-08-25 profile and `dev.ucp.shopping.ap2_mandate` in the 2026-04-08 profile. `Ap2MandateModule::capabilities()` now returns the 2026-08-25 id only, so `enabled_capabilities` must name that id to keep AP2 on in either release.

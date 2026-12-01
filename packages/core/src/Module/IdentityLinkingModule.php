@@ -7,7 +7,7 @@ namespace Ucp\Sdk\Module;
 use Ucp\Sdk\Domain\Common\JsonObject;
 use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
-use Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface;
+use Ucp\Sdk\Kernel\Operation\ConfiguredCapabilityModuleInterface;
 use Ucp\Sdk\Kernel\Operation\OperationCall;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\IdentityLinkingProviderInterface;
@@ -18,7 +18,7 @@ use Ucp\Sdk\Provider\IdentityLinkingProviderInterface;
  * not UCP operations: discovery is RFC 8414 and RFC 9728 documents served from `/.well-known/`,
  * so the module offers no JSON operation and exposes the documents for the HTTP edge to serve.
  */
-final class IdentityLinkingModule implements CapabilityModuleInterface
+final class IdentityLinkingModule implements ConfiguredCapabilityModuleInterface
 {
     public function __construct(private readonly IdentityLinkingProviderInterface $provider)
     {
