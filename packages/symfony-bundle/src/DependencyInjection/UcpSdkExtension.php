@@ -39,6 +39,7 @@ use Ucp\Sdk\Kernel\Pipeline\CapabilityNegotiationStage;
 use Ucp\Sdk\Kernel\Pipeline\IdempotencyStage;
 use Ucp\Sdk\Kernel\Pipeline\JsonRpcEnvelopeStage;
 use Ucp\Sdk\Kernel\Pipeline\OperationDispatchStage;
+use Ucp\Sdk\Kernel\Pipeline\OperationResolutionStage;
 use Ucp\Sdk\Kernel\Pipeline\PipelineStageInterface;
 use Ucp\Sdk\Kernel\Pipeline\PlatformVersionGuard;
 use Ucp\Sdk\Kernel\Pipeline\ProtocolVersionStage;
@@ -427,6 +428,7 @@ final class UcpSdkExtension extends Extension
             new Reference(UcpOperationBus::class),
             new TaggedIteratorArgument(self::TAG_BINDING),
         ]))->addTag(self::TAG_STAGE));
+        $container->setDefinition(OperationResolutionStage::class, (new Definition(OperationResolutionStage::class, [new Reference(OperationDispatchStage::class)]))->addTag(self::TAG_STAGE));
         $container->setDefinition(IdempotencyStage::class, (new Definition(IdempotencyStage::class, [
             new Reference(IdempotencyRepositoryInterface::class),
             new Reference(OperationDispatchStage::class),

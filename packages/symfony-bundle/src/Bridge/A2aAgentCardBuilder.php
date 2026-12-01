@@ -6,6 +6,7 @@ namespace Ucp\Sdk\Symfony\Bridge;
 
 use Ucp\Sdk\Config\RuntimeConfig;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
+use Ucp\Sdk\Kernel\Operation\A2aTransportBinding;
 use Ucp\Sdk\Kernel\Operation\OperationRegistry;
 use Ucp\Sdk\Protocol\ProtocolPackRegistry;
 use Ucp\Sdk\Service\ProfileBuilderInterface;
@@ -18,6 +19,12 @@ use Ucp\Sdk\Service\ProfileBuilderInterface;
  */
 final readonly class A2aAgentCardBuilder
 {
+    /**
+     * The A2A protocol release this card and the `message/send` binding follow. `protocolVersion`
+     * names A2A's version, not UCP's: the UCP release is in the extension URI.
+     */
+    private const A2A_PROTOCOL_VERSION = '0.3.0';
+
     public function __construct(
         private ProtocolPackRegistry $packs,
         private ProfileBuilderInterface $profiles,
@@ -60,7 +67,7 @@ final readonly class A2aAgentCardBuilder
             'description' => $this->agentDescription,
             'url' => $rpcUrl,
             'version' => $version->value,
-            'protocolVersion' => $version->value,
+            'protocolVersion' => self::A2A_PROTOCOL_VERSION,
             'defaultInputModes' => ['application/json'],
             'defaultOutputModes' => ['application/json'],
             'capabilities' => [
@@ -69,7 +76,7 @@ final readonly class A2aAgentCardBuilder
                 'stateTransitionHistory' => false,
                 'extensions' => [
                     [
-                        'uri' => sprintf('https://ucp.dev/%s/specification/reference', $version->value),
+                        'uri' => A2aTransportBinding::extensionUri($version),
                         'description' => 'Universal Commerce Protocol business capabilities.',
                         'params' => [
                             'capabilities' => $capabilities,

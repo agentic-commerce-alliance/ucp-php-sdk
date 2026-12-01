@@ -31,6 +31,8 @@ final readonly class RequestContext
     public const ATTR_IDEMPOTENCY_KEY = 'ucp.idempotency_key';
     /** A platform profile URL a transport carried outside the `UCP-Agent` header (MCP `meta`). */
     public const ATTR_AGENT_PROFILE_URI = 'ucp.agent_profile_uri';
+    /** The {@see Operation\OperationCall} the request names, set once by the operation resolution stage. */
+    public const ATTR_OPERATION_CALL = 'ucp.operation_call';
 
     /**
      * @param array<string, mixed> $attributes

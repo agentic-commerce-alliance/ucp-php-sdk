@@ -6,6 +6,8 @@ namespace Ucp\Sdk\Kernel\Pipeline;
 
 use Ucp\Sdk\Domain\Http\TransportResponse;
 use Ucp\Sdk\Enum\Transport;
+use Ucp\Sdk\Error\JsonRpcErrorRenderer;
+use Ucp\Sdk\Error\ProtocolErrorCatalog;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Kernel\Operation\McpTransportBinding;
@@ -24,6 +26,11 @@ final class JsonRpcEnvelopeStage implements PipelineStageInterface
 {
     public const ORDER = 250;
 
+    public function __construct(
+        private readonly JsonRpcErrorRenderer $errors = new JsonRpcErrorRenderer(),
+    ) {
+    }
+
     public function order(): int
     {
         return self::ORDER;
@@ -35,8 +42,26 @@ final class JsonRpcEnvelopeStage implements PipelineStageInterface
             return $next($context);
         }
 
-        $raw = $context->request->body;
+        $decoded = $this->decode($context->request->body);
+        $id = $this->id($decoded);
+        $context = $context->withAttribute(RequestContext::ATTR_JSON_RPC_ID, $id);
 
+        if (($decoded['jsonrpc'] ?? null) !== '2.0' || ! is_string($decoded['method'] ?? null) || $decoded['method'] === '') {
+            // Rendered here rather than thrown: the kernel renders a throw with the context this
+            // stage received, which does not know the id yet.
+            $error = ProtocolErrorCatalog::resolve(new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'JSON-RPC request must declare "jsonrpc": "2.0" and a non-empty "method".'));
+
+            return new TransportResponse($context->transport, $this->errors->render($error, $id));
+        }
+
+        return $next($context->transport === Transport::Mcp ? $this->withMcpMeta($context, $decoded) : $context);
+    }
+
+    /**
+     * @return array<array-key, mixed>
+     */
+    private function decode(string $raw): array
+    {
         if (trim($raw) === '') {
             throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'JSON-RPC request body must not be empty.');
         }
@@ -51,23 +76,21 @@ final class JsonRpcEnvelopeStage implements PipelineStageInterface
             throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'JSON-RPC request must be a JSON object.');
         }
 
-        $id = $decoded['id'] ?? null;
+        return $decoded;
+    }
+
+    /**
+     * @param array<array-key, mixed> $request
+     */
+    private function id(array $request): string|int|null
+    {
+        $id = $request['id'] ?? null;
 
         if ($id !== null && ! is_string($id) && ! is_int($id)) {
             throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'JSON-RPC "id" must be a string, integer, or null.');
         }
 
-        $context = $context->withAttribute(RequestContext::ATTR_JSON_RPC_ID, $id);
-
-        if (($decoded['jsonrpc'] ?? null) !== '2.0' || ! is_string($decoded['method'] ?? null) || $decoded['method'] === '') {
-            throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'JSON-RPC request must declare "jsonrpc": "2.0" and a non-empty "method".');
-        }
-
-        if ($context->transport === Transport::Mcp) {
-            $context = $this->withMcpMeta($context, $decoded);
-        }
-
-        return $next($context);
+        return $id;
     }
 
     /**

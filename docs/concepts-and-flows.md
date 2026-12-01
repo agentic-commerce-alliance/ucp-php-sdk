@@ -24,7 +24,7 @@ flowchart LR
 flowchart TD
     A["Platform sends UCP request"] --> B["Bundle controller (RestFrontController, A2aController, ...)"]
     B --> C["UcpKernel: build RequestContext from RuntimeConfigResolver"]
-    C --> D["Pipeline stages in order: transport availability, body size, protocol version, agent profile, signature, response signing, idempotency, negotiation"]
+    C --> D["Pipeline stages in order: transport availability, body size, JSON-RPC envelope, protocol version, agent profile, signature, response signing, operation resolution, idempotency, negotiation"]
     D --> E["OperationDispatchStage"]
     E --> F["UcpOperationBus: request schema validation and wire decoding"]
     F --> G["Capability module (Ucp\\Sdk\\Module\\*Module or custom CapabilityModuleInterface)"]

@@ -242,5 +242,6 @@ final class ProtocolErrorRenderingTest extends TestCase
         self::assertSame($envelope, WireJson::at($body, 'result', 'structuredContent'));
         self::assertSame('text', WireJson::at($body, 'result', 'content', 0, 'type'));
         self::assertSame(Json::encode($envelope), WireJson::at($body, 'result', 'content', 0, 'text'));
+        self::assertTrue(WireJson::at($body, 'result', 'isError'));
     }
 }

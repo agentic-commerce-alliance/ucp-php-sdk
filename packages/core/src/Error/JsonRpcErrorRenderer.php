@@ -66,7 +66,8 @@ final class JsonRpcErrorRenderer
 
     /**
      * A business outcome as a JSON-RPC `result`, never an `error`: the envelope is
-     * `structuredContent` with a text mirror in `content`, the MCP tool-result shape. HTTP stays 200.
+     * `structuredContent` with a text mirror in `content` and `isError: true`, the MCP tool-result
+     * shape of a failed call. HTTP stays 200.
      *
      * @param array<array-key, mixed> $envelope
      */
@@ -78,6 +79,7 @@ final class JsonRpcErrorRenderer
             'result' => [
                 'content' => [['type' => 'text', 'text' => Json::encode($envelope)]],
                 'structuredContent' => $envelope,
+                'isError' => true,
             ],
         ]));
     }

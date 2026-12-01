@@ -6,6 +6,7 @@ namespace Ucp\Sdk\Kernel\Operation;
 
 use Ucp\Sdk\Domain\Http\HttpResponse;
 use Ucp\Sdk\Enum\Transport;
+use Ucp\Sdk\Enum\UcpResponseStatus;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Internal\Json;
@@ -73,14 +74,19 @@ final readonly class McpTransportBinding implements TransportBindingInterface
     public function render(RequestContext $context, OperationResult $result): HttpResponse
     {
         $id = $context->attribute(RequestContext::ATTR_JSON_RPC_ID);
+        $toolResult = [
+            'structuredContent' => $result->body,
+            'content' => [['type' => 'text', 'text' => Json::encode($result->body)]],
+        ];
+
+        if ($result->status === UcpResponseStatus::Error) {
+            $toolResult['isError'] = true;
+        }
 
         return new HttpResponse(200, ['Content-Type' => 'application/json'], Json::encode([
             'jsonrpc' => '2.0',
             'id' => is_string($id) || is_int($id) ? $id : null,
-            'result' => [
-                'structuredContent' => $result->body,
-                'content' => [['type' => 'text', 'text' => Json::encode($result->body)]],
-            ],
+            'result' => $toolResult,
         ]));
     }
 

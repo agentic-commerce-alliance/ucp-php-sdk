@@ -12,6 +12,7 @@ use Ucp\Sdk\Domain\Http\HttpRequest;
 use Ucp\Sdk\Domain\Http\HttpResponse;
 use Ucp\Sdk\Domain\Http\TransportResponse;
 use Ucp\Sdk\Enum\Transport;
+use Ucp\Sdk\Enum\UcpResponseStatus;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface;
@@ -104,6 +105,21 @@ final class McpTransportBindingTest extends TestCase
         self::assertSame('text', WireJson::at($rpc, 'result', 'content', 0, 'type'));
         self::assertIsString($text);
         self::assertSame($body, WireJson::object($text));
+        self::assertFalse(WireJson::has($rpc, 'result', 'isError'));
+    }
+
+    #[Test]
+    public function aBusinessOutcomeIsAFailedToolCall(): void
+    {
+        $context = $this->context(['jsonrpc' => '2.0', 'id' => 'rpc-1', 'method' => 'tools/call']);
+        $body = ['ucp' => ['version' => '2026-08-25', 'status' => 'error'], 'messages' => [['type' => 'error', 'code' => 'not_found']]];
+
+        $response = $this->binding->render($context, new OperationResult($this->updateCheckout, $body, 200, UcpResponseStatus::Error));
+
+        $rpc = WireJson::object($response->body);
+        self::assertSame(200, $response->statusCode);
+        self::assertTrue(WireJson::at($rpc, 'result', 'isError'));
+        self::assertSame($body, WireJson::at($rpc, 'result', 'structuredContent'));
     }
 
     #[Test]
