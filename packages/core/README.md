@@ -48,8 +48,8 @@ SDK-local canonical JSON (RFC 8785) is produced by `Ucp\Sdk\Security\JcsCanonica
 
 Schema layout notes:
 
-- `resources/schema/pinned/<version>` contains the committed upstream schema snapshot for each servable version, with its original folder layout. The runtime validates against this tree: `Ucp\Sdk\Symfony\Validation\OpisSchemaValidator` loads it, and each protocol pack points at its own version's root.
-- It is the only schema source in the repository. See [resources/schema/README.md](resources/schema/README.md) for how a release is pinned.
+- `resources/schema/pinned/<version>` contains the committed upstream schema snapshot for each servable version, with its original folder layout. Each protocol pack points at its own version's root.
+- It is the only schema source in the repository. `resources/schema/compiled/<version>` is generated from it by upstream's `ucp-schema generate-types`, one type per direction and operation, and is what `Ucp\Sdk\Symfony\Validation\OpisSchemaValidator` validates against; `resources/schema/ucp-lock.json` pins the generator and both trees. See [resources/schema/README.md](resources/schema/README.md) for how a release is pinned and compiled.
 
 Internal runtime code under `src/Internal` is covered by the dead-code and coverage QA gates. Public contracts and DTOs are not treated as dead code just because the repo does not instantiate them directly.
 

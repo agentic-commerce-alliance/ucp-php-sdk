@@ -103,8 +103,10 @@ and the schema reference for each operation. The bundle registers both packs in
 and the providers are version-neutral; they ask the pack bound to the request.
 
 Request and response schemas are the pinned upstream trees in
-`packages/core/resources/schema/pinned/<version>/`, loaded per version by
-`Ucp\Sdk\Symfony\Validation\OpisSchemaValidator`.
+`packages/core/resources/schema/pinned/<version>/`, compiled per operation by upstream's
+`ucp-schema generate-types` into `packages/core/resources/schema/compiled/<version>/` and loaded
+per version from there by `Ucp\Sdk\Symfony\Validation\OpisSchemaValidator`. Adding a version
+means pinning it, adding its manifest to `scripts/compile-ucp-schemas.sh` and recompiling.
 
 ### Configuration
 

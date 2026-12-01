@@ -50,7 +50,11 @@ consume the SDK.
   a byte-for-byte copy of the upstream release tag's `source/` tree, written only by
   `scripts/sync-ucp-schemas.sh <version>` and checked weekly against its tag by
   `tools/check-spec-drift.php`. Do not hand-edit it, and do not commit derived or flattened copies
-  of it next to it.
+  of it next to it. The one sanctioned exception is `packages/core/resources/schema/compiled/<version>`
+  with `ucp-lock.json`: generated only by `scripts/compile-ucp-schemas.sh` with upstream's
+  `ucp-schema generate-types` at the version in `.ucp-schema-version`, never hand-edited, and checked
+  for freshness in CI (`composer sync:verify` on the host). It is what the runtime validates
+  against. Do not reimplement the `ucp_request` annotations in our own code.
 - The upstream conformance suite (`Universal-Commerce-Protocol/conformance`) is no longer run here.
   Do not reintroduce it or a second merchant stack for it; the conformance agent is the oracle.
 - Keep generic REST, A2A, embedded, and MCP profile support on the shared
@@ -136,7 +140,7 @@ Internal surface:
 - `Ucp\Sdk\Protocol\Version\AbstractProtocolPack`
 - the `@internal` helpers in `Ucp\Sdk\Security` (signature base, structured fields, key codecs)
 - in the bundle: `RegisterCapabilityModulesPass`, `RuntimeConfigFactory`,
-  `UcpRequestSchemaProjector`, the `@internal` storage helpers in `Ucp\Sdk\Symfony\Storage`
+  the `@internal` storage helpers in `Ucp\Sdk\Symfony\Storage`
   (schema definition, connection factory, cleanup service, tenant key and similar), and
   `A2aAgentCardBuilder`, `OAuthAuthorizationFlow`, `OriginMatcher` and `PublishedSigningKeysResolver` in
   `Ucp\Sdk\Symfony\Bridge`
