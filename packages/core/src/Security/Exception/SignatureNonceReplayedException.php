@@ -18,9 +18,4 @@ final class SignatureNonceReplayedException extends SecurityException
     {
         return 'rate_limited';
     }
-
-    public function httpStatus(): int
-    {
-        return 429;
-    }
 }

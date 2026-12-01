@@ -7,6 +7,7 @@ namespace Ucp\Sdk\Tests\Unit\Security;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Ucp\Sdk\Error\ProtocolErrorCatalog;
 use Ucp\Sdk\Security\Exception\DigestMismatchException;
 use Ucp\Sdk\Security\Exception\InvalidKeyMaterialException;
 use Ucp\Sdk\Security\Exception\InvalidProfileUrlException;
@@ -33,12 +34,12 @@ final class SecurityExceptionMappingTest extends TestCase
      * @param class-string<SecurityException> $class
      */
     #[DataProvider('catalog')]
-    public function testExceptionMapsToItsCatalogCodeAndStatus(string $class, string $code, int $status): void
+    public function testExceptionIsServedWithItsCatalogStatus(string $class, string $code, int $status): void
     {
         $exception = new $class('boom');
 
         self::assertSame($code, $exception->ucpErrorCode());
-        self::assertSame($status, $exception->httpStatus());
+        self::assertSame($status, ProtocolErrorCatalog::resolve($exception)->descriptor->httpStatus);
         self::assertSame('boom', $exception->getMessage());
     }
 
@@ -49,7 +50,7 @@ final class SecurityExceptionMappingTest extends TestCase
     {
         yield 'digest mismatch' => [DigestMismatchException::class, 'digest_mismatch', 400];
         yield 'invalid key material' => [InvalidKeyMaterialException::class, 'internal_error', 500];
-        yield 'invalid profile url' => [InvalidProfileUrlException::class, 'invalid_profile_url', 422];
+        yield 'invalid profile url' => [InvalidProfileUrlException::class, 'invalid_profile_url', 400];
         yield 'key not found' => [KeyNotFoundException::class, 'key_not_found', 401];
         yield 'missing signature' => [MissingSignatureException::class, 'signature_missing', 401];
         yield 'signature invalid' => [SignatureInvalidException::class, 'signature_invalid', 401];

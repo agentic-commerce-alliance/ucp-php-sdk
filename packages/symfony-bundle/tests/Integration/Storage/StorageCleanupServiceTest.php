@@ -44,8 +44,8 @@ final class StorageCleanupServiceTest extends StorageTestCase
         $sessions->save(new NegotiationSessionRecord('s', 'https://p.example', 'v', []));
         $profiles->save(new CachedDocument('p', 'b', $this->now - 1));
         $directories->save(new CachedDocument('d', 'b', $this->now - 1));
-        $nonces->saveIfNew('s', 'k', 'stale', $this->now - 601);
-        $nonces->saveIfNew('s', 'k', 'recent', $this->now - 599);
+        $nonces->consume('s', 'k', 'expired', new \DateTimeImmutable('@' . ($this->now + 100)));
+        $nonces->consume('s', 'k', 'live', new \DateTimeImmutable('@' . ($this->now + 102)));
         $budget->countFetch($this->now - 3601);
         $budget->recordFailure('gone', $this->now - 3601);
         $budget->recordFailure('kept', $this->now - 3400);
@@ -53,14 +53,13 @@ final class StorageCleanupServiceTest extends StorageTestCase
         $keys->save(new SigningKeyRecord('retired-lately', 'P', 'S', 'ES256', status: SigningKeyStatus::Retired, retireAt: $this->now - 29 * 86400));
 
         $this->now += 101;
-        $nonces->saveIfNew('s', 'k', 'recent-2', $this->now);
         (new StorageCleanupService(new StorageRepositories($oauth, $idempotency, $sessions, $profiles, $directories, $nonces, $keys, $budget), $this->clock))->cleanup();
 
         foreach (['ucp_oauth_state', 'ucp_idempotency', 'ucp_negotiation_sessions', 'ucp_platform_profile_cache', 'ucp_agent_key_directory_cache'] as $table) {
             self::assertSame(0, $this->rowCount($table), $table);
         }
-        self::assertFalse($nonces->has('s', 'k', 'stale'));
-        self::assertTrue($nonces->has('s', 'k', 'recent-2'));
+        self::assertFalse($nonces->has('s', 'k', 'expired'));
+        self::assertTrue($nonces->has('s', 'k', 'live'));
         self::assertNull($budget->retryAfter('gone'));
         self::assertNotNull($budget->retryAfter('kept'));
         self::assertSame(0, $this->rowCount('ucp_discovery_windows'));

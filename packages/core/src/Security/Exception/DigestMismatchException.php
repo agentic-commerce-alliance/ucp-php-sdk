@@ -13,9 +13,4 @@ final class DigestMismatchException extends SecurityException
     {
         return 'digest_mismatch';
     }
-
-    public function httpStatus(): int
-    {
-        return 400;
-    }
 }

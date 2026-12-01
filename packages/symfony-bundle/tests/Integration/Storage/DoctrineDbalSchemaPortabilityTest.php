@@ -167,9 +167,9 @@ final class DoctrineDbalSchemaPortabilityTest extends TestCase
         self::assertNull($idempotency->find($key, 'tenant-a'), 'another tenant does not see the record');
 
         $nonces = new DoctrineDbalSignatureNonceRepository($this->connection, $clock);
-        self::assertTrue($nonces->saveIfNew('rest', 'kid-1', 'hash-1'));
-        self::assertFalse($nonces->saveIfNew('rest', 'kid-1', 'hash-1'));
-        self::assertTrue($nonces->has('rest', 'kid-1', 'hash-1'));
+        self::assertTrue($nonces->consume('rest', 'kid-1', 'nonce-1', new \DateTimeImmutable('+5 minutes')));
+        self::assertFalse($nonces->consume('rest', 'kid-1', 'nonce-1', new \DateTimeImmutable('+5 minutes')));
+        self::assertTrue($nonces->has('rest', 'kid-1', 'nonce-1'));
 
         $this->negotiationSessions()->save(new NegotiationSessionRecord('session-1', 'https://p.example/ucp', '2026-08-25', ['a'], ['h']));
         self::assertSame(['h'], $this->negotiationSessions()->findByProfileUri('https://p.example/ucp')?->paymentHandlerIds);

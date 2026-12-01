@@ -14,12 +14,12 @@ use Ucp\Sdk\Domain\Security\PublicSigningKey;
 use Ucp\Sdk\Enum\SignaturePolicy;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
+use Ucp\Sdk\Repository\SignatureNonceRepositoryInterface;
 use Ucp\Sdk\Security\DefaultSigningKeyManager;
 use Ucp\Sdk\Security\Exception\MissingSignatureException;
 use Ucp\Sdk\Security\Exception\SignatureNonceReplayedException;
 use Ucp\Sdk\Security\Rfc9421RequestSigner;
 use Ucp\Sdk\Security\Rfc9421RequestVerifier;
-use Ucp\Sdk\Security\SignatureNonceStoreInterface;
 use Ucp\Sdk\Security\SignatureVerificationService;
 use Ucp\Sdk\Service\ClockInterface;
 use Ucp\Sdk\Service\DiagnosticLoggerInterface;
@@ -32,6 +32,8 @@ final class SignatureVerificationServiceTest extends TestCase
 
     private int $maxLifetime = 300;
 
+    private ?string $tenantId = null;
+
     private ManagedSigningKey $private;
 
     private PublicSigningKey $public;
@@ -40,7 +42,7 @@ final class SignatureVerificationServiceTest extends TestCase
 
     private DiagnosticLoggerInterface&MockObject $logger;
 
-    private SignatureNonceStoreInterface&MockObject $nonces;
+    private SignatureNonceRepositoryInterface&MockObject $nonces;
 
     protected function setUp(): void
     {
@@ -50,7 +52,7 @@ final class SignatureVerificationServiceTest extends TestCase
         $this->clock = $this->createMock(ClockInterface::class);
         $this->clock->method('now')->willReturn((new \DateTimeImmutable())->setTimestamp(self::NOW));
         $this->logger = $this->createMock(DiagnosticLoggerInterface::class);
-        $this->nonces = $this->createMock(SignatureNonceStoreInterface::class);
+        $this->nonces = $this->createMock(SignatureNonceRepositoryInterface::class);
     }
 
     public function testOffDoesNotLookAtTheSignature(): void
@@ -199,6 +201,16 @@ final class SignatureVerificationServiceTest extends TestCase
         $this->service()->verify($this->signed(nonce: 'n-2'), [$this->public]);
     }
 
+    public function testNonceIsRememberedForTheTenantTheServiceVerifiesFor(): void
+    {
+        $this->tenantId = 'tenant-a';
+        $this->nonces->expects(self::once())->method('consume')
+            ->with('', 'agent-key', 'n-5', self::anything(), 'tenant-a')
+            ->willReturn(true);
+
+        $this->service()->verify($this->signed(nonce: 'n-5'), [$this->public]);
+    }
+
     public function testNoNonceMeansNothingIsConsumed(): void
     {
         $this->nonces->expects(self::never())->method('consume');
@@ -254,6 +266,7 @@ final class SignatureVerificationServiceTest extends TestCase
             $this->clock,
             $this->logger,
             $this->nonces,
+            tenantId: $this->tenantId,
         );
     }
 

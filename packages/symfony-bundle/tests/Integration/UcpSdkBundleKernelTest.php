@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Symfony\Tests\Integration;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
@@ -254,6 +255,32 @@ final class UcpSdkBundleKernelTest extends TestCase
         $payload = json_decode((string) $resent->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         self::assertIsArray($payload);
         self::assertSame('rate_limited', $payload['code']);
+    }
+
+    #[Test]
+    public function aConsumedNonceIsStoredWithWhenItWasSeenAndWhenItsSignatureStopsVerifying(): void
+    {
+        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
+        $kernel = $this->bootKernel(['agent_public_jwk' => (new DefaultSigningKeyManager())->toPublicKey($agentKey)->toJwk(), 'trust_local_proxy' => true]);
+        $this->bootstrapAndGenerateKey($kernel);
+        $before = time();
+
+        $response = $kernel->handle($this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey, 'nonce-1'));
+
+        self::assertSame(201, $response->getStatusCode(), (string) $response->getContent());
+        $connection = $kernel->getContainer()->get('ucp_sdk.storage.connection');
+        self::assertInstanceOf(Connection::class, $connection);
+        $row = $connection->fetchAssociative('SELECT created_at, expires_at FROM ucp_signature_nonces WHERE signature_hash = ?', ['nonce-1']);
+        self::assertIsArray($row);
+        $createdAt = $row['created_at'];
+        $expiresAt = $row['expires_at'];
+        self::assertIsNumeric($createdAt);
+        self::assertIsNumeric($expiresAt);
+        // Seen now; forgettable once the signature, created now, is past the default 300 s
+        // lifetime plus 60 s of clock skew.
+        self::assertGreaterThanOrEqual($before, (int) $createdAt);
+        self::assertLessThanOrEqual(time(), (int) $createdAt);
+        self::assertSame(360, (int) $expiresAt - (int) $createdAt);
     }
 
     #[Test]
@@ -1047,6 +1074,7 @@ final class BundleTestKernel extends Kernel
                     SchemaValidatorInterface::class,
                     ManagedSigningKeyRepositoryInterface::class,
                     OAuthStateRepositoryInterface::class,
+                    'ucp_sdk.storage.connection',
                     StorageBootstrapCommand::class,
                     StorageCleanupCommand::class,
                     SigningKeyGenerateCommand::class,

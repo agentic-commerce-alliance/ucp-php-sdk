@@ -225,7 +225,7 @@ Table names are unchanged. Every primary key now starts with `tenant_id` (decisi
 | `ucp_platform_profile_cache` | `(uri)` | `(tenant_id, uri)`; `expires_at` is a non-null `bigint` |
 | `ucp_agent_key_directory_cache` | `(uri)` | `(tenant_id, uri)`; adds `etag`; `expires_at` is a non-null `bigint` |
 | `ucp_negotiation_sessions` | `(id)` | `(tenant_id, id)` |
-| `ucp_signature_nonces` | `(scope, kid, signature_hash)` | `(tenant_id, scope, kid, signature_hash)` |
+| `ucp_signature_nonces` | `(scope, kid, signature_hash)` | `(tenant_id, scope, kid, signature_hash)`; adds a nullable `expires_at`, and a row without one is purged 600 seconds after its `created_at` |
 | `ucp_discovery_windows` | `(window_start)` | `(tenant_id, window_start)` |
 | `ucp_discovery_backoff` | `(uri)` | `(tenant_id, uri)` |
 
@@ -299,7 +299,7 @@ For an MCP endpoint built on the kernel, see
 | `DeterministicJsonInterface`, `DefaultJsonCanonicalization` | `Security\JcsCanonicalizer` |
 | `RequestSignatureServiceInterface` | `Security\SignatureVerificationService` with `Rfc9421RequestVerifier`; signing with `Rfc9421RequestSigner` |
 | `ResponseSignatureServiceInterface` | `Security\Rfc9421ResponseSigner` |
-| `SignatureReplayGuardInterface` | `Security\SignatureNonceStoreInterface` |
+| `SignatureReplayGuardInterface` | `Repository\SignatureNonceRepositoryInterface::consume()`, which takes the tenant and the time the nonce may be forgotten |
 | `MerchantAuthorizationServiceInterface` | Removed. AP2 runs through `Module\Ap2MandateModule` and `Security\SdJwtMandateVerifier` |
 | `Internal\Security\ContentDigestService`, `DefaultSigningKeyManager`, `EcPublicKeyPem`, `EcdsaSignatureCodec`, `Ed25519KeyCodec`, `HttpMessageSigner`, `JwkThumbprint`, `SignatureComponentResolver`, `SpecialUseAddress` | Same names in `Ucp\Sdk\Security` |
 | `Internal\Service\UrlSafetyValidator`, `ValidatedProfileUri` | Same names in `Ucp\Sdk\Security` |

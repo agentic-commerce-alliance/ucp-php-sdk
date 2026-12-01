@@ -19,36 +19,64 @@ final class DoctrineDbalStateRepositoriesTest extends StorageTestCase
     public function aNonceIsNewOnlyTheFirstTime(): void
     {
         $nonces = new DoctrineDbalSignatureNonceRepository($this->connection, $this->clock);
+        $expiresAt = new \DateTimeImmutable('@' . ($this->now + 300));
 
-        self::assertFalse($nonces->has('scope', 'kid', 'sig'));
-        self::assertTrue($nonces->saveIfNew('scope', 'kid', 'sig'));
-        self::assertFalse($nonces->saveIfNew('scope', 'kid', 'sig'));
-        self::assertTrue($nonces->has('scope', 'kid', 'sig'));
+        self::assertFalse($nonces->has('scope', 'kid', 'n-1'));
+        self::assertTrue($nonces->consume('scope', 'kid', 'n-1', $expiresAt));
+        self::assertFalse($nonces->consume('scope', 'kid', 'n-1', $expiresAt));
+        self::assertTrue($nonces->has('scope', 'kid', 'n-1'));
     }
 
     #[Test]
     public function aNonceIsScopedByScopeKidAndTenant(): void
     {
         $nonces = new DoctrineDbalSignatureNonceRepository($this->connection, $this->clock);
-        $nonces->saveIfNew('scope', 'kid', 'sig');
+        $expiresAt = new \DateTimeImmutable('@' . ($this->now + 300));
+        $nonces->consume('scope', 'kid', 'n-1', $expiresAt);
 
-        self::assertFalse($nonces->has('other', 'kid', 'sig'));
-        self::assertFalse($nonces->has('scope', 'other', 'sig'));
-        self::assertFalse($nonces->has('scope', 'kid', 'sig', 'tenant-a'));
-        self::assertTrue($nonces->saveIfNew('scope', 'kid', 'sig', null, 'tenant-a'));
+        self::assertFalse($nonces->has('other', 'kid', 'n-1'));
+        self::assertFalse($nonces->has('scope', 'other', 'n-1'));
+        self::assertFalse($nonces->has('scope', 'kid', 'n-1', 'tenant-a'));
+        self::assertTrue($nonces->consume('scope', 'kid', 'n-1', $expiresAt, 'tenant-a'));
     }
 
     #[Test]
-    public function oldNoncesArePurgedByTheirCreationTime(): void
+    public function aNonceIsStoredWithWhenItWasSeenAndWhenItExpires(): void
     {
         $nonces = new DoctrineDbalSignatureNonceRepository($this->connection, $this->clock);
-        $nonces->saveIfNew('s', 'k', 'old', 100);
-        $nonces->saveIfNew('s', 'k', 'new', 300);
+        $nonces->consume('scope', 'kid', 'n-1', new \DateTimeImmutable('@' . ($this->now + 360)));
 
-        $nonces->purgeExpired(200);
+        // Loose comparison: some drivers return integer columns as strings.
+        self::assertEquals(
+            ['created_at' => $this->now, 'expires_at' => $this->now + 360],
+            $this->connection->fetchAssociative('SELECT created_at, expires_at FROM ucp_signature_nonces'),
+        );
+    }
+
+    #[Test]
+    public function aNonceIsPurgedOnceItsExpiryHasPassed(): void
+    {
+        $nonces = new DoctrineDbalSignatureNonceRepository($this->connection, $this->clock);
+        $nonces->consume('s', 'k', 'expired', new \DateTimeImmutable('@' . ($this->now + 99)));
+        $nonces->consume('s', 'k', 'live', new \DateTimeImmutable('@' . ($this->now + 100)));
+
+        $nonces->purgeExpired($this->now + 100);
+
+        self::assertFalse($nonces->has('s', 'k', 'expired'));
+        self::assertTrue($nonces->has('s', 'k', 'live'));
+    }
+
+    #[Test]
+    public function aRowWrittenWithoutAnExpiryIsPurgedTenMinutesAfterItWasSeen(): void
+    {
+        $nonces = new DoctrineDbalSignatureNonceRepository($this->connection, $this->clock);
+        $this->connection->insert('ucp_signature_nonces', ['tenant_id' => '', 'scope' => 's', 'kid' => 'k', 'signature_hash' => 'old', 'created_at' => $this->now - 601]);
+        $this->connection->insert('ucp_signature_nonces', ['tenant_id' => '', 'scope' => 's', 'kid' => 'k', 'signature_hash' => 'recent', 'created_at' => $this->now - 599]);
+
+        $nonces->purgeExpired($this->now);
 
         self::assertFalse($nonces->has('s', 'k', 'old'));
-        self::assertTrue($nonces->has('s', 'k', 'new'));
+        self::assertTrue($nonces->has('s', 'k', 'recent'));
     }
 
     #[Test]

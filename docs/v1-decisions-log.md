@@ -338,3 +338,15 @@ Follow-ups, not in this change:
 | DC7 | `Order::$messages` stays `list<JsonObject>`. | Migrating order messages to `Domain\Common\Message` changes a stable signature for no wire difference; it is left for a dedicated change. |
 | DC8 | `V20260825\LocationCodec::decode` is split into `ids()`, `query()` and `pagination()`; its complexity baseline entry is removed. Validation order, codes and messages are unchanged. | CX1 lets no new or worse hotspot in, and this one could be removed without changing behaviour. |
 | DC9 | The complexity baseline key for `ConsentPurpose::__construct` follows the class to `Domain\Common`, and the entry for the deleted `Domain\Checkout\LineItem::__construct` is removed. | The ratchet keys on the class name; a moved class is the same hotspot, not a new one. |
+
+## R3-b error and nonce surface
+
+| # | Decision | Reason |
+|---|---|---|
+| EN1 | `SecurityException::httpStatus()` and its overrides are removed. The status and the JSON-RPC code come only from `ProtocolErrorCatalog` through `ucpErrorCode()`. `InvalidProfileUrlException` is therefore served `400`, which it already was: the `422` it declared was read by nothing. | Review finding 16: two tables for one mapping had already drifted. |
+| EN2 | `SecurityException` keeps implementing `UcpErrorCodeProviderInterface` and does not extend `UcpProtocolException`. | `DiscoveryDocumentFetcher`, `A2aTransportBinding` and `SymfonyDiscoveryHttpClient` catch `UcpProtocolException` to fall back or to pass a request on; a security failure must not be swallowed there. |
+| EN3 | `Security\SignatureNonceStoreInterface` is deleted. `Repository\SignatureNonceRepositoryInterface` is the one nonce contract: `consume(scope, keyId, nonce, expiresAt, tenantId)`, `has()` and `purgeExpired(now)`. `SignatureVerificationService` takes it and the tenant directly; the stage's anonymous adapter is gone. | Two interfaces for one store, joined by an adapter that wrote the expiry into the `created_at` argument. |
+| EN4 | `ucp_signature_nonces` gains a nullable `expires_at`. `created_at` is when the nonce was first seen. `purgeExpired()` deletes rows whose `expires_at` has passed, and rows without one (written by 0.0.x) 600 s after their `created_at`, the retention they were written for. | `SchemaBootstrapper` only adds nullable columns, so old rows have no expiry; purging them on the old rule keeps them exactly as long as before. |
+| EN5 | `StorageRetention::$signatureNonceSeconds` is removed. | Each nonce now carries its own expiry; a global retention would forget a nonce whose signature can still verify. `StorageRetention` is `@internal`. |
+| EN6 | `SignatureVerificationService` loses its unused `clockSkewSeconds` argument and reads `Rfc9421RequestVerifier::$clockSkewSeconds`, now public. | The nonce must live as long as the verifier accepts the signature, so the two skews must be the same number; it also keeps the constructor within the complexity gate's parameter limit after the tenant was added. |
+
