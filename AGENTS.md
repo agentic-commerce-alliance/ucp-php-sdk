@@ -138,7 +138,7 @@ Internal surface:
 - in the bundle: `RegisterCapabilityModulesPass`, `RuntimeConfigFactory`,
   `UcpRequestSchemaProjector`, the `@internal` storage helpers in `Ucp\Sdk\Symfony\Storage`
   (schema definition, connection factory, cleanup service, tenant key and similar), and
-  `A2aAgentCardBuilder`, `OriginMatcher` and `PublishedSigningKeysResolver` in
+  `A2aAgentCardBuilder`, `OAuthAuthorizationFlow`, `OriginMatcher` and `PublishedSigningKeysResolver` in
   `Ucp\Sdk\Symfony\Bridge`
 
 ## Copyable Examples

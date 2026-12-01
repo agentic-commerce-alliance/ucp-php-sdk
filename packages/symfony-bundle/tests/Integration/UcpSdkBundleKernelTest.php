@@ -17,9 +17,15 @@ use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 use Symfony\Component\Routing\RouterInterface;
 use Ucp\Sdk\Config\RuntimeConfig;
+use Ucp\Sdk\Domain\Capability\OAuthAuthorizationDecision;
+use Ucp\Sdk\Domain\Capability\OAuthAuthorizationRequest;
+use Ucp\Sdk\Domain\Capability\OAuthGrant;
+use Ucp\Sdk\Domain\Capability\OAuthServerMetadata;
+use Ucp\Sdk\Domain\Capability\OAuthTokenResponse;
 use Ucp\Sdk\Domain\Capability\PermalinkIntent;
 use Ucp\Sdk\Domain\Capability\PermalinkRedirect;
 use Ucp\Sdk\Domain\Capability\PkceVerifier;
+use Ucp\Sdk\Domain\Capability\ProtectedResourceMetadata;
 use Ucp\Sdk\Domain\Cart\Cart;
 use Ucp\Sdk\Domain\Cart\CartCreateCommand;
 use Ucp\Sdk\Domain\Cart\CartUpdateCommand;
@@ -39,6 +45,8 @@ use Ucp\Sdk\Protocol\ProfileWireCodecInterface;
 use Ucp\Sdk\Protocol\SchemaDirection;
 use Ucp\Sdk\Protocol\SchemaReference;
 use Ucp\Sdk\Provider\CartProviderInterface;
+use Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface;
+use Ucp\Sdk\Provider\IdentityLinkingProviderInterface;
 use Ucp\Sdk\Provider\PermalinkProviderInterface;
 use Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface;
 use Ucp\Sdk\Repository\OAuthStateRepositoryInterface;
@@ -356,9 +364,9 @@ final class UcpSdkBundleKernelTest extends TestCase
     }
 
     #[Test]
-    public function oauthMetadataPkceFlowAndPermalinkRedirectWork(): void
+    public function oauthPkceFlowAndPermalinkRedirectWork(): void
     {
-        $kernel = $this->bootKernel();
+        $kernel = $this->bootKernel(['identity_linking' => true, 'oauth_authorization' => true]);
         $this->bootstrapAndGenerateKey($kernel);
 
         $prm = $kernel->handle(Request::create('https://shop.example/.well-known/oauth-protected-resource', 'GET'));
@@ -370,48 +378,32 @@ final class UcpSdkBundleKernelTest extends TestCase
         self::assertSame(['S256'], $asmData['code_challenge_methods_supported']);
 
         $verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
-        $challenge = PkceVerifier::challengeFor($verifier);
-
-        $badMethod = $kernel->handle(Request::create('https://shop.example/ucp/v1/oauth/authorize?response_type=code&client_id=agent&redirect_uri=https://agent.example/cb&code_challenge=abc&code_challenge_method=plain', 'GET'));
-        self::assertSame(400, $badMethod->getStatusCode());
-
         $auth = $kernel->handle(Request::create(
-            'https://shop.example/ucp/v1/oauth/authorize?response_type=code&client_id=agent&redirect_uri=https://agent.example/cb&code_challenge=' . rawurlencode($challenge) . '&code_challenge_method=S256&state=xyz',
+            'https://shop.example/ucp/v1/oauth/authorize?response_type=code&client_id=agent&redirect_uri=https://agent.example/cb&code_challenge=' . rawurlencode(PkceVerifier::challengeFor($verifier)) . '&code_challenge_method=S256&state=xyz',
             'GET',
         ));
         self::assertSame(302, $auth->getStatusCode());
-        $location = (string) $auth->headers->get('Location');
-        parse_str((string) parse_url($location, \PHP_URL_QUERY), $query);
+        $query = $this->redirectQuery($auth, 'https://agent.example/cb');
+        self::assertSame('xyz', $query['state']);
+        self::assertSame('https://shop.example', $query['iss']);
         self::assertIsString($query['code'] ?? null);
 
-        $token = $kernel->handle(Request::create(
-            'https://shop.example/ucp/v1/oauth/token',
-            'POST',
-            [
-                'grant_type' => 'authorization_code',
-                'code' => $query['code'],
-                'client_id' => 'agent',
-                'redirect_uri' => 'https://agent.example/cb',
-                'code_verifier' => $verifier,
-            ],
-        ));
+        $redeem = [
+            'grant_type' => 'authorization_code',
+            'code' => $query['code'],
+            'client_id' => 'agent',
+            'redirect_uri' => 'https://agent.example/cb',
+            'code_verifier' => $verifier,
+        ];
+        $token = $this->tokenRequest($kernel, $redeem);
         self::assertSame(200, $token->getStatusCode(), (string) $token->getContent());
-        $tokenData = json_decode((string) $token->getContent(), true, 512, \JSON_THROW_ON_ERROR);
-        self::assertIsArray($tokenData);
-        self::assertSame('Bearer', $tokenData['token_type']);
+        self::assertTrue($token->headers->hasCacheControlDirective('no-store'));
+        self::assertSame(
+            ['access_token' => 'token-for-buyer-1', 'token_type' => 'Bearer', 'expires_in' => 600],
+            json_decode((string) $token->getContent(), true, 512, \JSON_THROW_ON_ERROR),
+        );
 
-        $replay = $kernel->handle(Request::create(
-            'https://shop.example/ucp/v1/oauth/token',
-            'POST',
-            [
-                'grant_type' => 'authorization_code',
-                'code' => $query['code'],
-                'client_id' => 'agent',
-                'redirect_uri' => 'https://agent.example/cb',
-                'code_verifier' => $verifier,
-            ],
-        ));
-        self::assertSame(400, $replay->getStatusCode());
+        $this->assertOAuthError($this->tokenRequest($kernel, $redeem), 'invalid_grant', 'Authorization code is invalid, expired, or already used.');
 
         $permalink = $kernel->handle(Request::create('https://shop.example/ucp/v1/permalink/sku-1:2', 'GET'));
         self::assertSame(303, $permalink->getStatusCode());
@@ -419,27 +411,134 @@ final class UcpSdkBundleKernelTest extends TestCase
     }
 
     #[Test]
-    public function oauthEndpointsRejectEachInvalidRequestWithTheMatchingError(): void
+    public function oauthEndpointsAnswer404WithoutIdentityLinking(): void
     {
-        $kernel = $this->bootKernel();
+        $kernel = $this->bootKernel(['oauth_authorization' => true]);
+
+        foreach (['/.well-known/oauth-protected-resource', '/.well-known/oauth-authorization-server', '/ucp/v1/oauth/authorize'] as $path) {
+            $this->assertEndpointNotFound($kernel->handle(Request::create('https://shop.example' . $path, 'GET')));
+        }
+
+        $this->assertEndpointNotFound($this->tokenRequest($kernel, ['grant_type' => 'authorization_code']));
+    }
+
+    #[Test]
+    public function oauthEndpointsAnswer404WhenTheConfigurationDoesNotServeIdentityLinking(): void
+    {
+        $kernel = $this->bootKernel(['identity_linking' => true, 'oauth_authorization' => true, 'enabled_capabilities' => [UcpCapability::Cart->value]]);
+
+        $this->assertEndpointNotFound($kernel->handle(Request::create('https://shop.example/.well-known/oauth-authorization-server', 'GET')));
+        $this->assertEndpointNotFound($this->tokenRequest($kernel, ['grant_type' => 'authorization_code']));
+    }
+
+    #[Test]
+    public function withoutAnAuthorizationHookOnlyTheMetadataIsServed(): void
+    {
+        $kernel = $this->bootKernel(['identity_linking' => true]);
+
+        self::assertSame(200, $kernel->handle(Request::create('https://shop.example/.well-known/oauth-authorization-server', 'GET'))->getStatusCode());
+        $this->assertEndpointNotFound($kernel->handle(Request::create('https://shop.example/ucp/v1/oauth/authorize?response_type=code&client_id=agent&redirect_uri=https://agent.example/cb', 'GET')));
+        $this->assertEndpointNotFound($this->tokenRequest($kernel, ['grant_type' => 'authorization_code']));
+    }
+
+    #[Test]
+    public function anUnregisteredRedirectUriIsRefusedWithoutRedirecting(): void
+    {
+        $kernel = $this->bootKernel(['identity_linking' => true, 'oauth_authorization' => true]);
+
+        $response = $kernel->handle(Request::create('https://shop.example/ucp/v1/oauth/authorize?response_type=code&client_id=agent&redirect_uri=https://attacker.example/cb&code_challenge=abc&code_challenge_method=S256', 'GET'));
+
+        $this->assertOAuthError($response, 'invalid_request', 'redirect_uri is not registered for this client.');
+        self::assertFalse($response->headers->has('Location'));
+    }
+
+    #[Test]
+    public function aMissingClientOrRedirectUriIsRefusedWithoutRedirecting(): void
+    {
+        $kernel = $this->bootKernel(['identity_linking' => true, 'oauth_authorization' => true]);
+
+        $this->assertOAuthError(
+            $kernel->handle(Request::create('https://shop.example/ucp/v1/oauth/authorize?response_type=code&client_id=agent', 'GET')),
+            'invalid_request',
+            'client_id and redirect_uri are required.',
+        );
+    }
+
+    #[Test]
+    public function anAuthorizationRequestWithoutS256IsReturnedToTheClientAsAnError(): void
+    {
+        $kernel = $this->bootKernel(['identity_linking' => true, 'oauth_authorization' => true]);
+
+        $response = $kernel->handle(Request::create('https://shop.example/ucp/v1/oauth/authorize?response_type=code&client_id=agent&redirect_uri=https://agent.example/cb&code_challenge=abc&code_challenge_method=plain&state=s1', 'GET'));
+
+        self::assertSame(302, $response->getStatusCode());
+        self::assertSame([
+            'error' => 'invalid_request',
+            'error_description' => 'PKCE with code_challenge_method=S256 is required.',
+            'state' => 's1',
+            'iss' => 'https://shop.example',
+        ], $this->redirectQuery($response, 'https://agent.example/cb'));
+    }
+
+    #[Test]
+    public function anUnsupportedResponseTypeIsReturnedToTheClientAsAnError(): void
+    {
+        $kernel = $this->bootKernel(['identity_linking' => true, 'oauth_authorization' => true]);
+
+        $response = $kernel->handle(Request::create('https://shop.example/ucp/v1/oauth/authorize?response_type=token&client_id=agent&redirect_uri=https://agent.example/cb', 'GET'));
+
+        self::assertSame(302, $response->getStatusCode());
+        self::assertSame(['error' => 'unsupported_response_type', 'iss' => 'https://shop.example'], $this->redirectQuery($response, 'https://agent.example/cb'));
+    }
+
+    #[Test]
+    public function aDeniedAuthorizationIsReturnedToTheClientWithItsState(): void
+    {
+        $kernel = $this->bootKernel(['identity_linking' => true, 'oauth_authorization' => true]);
+
+        $response = $kernel->handle(Request::create('https://shop.example/ucp/v1/oauth/authorize?response_type=code&client_id=agent-denied&redirect_uri=https://agent.example/cb&code_challenge=abc&code_challenge_method=S256&state=s2', 'GET'));
+
+        self::assertSame(302, $response->getStatusCode());
+        self::assertSame(
+            ['error' => 'access_denied', 'error_description' => 'The buyer declined.', 'state' => 's2', 'iss' => 'https://shop.example'],
+            $this->redirectQuery($response, 'https://agent.example/cb'),
+        );
+    }
+
+    #[Test]
+    public function anAuthorizationThatNeedsTheBuyerSendsThemToTheHostWithoutIssuingACode(): void
+    {
+        $kernel = $this->bootKernel(['identity_linking' => true, 'oauth_authorization' => true]);
+
+        $response = $kernel->handle(Request::create('https://shop.example/ucp/v1/oauth/authorize?response_type=code&client_id=agent-login&redirect_uri=https://agent.example/cb&code_challenge=abc&code_challenge_method=S256', 'GET'));
+
+        self::assertSame(302, $response->getStatusCode());
+        self::assertSame('https://shop.example/account/login', $response->headers->get('Location'));
+        self::assertTrue($response->headers->hasCacheControlDirective('no-store'));
+    }
+
+    #[Test]
+    public function oauthTokenEndpointRejectsEachInvalidRequestWithTheMatchingError(): void
+    {
+        $kernel = $this->bootKernel(['identity_linking' => true, 'oauth_authorization' => true]);
         $this->bootstrapAndGenerateKey($kernel);
         $verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
         $challenge = PkceVerifier::challengeFor($verifier);
 
-        $this->assertOAuthError(
-            $kernel->handle(Request::create('https://shop.example/ucp/v1/oauth/authorize?client_id=agent&redirect_uri=https://agent.example/cb', 'GET')),
-            'invalid_request',
-            'Missing or unsupported response_type, client_id, or redirect_uri.',
-        );
         $this->assertOAuthError(
             $this->tokenRequest($kernel, ['grant_type' => 'refresh_token']),
             'unsupported_grant_type',
             'Only grant_type=authorization_code is supported.',
         );
         $this->assertOAuthError(
-            $this->tokenRequest($kernel, ['grant_type' => 'authorization_code', 'client_id' => 'agent', 'code_verifier' => $verifier]),
+            $this->tokenRequest($kernel, ['grant_type' => 'authorization_code', 'code' => $this->authorizationCode($kernel, $challenge), 'client_id' => 'agent', 'code_verifier' => $verifier]),
             'invalid_request',
-            'code, client_id, and code_verifier are required.',
+            'code, client_id, redirect_uri, and code_verifier are required.',
+        );
+        $this->assertOAuthError(
+            $this->tokenRequest($kernel, ['grant_type' => 'authorization_code', 'code' => $this->authorizationCode($kernel, $challenge), 'client_id' => 'other-agent', 'redirect_uri' => 'https://agent.example/cb', 'code_verifier' => $verifier]),
+            'invalid_grant',
+            'Authorization code is invalid, expired, or already used.',
         );
         $this->assertOAuthError(
             $this->tokenRequest($kernel, ['grant_type' => 'authorization_code', 'code' => $this->authorizationCode($kernel, $challenge), 'client_id' => 'agent', 'redirect_uri' => 'https://attacker.example/cb', 'code_verifier' => $verifier]),
@@ -447,41 +546,41 @@ final class UcpSdkBundleKernelTest extends TestCase
             'redirect_uri does not match the authorization request.',
         );
         $this->assertOAuthError(
-            $this->tokenRequest($kernel, ['grant_type' => 'authorization_code', 'code' => $this->authorizationCode($kernel, $challenge), 'client_id' => 'agent', 'code_verifier' => 'not-the-verifier-not-the-verifier-not-the-verifier']),
+            $this->tokenRequest($kernel, ['grant_type' => 'authorization_code', 'code' => $this->authorizationCode($kernel, $challenge), 'client_id' => 'agent', 'redirect_uri' => 'https://agent.example/cb', 'code_verifier' => 'not-the-verifier-not-the-verifier-not-the-verifier']),
             'invalid_grant',
             'PKCE code_verifier verification failed.',
         );
 
         $states = $kernel->getContainer()->get(OAuthStateRepositoryInterface::class);
         self::assertInstanceOf(OAuthStateRepositoryInterface::class, $states);
-        $states->save(new OAuthStateRecord('code-without-challenge', 'agent', '{"sub":"anonymous"}', null, time() + 60));
+        $states->save(new OAuthStateRecord('code-without-subject', 'agent', '{"challenge":"abc","redirect_uri":"https://agent.example/cb"}', null, time() + 60));
         $this->assertOAuthError(
-            $this->tokenRequest($kernel, ['grant_type' => 'authorization_code', 'code' => 'code-without-challenge', 'client_id' => 'agent', 'code_verifier' => $verifier]),
+            $this->tokenRequest($kernel, ['grant_type' => 'authorization_code', 'code' => 'code-without-subject', 'client_id' => 'agent', 'redirect_uri' => 'https://agent.example/cb', 'code_verifier' => $verifier]),
             'invalid_grant',
-            'Stored authorization code state is invalid.',
+            'Authorization code is invalid, expired, or already used.',
         );
     }
 
     #[Test]
-    public function oauthTokenEndpointAcceptsAJsonBodyAndEchoesTheGrantedScope(): void
+    public function oauthTokenEndpointAcceptsAJsonBodyAndPassesTheGrantedScopeToTheHost(): void
     {
-        $kernel = $this->bootKernel();
+        $kernel = $this->bootKernel(['identity_linking' => true, 'oauth_authorization' => true]);
         $this->bootstrapAndGenerateKey($kernel);
         $verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
-        $code = $this->authorizationCode($kernel, PkceVerifier::challengeFor($verifier), 'ucp:scopes:checkout_session');
+        $code = $this->authorizationCode($kernel, PkceVerifier::challengeFor($verifier), 'dev.ucp.shopping.order:read');
 
         $token = $kernel->handle(Request::create('https://shop.example/ucp/v1/oauth/token', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], json_encode([
             'grant_type' => 'authorization_code',
             'code' => $code,
             'client_id' => 'agent',
+            'redirect_uri' => 'https://agent.example/cb',
             'code_verifier' => $verifier,
         ], \JSON_THROW_ON_ERROR)));
 
         self::assertSame(200, $token->getStatusCode(), (string) $token->getContent());
         $tokenData = json_decode((string) $token->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         self::assertIsArray($tokenData);
-        self::assertSame('ucp:scopes:checkout_session', $tokenData['scope']);
-        self::assertIsString($tokenData['refresh_token']);
+        self::assertSame('dev.ucp.shopping.order:read', $tokenData['scope']);
     }
 
     #[Test]
@@ -562,11 +661,22 @@ final class UcpSdkBundleKernelTest extends TestCase
             'https://shop.example/ucp/v1/oauth/authorize?response_type=code&client_id=agent&redirect_uri=https://agent.example/cb&code_challenge_method=S256&code_challenge=' . rawurlencode($challenge) . '&scope=' . rawurlencode($scope),
             'GET',
         ));
-        self::assertSame(302, $auth->getStatusCode());
-        parse_str((string) parse_url((string) $auth->headers->get('Location'), \PHP_URL_QUERY), $query);
+        $query = $this->redirectQuery($auth, 'https://agent.example/cb');
         self::assertIsString($query['code'] ?? null);
 
         return $query['code'];
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function redirectQuery(Response $response, string $redirectUri): array
+    {
+        $location = (string) $response->headers->get('Location');
+        self::assertStringStartsWith($redirectUri . '?', $location);
+        parse_str((string) parse_url($location, \PHP_URL_QUERY), $query);
+
+        return $query;
     }
 
     /**
@@ -582,6 +692,12 @@ final class UcpSdkBundleKernelTest extends TestCase
         self::assertSame(400, $response->getStatusCode());
         $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         self::assertSame(['error' => $error, 'error_description' => $description], $body);
+    }
+
+    private function assertEndpointNotFound(Response $response): void
+    {
+        self::assertSame(404, $response->getStatusCode());
+        self::assertStringContainsString('endpoint_not_found', (string) $response->getContent());
     }
 
     /**
@@ -740,6 +856,7 @@ final class BundleTestKernel extends Kernel
                 'base_uri' => $baseUri,
                 'primary_version' => '2026-08-25',
                 'enabled_versions' => is_array($this->options['enabled_versions'] ?? null) ? $this->options['enabled_versions'] : ['2026-08-25', '2026-04-08'],
+                'enabled_capabilities' => is_array($this->options['enabled_capabilities'] ?? null) ? $this->options['enabled_capabilities'] : [],
             ],
             'security' => [
                 'signature_policy' => 'strict',
@@ -760,6 +877,14 @@ final class BundleTestKernel extends Kernel
 
         $container->register(CartProviderInterface::class, FakeCartProvider::class)->setPublic(true);
         $container->register(PermalinkProviderInterface::class, FakePermalinkProvider::class)->setPublic(true);
+
+        if (($this->options['identity_linking'] ?? false) === true) {
+            $container->register(IdentityLinkingProviderInterface::class, FakeIdentityLinkingProvider::class);
+        }
+
+        if (($this->options['oauth_authorization'] ?? false) === true) {
+            $container->register(IdentityLinkingAuthorizationInterface::class, FakeIdentityLinkingAuthorization::class);
+        }
 
         $agentPublicJwk = is_array($this->options['agent_public_jwk'] ?? null) ? $this->options['agent_public_jwk'] : null;
         $container->register(FakeAgentProfileFetcher::class)
@@ -846,6 +971,58 @@ final class FakePermalinkProvider implements PermalinkProviderInterface
     public function fallback(RequestContext $context): PermalinkRedirect
     {
         return new PermalinkRedirect('https://shop.example/cart');
+    }
+}
+
+/** @internal */
+final class FakeIdentityLinkingProvider implements IdentityLinkingProviderInterface
+{
+    public function authorizationServerMetadata(RequestContext $context): OAuthServerMetadata
+    {
+        return new OAuthServerMetadata('https://shop.example', 'https://shop.example/ucp/v1/oauth/authorize', 'https://shop.example/ucp/v1/oauth/token', ['dev.ucp.shopping.order:read']);
+    }
+
+    public function protectedResourceMetadata(RequestContext $context): ProtectedResourceMetadata
+    {
+        return new ProtectedResourceMetadata('https://shop.example/ucp/v1', ['https://shop.example'], ['dev.ucp.shopping.order:read']);
+    }
+
+    public function scopes(RequestContext $context): array
+    {
+        return ['dev.ucp.shopping.order:read' => []];
+    }
+
+    public function providers(RequestContext $context): array
+    {
+        return [];
+    }
+}
+
+/**
+ * @internal
+ *
+ * Accepts `https://agent.example/cb` for every client. Client `agent-denied` is refused,
+ * `agent-login` has to sign in first, every other client is granted for `buyer-1`.
+ */
+final class FakeIdentityLinkingAuthorization implements IdentityLinkingAuthorizationInterface
+{
+    public function isRedirectUriAllowed(string $clientId, string $redirectUri, RequestContext $context): bool
+    {
+        return $redirectUri === 'https://agent.example/cb';
+    }
+
+    public function authorize(OAuthAuthorizationRequest $request, RequestContext $context): OAuthAuthorizationDecision
+    {
+        return match ($request->clientId) {
+            'agent-denied' => OAuthAuthorizationDecision::denied(description: 'The buyer declined.'),
+            'agent-login' => OAuthAuthorizationDecision::interactionRequired('https://shop.example/account/login'),
+            default => OAuthAuthorizationDecision::granted('buyer-1'),
+        };
+    }
+
+    public function issueTokens(OAuthGrant $grant, RequestContext $context): OAuthTokenResponse
+    {
+        return new OAuthTokenResponse('token-for-' . $grant->subject, 600, scope: $grant->scope);
     }
 }
 

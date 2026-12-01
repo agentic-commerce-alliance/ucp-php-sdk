@@ -12,6 +12,7 @@ use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\HttpFoundation\Request;
 use Ucp\Example\Bootstrap\Kernel as BootstrapKernel;
 use Ucp\Example\Merchant\Kernel as MerchantKernel;
+use Ucp\Sdk\Domain\Capability\PkceVerifier;
 use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Repository\Record\CachedDocument;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalPlatformProfileCacheRepository;
@@ -335,6 +336,16 @@ final class ReferenceMerchantAppTest extends TestCase
 
             $permalink = $kernel->handle(Request::create('https://merchant.ucp.test/ucp/v1/permalink/sku-jacket-m:1', 'GET'));
             self::assertSame(303, $permalink->getStatusCode());
+
+            // The demo authorization only redirects a platform back to the origin of its client_id.
+            $authorize = 'https://merchant.ucp.test/ucp/v1/oauth/authorize?response_type=code&client_id=' . rawurlencode('https://agent.example/profile.json')
+                . '&code_challenge_method=S256&code_challenge=' . rawurlencode(PkceVerifier::challengeFor(str_repeat('v', 43))) . '&redirect_uri=';
+            $linked = $kernel->handle(Request::create($authorize . rawurlencode('https://agent.example/cb'), 'GET'));
+            self::assertSame(302, $linked->getStatusCode());
+            self::assertStringStartsWith('https://agent.example/cb?code=', (string) $linked->headers->get('Location'));
+            $foreign = $kernel->handle(Request::create($authorize . rawurlencode('https://attacker.example/cb'), 'GET'));
+            self::assertSame(400, $foreign->getStatusCode());
+            self::assertFalse($foreign->headers->has('Location'));
 
             $embedded = $kernel->handle(Request::create('https://merchant.ucp.test/ucp/embedded/checkout/' . $checkoutId, 'GET'));
             self::assertSame(200, $embedded->getStatusCode());

@@ -25,16 +25,21 @@ use Ucp\Sdk\Provider\CheckoutProviderInterface;
 use Ucp\Sdk\Provider\DiscountProviderInterface;
 use Ucp\Sdk\Provider\Extension\CheckoutAp2KeysInterface;
 use Ucp\Sdk\Provider\Extension\PaymentMandateVerifierInterface;
+use Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface;
 use Ucp\Sdk\Provider\IdentityLinkingProviderInterface;
 use Ucp\Sdk\Provider\LocationProviderInterface;
 use Ucp\Sdk\Provider\LoyaltyProviderInterface;
 use Ucp\Sdk\Provider\OrderProviderInterface;
 use Ucp\Sdk\Provider\PermalinkProviderInterface;
+use Ucp\Sdk\Repository\OAuthStateRepositoryInterface;
 use Ucp\Sdk\Security\SdJwtMandateVerifier;
+use Ucp\Sdk\Service\ClockInterface;
+use Ucp\Sdk\Symfony\Bridge\OAuthAuthorizationFlow;
 
 /**
  * Automatically wires core capability modules whenever the host application registers the
- * corresponding `Ucp\Sdk\Provider\*Interface` service.
+ * corresponding `Ucp\Sdk\Provider\*Interface` service, and the OAuth authorization code flow when it
+ * registers an `IdentityLinkingAuthorizationInterface`.
  *
  * @internal
  */
@@ -55,6 +60,7 @@ final class RegisterCapabilityModulesPass implements CompilerPassInterface
         $this->registerSimpleModule($container, PermalinkProviderInterface::class, PermalinkModule::class);
         $this->registerSimpleModule($container, IdentityLinkingProviderInterface::class, IdentityLinkingModule::class);
         $this->registerAp2Module($container);
+        $this->registerOAuthAuthorizationFlow($container);
     }
 
     private function registerSimpleModule(ContainerBuilder $container, string $providerInterface, string $moduleClass): void
@@ -66,6 +72,19 @@ final class RegisterCapabilityModulesPass implements CompilerPassInterface
         $definition = new Definition($moduleClass, [new Reference($providerInterface)]);
         $definition->addTag(self::TAG_MODULE);
         $container->setDefinition($moduleClass, $definition);
+    }
+
+    private function registerOAuthAuthorizationFlow(ContainerBuilder $container): void
+    {
+        if (! $this->hasService($container, IdentityLinkingAuthorizationInterface::class) || $container->hasDefinition(OAuthAuthorizationFlow::class)) {
+            return;
+        }
+
+        $container->setDefinition(OAuthAuthorizationFlow::class, new Definition(OAuthAuthorizationFlow::class, [
+            new Reference(IdentityLinkingAuthorizationInterface::class),
+            new Reference(OAuthStateRepositoryInterface::class),
+            new Reference(ClockInterface::class),
+        ]));
     }
 
     private function registerCartModules(ContainerBuilder $container): void

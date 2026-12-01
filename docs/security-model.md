@@ -80,6 +80,15 @@ Operators should create keys ahead of time and rotate them deliberately.
 - changing `ucp_sdk.storage.encryption_secret` without migrating default storage invalidates encrypted idempotency rows
 - oversized idempotent responses are marked non-replayable instead of being re-executed silently
 
+## OAuth Authorization
+
+- the OAuth endpoints are off by default: authorize and token answer `404` without an `IdentityLinkingAuthorizationInterface` service, and the metadata documents answer `404` while identity linking is not registered or not served
+- the host decides whether a `redirect_uri` is registered for a `client_id`, who the buyer is, whether they consented, and which tokens to issue; the SDK never names a subject from request parameters
+- an unregistered `redirect_uri` or a missing `client_id` is answered with `400` and never redirected (RFC 6749 section 4.1.2.1)
+- PKCE `S256` is required; `plain` is not offered
+- the token endpoint requires the `redirect_uri` the code was issued for, and the same `client_id`
+- every authorize redirect carries `iss` (RFC 9207)
+
 ## OAuth State
 
 - authorization codes are stored as SHA-256 hashes, not in plaintext
