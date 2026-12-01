@@ -25,6 +25,12 @@ use Ucp\Sdk\Service\SchemaValidatorInterface;
  */
 final readonly class DefaultAgentProfileFetcher implements AgentProfileFetcherInterface
 {
+    /**
+     * The nesting limit {@see DiscoveryDocumentFetcher} enforces on the body. Both decodes here use
+     * it, so the object decode the schema validator needs cannot fail on a document that passed.
+     */
+    private const MAX_JSON_DEPTH = 64;
+
     public function __construct(
         private DiscoveryDocumentFetcher $documents,
         private ?SchemaValidatorInterface $schemaValidator = null,
@@ -34,7 +40,7 @@ final readonly class DefaultAgentProfileFetcher implements AgentProfileFetcherIn
     public function fetch(string $profileUri, RuntimeConfig $config, ProfileWireCodecInterface $codec): PlatformProfile
     {
         $rawJson = $this->documents->fetchPayload($profileUri, $config);
-        $decoded = json_decode($rawJson, true, 64, \JSON_THROW_ON_ERROR);
+        $decoded = json_decode($rawJson, true, self::MAX_JSON_DEPTH, \JSON_THROW_ON_ERROR);
         $document = is_array($decoded) ? ProfileDocumentCodec::stringKeys($decoded) : [];
         $this->validateDocument($rawJson, $document);
         $profile = $codec->decode($document);
@@ -66,7 +72,7 @@ final readonly class DefaultAgentProfileFetcher implements AgentProfileFetcherIn
             ? 'discovery/profile.json#/$defs/platform_profile'
             : 'profile.json#/$defs/platform_schema';
 
-        $payload = json_decode($rawJson, false, 512, \JSON_THROW_ON_ERROR);
+        $payload = json_decode($rawJson, false, self::MAX_JSON_DEPTH, \JSON_THROW_ON_ERROR);
         $violations = $this->schemaValidator->validate($version, new SchemaReference($path, SchemaDirection::Response), $payload);
 
         if ($violations !== []) {
