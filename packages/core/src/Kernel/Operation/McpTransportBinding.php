@@ -9,6 +9,7 @@ use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Internal\Json;
+use Ucp\Sdk\Internal\WireJson;
 use Ucp\Sdk\Kernel\RequestContext;
 
 /**
@@ -39,48 +40,34 @@ final readonly class McpTransportBinding implements TransportBindingInterface
     public function resolve(RequestContext $context): OperationCall
     {
         $envelope = self::decodeObject($context->request->body);
+        $method = $envelope->method ?? null;
 
-        if (($envelope['method'] ?? null) !== self::METHOD) {
-            $method = $envelope['method'] ?? null;
-
+        if ($method !== self::METHOD) {
             throw new UcpProtocolException(ProtocolErrorCode::EndpointNotFound, sprintf('Unsupported MCP method "%s"; expected "%s".', is_string($method) ? $method : '', self::METHOD));
         }
 
-        $params = $envelope['params'] ?? null;
-        $name = is_array($params) ? ($params['name'] ?? null) : null;
+        $params = $envelope->params ?? null;
+        $name = $params instanceof \stdClass ? ($params->name ?? null) : null;
 
         if (! is_string($name) || $name === '') {
             throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'tools/call needs a tool "name".');
         }
 
         $definition = $this->operations->byToolName($name) ?? throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, sprintf('Unknown tool "%s".', $name));
-        $arguments = $params['arguments'] ?? [];
+        $arguments = $params->arguments ?? new \stdClass();
 
-        if (! self::isObject($arguments)) {
+        if (! $arguments instanceof \stdClass) {
             throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'tools/call "arguments" must be an object.');
         }
 
-        $id = null;
+        $id = $definition->takesId() ? self::id($arguments, $name) : null;
+        $payload = $definition->hasPayload ? $arguments->{$definition->toolArgument} ?? null : new \stdClass();
 
-        if ($definition->takesId()) {
-            $id = $arguments['id'] ?? null;
-
-            if (! is_string($id) || $id === '') {
-                throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, sprintf('Tool "%s" needs an "id" argument.', $name));
-            }
+        if (! $payload instanceof \stdClass) {
+            throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, sprintf('Tool "%s" needs an object "%s" argument.', $name, $definition->toolArgument));
         }
 
-        $payload = [];
-
-        if ($definition->hasPayload) {
-            $payload = $arguments[$definition->toolArgument] ?? null;
-
-            if (! self::isObject($payload)) {
-                throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, sprintf('Tool "%s" needs an object "%s" argument.', $name, $definition->toolArgument));
-            }
-        }
-
-        return new OperationCall($definition->name, $payload, $id, $id !== null ? ['id' => $id] : []);
+        return new OperationCall($definition->name, WireJson::objectToArray($payload), $id, $id !== null ? ['id' => $id] : [], $payload);
     }
 
     public function render(RequestContext $context, OperationResult $result): HttpResponse
@@ -97,27 +84,26 @@ final readonly class McpTransportBinding implements TransportBindingInterface
         ]));
     }
 
-    /**
-     * @phpstan-assert-if-true array<array-key, mixed> $value
-     */
-    private static function isObject(mixed $value): bool
+    private static function id(\stdClass $arguments, string $tool): string
     {
-        // json_decode() turns {} into [], so an empty array is an empty object here.
-        return is_array($value) && ($value === [] || ! array_is_list($value));
+        $id = $arguments->id ?? null;
+
+        if (! is_string($id) || $id === '') {
+            throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, sprintf('Tool "%s" needs an "id" argument.', $tool));
+        }
+
+        return $id;
     }
 
-    /**
-     * @return array<array-key, mixed>
-     */
-    private static function decodeObject(string $raw): array
+    private static function decodeObject(string $raw): \stdClass
     {
         try {
-            $decoded = json_decode($raw, true, 512, \JSON_THROW_ON_ERROR);
+            $decoded = WireJson::decode($raw);
         } catch (\JsonException) {
             throw new UcpProtocolException(ProtocolErrorCode::ParseError, 'MCP request body is not valid JSON.');
         }
 
-        if (! is_array($decoded) || array_is_list($decoded)) {
+        if (! $decoded instanceof \stdClass) {
             throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'MCP request body must be a JSON object.');
         }
 

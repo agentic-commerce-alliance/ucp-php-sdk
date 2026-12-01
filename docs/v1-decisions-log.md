@@ -250,6 +250,16 @@ Spec paths below are relative to `packages/core/resources/schema/pinned/<version
 |---|---|---|
 | CX1 | `EmbeddedController::handle` (15), `ProfileDocumentCodec::decodeEntity` (17) and `StreamDiscoveryHttpClient::get` (12) are split into private helpers and leave `tools/complexity-baseline.json`; no hotspot remains in any of the three classes except `ProfileDocumentCodec::schemaBelongsToNamespace` (11). Responses, error codes and messages are unchanged. | They were the remaining cyclomatic hotspots outside the kernel stages (extracted inside R1-f/g/i), `LocationCodec::decode` (R3-a) and group A, which stays baselined. |
 
+## R1-d object-preserving payloads
+
+| # | Decision | Reason |
+|---|---|---|
+| OP1 | Review finding 5: the REST, MCP and A2A bindings decode with `Ucp\Sdk\Internal\WireJson`, which keeps JSON objects as `stdClass`. `OperationCall` takes a fifth argument, `?\stdClass $wirePayload`, and `UcpOperationBus` validates the request against it when present. `payload` stays the associative array wire decoders read, derived from the same decode. | `json_decode(..., true)` turns `{}` into `[]` and `OpisSchemaValidator` re-encodes that as a list, so `"buyer": {}` on `create_cart` failed `type: object`. Validating the object form fixes it without changing the wire decoder contract. The argument is optional and last, so existing callers are unaffected. |
+| OP2 | A blank REST body and an MCP tool without a body validate as an empty object, not `[]`. | Same defect: an empty list fails `type: object`, so a missing body reported a type mismatch instead of the missing required fields. |
+| OP3 | A REST body of `[]` is now refused with `422 invalid_request` ("The request body must be a JSON object."), like any other list. | It was accepted only because the assoc decode made it indistinguishable from `{}`. JSON-RPC envelopes are unaffected: `JsonRpcEnvelopeStage` still refuses `{}` and `[]` before a binding runs. |
+| OP4 | A2A takes a payload key (`a2a.ucp.payload`, `payload`, `a2a.ucp.checkout` and the rest) only when its value is an object; a list there is skipped like any other non-object value. | A list was accepted before because it was also a PHP array; no schema defines a list payload. |
+| OP5 | `UcpRequestSchemaProjector` works on the schema decoded as objects. `omit` removes the property from `properties` as well as `required`, as ucp-schema does; `optional` and `required` only change `required`; a transition object applies its `from` rule. `OpisSchemaValidator` hands the projected object to Opis without a JSON round trip. | Keeping an omitted field in `properties` still type-checked it, so `create_cart` with a server-owned field such as `currency` was judged against the response shape. The object decode also keeps `"const": {}` in `common/types/constraint_expression.json` an object. The projector goes away with the compiled schemas (C3); until then it should match ucp-schema. |
+
 ## Repository cleanup: one schema source, one conformance oracle
 
 | # | Decision | Reason |

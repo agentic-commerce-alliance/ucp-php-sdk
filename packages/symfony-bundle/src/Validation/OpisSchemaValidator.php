@@ -96,18 +96,17 @@ final class OpisSchemaValidator implements SchemaValidatorInterface
                 return null;
             }
 
-            $decoded = json_decode((string) file_get_contents($file), true, 512, \JSON_THROW_ON_ERROR);
+            $decoded = json_decode((string) file_get_contents($file), false, 512, \JSON_THROW_ON_ERROR);
 
-            if (! is_array($decoded)) {
+            if (! $decoded instanceof \stdClass) {
                 return null;
             }
 
             $projected = UcpRequestSchemaProjector::project($decoded, $action);
-            $projected['$id'] = sprintf('ucp-request://%s/%s', $action, $relative);
+            \assert($projected instanceof \stdClass);
+            $projected->{'$id'} = sprintf('ucp-request://%s/%s', $action, $relative);
 
-            $object = json_decode(json_encode($projected, \JSON_THROW_ON_ERROR), false, 512, \JSON_THROW_ON_ERROR);
-
-            return is_object($object) ? $object : null;
+            return $projected;
         });
     }
 

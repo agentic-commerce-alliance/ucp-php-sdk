@@ -9,6 +9,7 @@ use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Internal\Json;
+use Ucp\Sdk\Internal\WireJson;
 use Ucp\Sdk\Kernel\RequestContext;
 
 /**
@@ -45,9 +46,15 @@ final class RestTransportBinding implements TransportBindingInterface
 
         $definition = $match['definition'];
         $readsQuery = in_array(strtoupper($request->method), ['GET', 'DELETE'], true) || ! $definition->hasPayload;
-        $payload = $readsQuery ? $request->query : $this->decodeBody($request->body);
+        $id = $match['params']['id'] ?? null;
 
-        return new OperationCall($definition->name, $payload, $match['params']['id'] ?? null, $match['params']);
+        if ($readsQuery) {
+            return new OperationCall($definition->name, $request->query, $id, $match['params']);
+        }
+
+        $body = $this->decodeBody($request->body);
+
+        return new OperationCall($definition->name, WireJson::objectToArray($body), $id, $match['params'], $body);
     }
 
     public function render(RequestContext $context, OperationResult $result): HttpResponse
@@ -64,21 +71,21 @@ final class RestTransportBinding implements TransportBindingInterface
     }
 
     /**
-     * @return array<array-key, mixed>
+     * The body with JSON objects kept as objects; a blank body is an empty object.
      */
-    private function decodeBody(string $body): array
+    private function decodeBody(string $body): \stdClass
     {
         if (trim($body) === '') {
-            return [];
+            return new \stdClass();
         }
 
         try {
-            $decoded = json_decode($body, true, 512, \JSON_THROW_ON_ERROR);
+            $decoded = WireJson::decode($body);
         } catch (\JsonException) {
             throw new UcpProtocolException(ProtocolErrorCode::ParseError);
         }
 
-        if (! is_array($decoded) || ($decoded !== [] && array_is_list($decoded))) {
+        if (! $decoded instanceof \stdClass) {
             throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'The request body must be a JSON object.');
         }
 
