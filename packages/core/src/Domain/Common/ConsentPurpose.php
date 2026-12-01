@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ucp\Sdk\Domain\Checkout;
+namespace Ucp\Sdk\Domain\Common;
 
 /**
  * One consent purpose. 2026-08-25 keys purposes by reverse-DNS name and carries `source`,

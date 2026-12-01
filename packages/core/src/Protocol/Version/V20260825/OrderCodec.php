@@ -14,6 +14,6 @@ final readonly class OrderCodec extends OrderWireEncoder
 {
     public function __construct()
     {
-        parent::__construct(new OrderDocumentEncoder(true, true));
+        parent::__construct(new OrderDocumentEncoder(true, new CommonCodec()));
     }
 }

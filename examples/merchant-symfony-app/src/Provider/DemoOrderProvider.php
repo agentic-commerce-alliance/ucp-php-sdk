@@ -5,15 +5,15 @@ declare(strict_types=1);
 namespace Ucp\Example\Merchant\Provider;
 
 use Ucp\Example\Merchant\State\MerchantStateStore;
+use Ucp\Sdk\Domain\Common\Item;
 use Ucp\Sdk\Domain\Common\JsonObject;
+use Ucp\Sdk\Domain\Common\Total;
 use Ucp\Sdk\Domain\Order\Order;
 use Ucp\Sdk\Domain\Order\OrderExpectation;
 use Ucp\Sdk\Domain\Order\OrderFulfillmentEvent;
-use Ucp\Sdk\Domain\Order\OrderItem;
 use Ucp\Sdk\Domain\Order\OrderLineItem;
 use Ucp\Sdk\Domain\Order\OrderLineQuantity;
 use Ucp\Sdk\Domain\Order\OrderQuantity;
-use Ucp\Sdk\Domain\Order\OrderTotal;
 use Ucp\Sdk\Domain\Profile\PlatformProfile;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\OrderProviderInterface;
@@ -115,16 +115,16 @@ final readonly class DemoOrderProvider implements OrderProviderInterface
 
             $lineItems[] = new OrderLineItem(
                 $lineId,
-                new OrderItem(
+                new Item(
                     is_string($raw['item_id'] ?? null) ? $raw['item_id'] : 'sku',
                     is_string($raw['title'] ?? null) ? $raw['title'] : 'Item',
                     is_int($raw['price'] ?? null) ? $raw['price'] : 0,
-                    is_string($raw['image_url'] ?? null) ? $raw['image_url'] : null,
+                    imageUrl: is_string($raw['image_url'] ?? null) ? $raw['image_url'] : null,
                 ),
                 new OrderQuantity($originalQty, $totalQty, $fulfilledQty),
                 [
-                    new OrderTotal('subtotal', $lineSubtotal),
-                    new OrderTotal('total', $lineSubtotal),
+                    new Total('subtotal', $lineSubtotal),
+                    new Total('total', $lineSubtotal),
                 ],
             );
 
@@ -137,15 +137,15 @@ final readonly class DemoOrderProvider implements OrderProviderInterface
         $tax = is_int($record['tax'] ?? null) ? $record['tax'] : 0;
         $total = is_int($record['total'] ?? null) ? $record['total'] : 0;
 
-        $totals = [new OrderTotal('subtotal', $subtotal)];
+        $totals = [new Total('subtotal', $subtotal)];
 
         if ($discount > 0) {
-            $totals[] = new OrderTotal('discount', -$discount);
+            $totals[] = new Total('discount', -$discount);
         }
 
-        $totals[] = new OrderTotal('fulfillment', $shipping);
-        $totals[] = new OrderTotal('tax', $tax);
-        $totals[] = new OrderTotal('total', $total);
+        $totals[] = new Total('fulfillment', $shipping);
+        $totals[] = new Total('tax', $tax);
+        $totals[] = new Total('total', $total);
 
         $events = [];
 

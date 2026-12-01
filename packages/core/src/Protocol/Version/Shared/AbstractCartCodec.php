@@ -53,7 +53,7 @@ abstract class AbstractCartCodec implements WireEncoderInterface, WireDecoderInt
         $lineItems = [];
 
         foreach (WireInput::requiredList($payload, 'line_items', '') as $index => $row) {
-            $lineItems[] = $this->common->decodeLineItem(WireInput::object($row, sprintf('line_items[%d]', $index)), sprintf('line_items[%d].', $index));
+            $lineItems[] = $this->common->decodeLineItem(WireInput::object($row, '/line_items/' . $index), '/line_items/' . $index);
         }
 
         $buyer = WireInput::optionalObject($payload, 'buyer', '');
@@ -63,11 +63,11 @@ abstract class AbstractCartCodec implements WireEncoderInterface, WireDecoderInt
         $discounts = WireInput::optionalObject($payload, 'discounts', '');
 
         $common = [
-            'buyer' => $buyer === null ? null : $this->common->decodeBuyer($buyer, 'buyer.'),
-            'context' => $context === null ? null : $this->common->decodeContext($context, 'context.'),
+            'buyer' => $buyer === null ? null : $this->common->decodeBuyer($buyer, '/buyer'),
+            'context' => $context === null ? null : $this->common->decodeContext($context, '/context'),
             'signals' => $signals === null ? null : $this->common->decodeSignals($signals),
-            'attribution' => $attribution === null ? null : $this->common->decodeAttribution($attribution, 'attribution.'),
-            'discountCodes' => $discounts === null ? [] : WireInput::stringList($discounts, 'codes', 'discounts.'),
+            'attribution' => $attribution === null ? null : $this->common->decodeAttribution($attribution, '/attribution'),
+            'discountCodes' => $discounts === null ? [] : WireInput::stringList($discounts, 'codes', '/discounts'),
         ];
 
         if ($operation->name === 'create_cart') {

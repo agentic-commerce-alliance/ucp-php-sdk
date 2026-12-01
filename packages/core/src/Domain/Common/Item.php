@@ -22,5 +22,9 @@ final readonly class Item
         if (trim($id) === '') {
             throw new \InvalidArgumentException('An item needs an id.');
         }
+
+        if ($price !== null && $price < 0) {
+            throw new \InvalidArgumentException('An item price cannot be negative.');
+        }
     }
 }

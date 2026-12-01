@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Domain\Checkout;
 
+use Ucp\Sdk\Domain\Common\Buyer;
+use Ucp\Sdk\Domain\Common\LineItem;
+use Ucp\Sdk\Domain\Common\Link;
+use Ucp\Sdk\Domain\Common\Message;
+use Ucp\Sdk\Domain\Common\Total;
+
 /**
  * A checkout session in the version-neutral form the host's provider returns. The protocol pack's
  * codec turns it into the wire shape of the negotiated version.
@@ -18,7 +24,7 @@ final readonly class Checkout
      * @param list<LineItem>            $lineItems
      * @param list<Total>               $totals
      * @param list<Link>                $links
-     * @param list<CheckoutMessage>     $messages
+     * @param list<Message>     $messages
      * @param list<array<string, mixed>> $policies
      * @param array<string, mixed>|null $context
      * @param array<string, mixed>|null $signals

@@ -25,8 +25,6 @@ use Ucp\Sdk\Domain\Common\Signals;
 use Ucp\Sdk\Domain\Common\Total;
 use Ucp\Sdk\Domain\Common\Unit;
 use Ucp\Sdk\Domain\Common\UnitPrice;
-use Ucp\Sdk\Error\ProtocolErrorCode;
-use Ucp\Sdk\Error\UcpProtocolException;
 
 /**
  * Wire mapping of the models both protocol versions share. The two versions agree on almost all
@@ -281,14 +279,14 @@ abstract class AbstractCommonCodec
      */
     public function decodeLineItem(array $data, string $path): LineItem
     {
-        $item = WireInput::object($data['item'] ?? null, $path . 'item');
-        $quantityUnit = WireInput::optionalObject($item, 'quantity_unit', $path . 'item.');
+        $item = WireInput::object($data['item'] ?? null, $path . '/item');
+        $quantityUnit = WireInput::optionalObject($item, 'quantity_unit', $path . '/item');
 
         return new LineItem(
             WireInput::optionalString($data, 'id', $path),
             new Item(
-                WireInput::requiredString($item, 'id', $path . 'item.'),
-                quantityUnit: $quantityUnit !== null && $this->carriesStructuredUnits() ? $this->decodeQuantityUnit($quantityUnit, $path . 'item.quantity_unit.') : null,
+                WireInput::requiredString($item, 'id', $path . '/item'),
+                quantityUnit: $quantityUnit !== null && $this->carriesStructuredUnits() ? $this->decodeQuantityUnit($quantityUnit, $path . '/item/quantity_unit') : null,
             ),
             WireInput::requiredInt($data, 'quantity', $path),
             parentId: WireInput::optionalString($data, 'parent_id', $path),
@@ -331,8 +329,8 @@ abstract class AbstractCommonCodec
         $payment = [];
 
         foreach (WireInput::optionalList($data, 'payment', $path) as $index => $row) {
-            $row = WireInput::object($row, sprintf('%spayment[%d]', $path, $index));
-            $payment[] = new PaymentContext(WireInput::requiredString($row, 'handler', sprintf('%spayment[%d].', $path, $index)), WireInput::stringList($row, 'types', sprintf('%spayment[%d].', $path, $index)));
+            $row = WireInput::object($row, $path . '/payment/' . $index);
+            $payment[] = new PaymentContext(WireInput::requiredString($row, 'handler', $path . '/payment/' . $index), WireInput::stringList($row, 'types', $path . '/payment/' . $index));
         }
 
         return new Context(
@@ -364,8 +362,8 @@ abstract class AbstractCommonCodec
     {
         $values = [];
 
-        foreach ($data as $key => $value) {
-            $values[(string) $key] = is_string($value) ? $value : throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, sprintf('"%s%s" must be a string.', $path, $key), null, null, [['path' => '/' . str_replace(['[', ']', '.'], ['/', '', '/'], $path . $key), 'content' => 'Expected a string.']]);
+        foreach (array_keys($data) as $key) {
+            $values[(string) $key] = WireInput::requiredString($data, (string) $key, $path);
         }
 
         return new Attribution($values);

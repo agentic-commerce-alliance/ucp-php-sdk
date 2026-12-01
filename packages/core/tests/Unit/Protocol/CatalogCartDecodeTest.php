@@ -229,25 +229,25 @@ final class CatalogCartDecodeTest extends TestCase
      */
     public static function invalidRequests(): iterable
     {
-        yield 'line items missing' => ['create_cart', [], 'line_items'];
-        yield 'line items not a list' => ['create_cart', ['line_items' => ['a' => 1]], 'line_items'];
-        yield 'line item not an object' => ['create_cart', ['line_items' => ['x']], 'line_items[0]'];
-        yield 'item missing' => ['create_cart', ['line_items' => [['quantity' => 1]]], 'line_items[0].item'];
-        yield 'item id not a string' => ['create_cart', ['line_items' => [['item' => ['id' => 5], 'quantity' => 1]]], 'line_items[0].item.id'];
-        yield 'quantity not an integer' => ['create_cart', ['line_items' => [['item' => ['id' => 'a'], 'quantity' => '1']]], 'line_items[0].quantity'];
-        yield 'quantity missing' => ['create_cart', ['line_items' => [['item' => ['id' => 'a']]]], 'line_items[0].quantity'];
-        yield 'buyer not an object' => ['create_cart', ['line_items' => [['item' => ['id' => 'a'], 'quantity' => 1]], 'buyer' => 'x'], 'buyer'];
-        yield 'buyer email not a string' => ['create_cart', ['line_items' => [['item' => ['id' => 'a'], 'quantity' => 1]], 'buyer' => ['email' => 1]], 'buyer.email'];
-        yield 'attribution value not a string' => ['create_cart', ['line_items' => [['item' => ['id' => 'a'], 'quantity' => 1]], 'attribution' => ['utm' => 1]], 'attribution.utm'];
-        yield 'discount codes not strings' => ['create_cart', ['line_items' => [['item' => ['id' => 'a'], 'quantity' => 1]], 'discounts' => ['codes' => [1]]], 'discounts.codes[0]'];
-        yield 'context payment not an object' => ['search_catalog', ['context' => ['payment' => ['x']]], 'context.payment[0]'];
-        yield 'context payment handler missing' => ['search_catalog', ['context' => ['payment' => [[]]]], 'context.payment[0].handler'];
-        yield 'query not a string' => ['search_catalog', ['query' => 5], 'query'];
-        yield 'pagination limit not an integer' => ['search_catalog', ['pagination' => ['limit' => 'ten']], 'pagination.limit'];
-        yield 'filters price min not an integer' => ['search_catalog', ['filters' => ['price' => ['min' => 'x']]], 'filters.price.min'];
-        yield 'lookup ids missing is empty' => ['get_product', [], 'id'];
-        yield 'selected not a list' => ['get_product', ['id' => 'p', 'selected' => 'x'], 'selected'];
-        yield 'selected label missing' => ['get_product', ['id' => 'p', 'selected' => [['name' => 'Size']]], 'selected[0].label'];
+        yield 'line items missing' => ['create_cart', [], '/line_items'];
+        yield 'line items not a list' => ['create_cart', ['line_items' => ['a' => 1]], '/line_items'];
+        yield 'line item not an object' => ['create_cart', ['line_items' => ['x']], '/line_items/0'];
+        yield 'item missing' => ['create_cart', ['line_items' => [['quantity' => 1]]], '/line_items/0/item'];
+        yield 'item id not a string' => ['create_cart', ['line_items' => [['item' => ['id' => 5], 'quantity' => 1]]], '/line_items/0/item/id'];
+        yield 'quantity not an integer' => ['create_cart', ['line_items' => [['item' => ['id' => 'a'], 'quantity' => '1']]], '/line_items/0/quantity'];
+        yield 'quantity missing' => ['create_cart', ['line_items' => [['item' => ['id' => 'a']]]], '/line_items/0/quantity'];
+        yield 'buyer not an object' => ['create_cart', ['line_items' => [['item' => ['id' => 'a'], 'quantity' => 1]], 'buyer' => 'x'], '/buyer'];
+        yield 'buyer email not a string' => ['create_cart', ['line_items' => [['item' => ['id' => 'a'], 'quantity' => 1]], 'buyer' => ['email' => 1]], '/buyer/email'];
+        yield 'attribution value not a string' => ['create_cart', ['line_items' => [['item' => ['id' => 'a'], 'quantity' => 1]], 'attribution' => ['utm' => 1]], '/attribution/utm'];
+        yield 'discount codes not strings' => ['create_cart', ['line_items' => [['item' => ['id' => 'a'], 'quantity' => 1]], 'discounts' => ['codes' => [1]]], '/discounts/codes/0'];
+        yield 'context payment not an object' => ['search_catalog', ['context' => ['payment' => ['x']]], '/context/payment/0'];
+        yield 'context payment handler missing' => ['search_catalog', ['context' => ['payment' => [[]]]], '/context/payment/0/handler'];
+        yield 'query not a string' => ['search_catalog', ['query' => 5], '/query'];
+        yield 'pagination limit not an integer' => ['search_catalog', ['pagination' => ['limit' => 'ten']], '/pagination/limit'];
+        yield 'filters price min not an integer' => ['search_catalog', ['filters' => ['price' => ['min' => 'x']]], '/filters/price/min'];
+        yield 'lookup ids missing is empty' => ['get_product', [], '/id'];
+        yield 'selected not a list' => ['get_product', ['id' => 'p', 'selected' => 'x'], '/selected'];
+        yield 'selected label missing' => ['get_product', ['id' => 'p', 'selected' => [['name' => 'Size']]], '/selected/0/label'];
     }
 
     /**
@@ -265,7 +265,8 @@ final class CatalogCartDecodeTest extends TestCase
         } catch (UcpProtocolException $exception) {
             self::assertSame(ProtocolErrorCode::InvalidRequest, $exception->errorCode);
             self::assertStringContainsString('"' . $path . '"', $exception->getMessage());
-            self::assertSame('/' . str_replace(['[', ']', '.'], ['/', '', '/'], $path), $exception->details[0]['path'] ?? null);
+            self::assertSame($path, $exception->details[0]['path'] ?? null);
+            self::assertSame($exception->getMessage(), $exception->details[0]['content']);
         }
     }
 

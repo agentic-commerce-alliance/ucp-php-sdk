@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Protocol\Version\Checkout;
 
-use Ucp\Sdk\Domain\Checkout\Buyer;
-use Ucp\Sdk\Domain\Checkout\BuyerConsent;
-use Ucp\Sdk\Domain\Checkout\ConsentPurpose;
-use Ucp\Sdk\Domain\Checkout\Link;
+use Ucp\Sdk\Domain\Common\Buyer;
+use Ucp\Sdk\Domain\Common\BuyerConsent;
+use Ucp\Sdk\Domain\Common\ConsentPurpose;
+use Ucp\Sdk\Domain\Common\Link;
+use Ucp\Sdk\Protocol\Version\Shared\WireInput;
 
 /**
  * Reads `buyer`, including `buyer.consent` in either version's shape.
@@ -33,12 +34,12 @@ final readonly class CheckoutBuyerReader
         $buyer = WireInput::object($parent['buyer'], $path);
 
         return new Buyer(
-            WireInput::optString($buyer, 'first_name', $path),
-            WireInput::optString($buyer, 'last_name', $path),
-            WireInput::optString($buyer, 'email', $path),
-            WireInput::optString($buyer, 'phone_number', $path),
+            WireInput::optionalString($buyer, 'first_name', $path),
+            WireInput::optionalString($buyer, 'last_name', $path),
+            WireInput::optionalString($buyer, 'email', $path),
+            WireInput::optionalString($buyer, 'phone_number', $path),
+            WireInput::remainder($buyer, ['first_name', 'last_name', 'email', 'phone_number', 'consent']),
             $this->consent($buyer, $path),
-            array_diff_key($buyer, array_flip(['first_name', 'last_name', 'email', 'phone_number', 'consent'])),
         );
     }
 
@@ -69,11 +70,11 @@ final readonly class CheckoutBuyerReader
             $entry = WireInput::object($entry, $at);
             $purposes[] = new ConsentPurpose(
                 (string) $key,
-                WireInput::bool($entry, 'granted', $at),
-                WireInput::optString($entry, 'source', $at),
-                WireInput::optString($entry, 'description', $at),
+                WireInput::requiredBool($entry, 'granted', $at),
+                WireInput::optionalString($entry, 'source', $at),
+                WireInput::optionalString($entry, 'description', $at),
                 $this->links($entry, $at),
-                WireInput::optObject($entry, 'segments', $at) ?? [],
+                WireInput::optionalObject($entry, 'segments', $at) ?? [],
             );
         }
 
@@ -91,7 +92,7 @@ final readonly class CheckoutBuyerReader
         foreach (WireInput::list($entry['links'] ?? [], $path . '/links') as $index => $raw) {
             $at = $path . '/links/' . $index;
             $link = WireInput::object($raw, $at);
-            $links[] = new Link(WireInput::string($link, 'type', $at), WireInput::string($link, 'url', $at), WireInput::optString($link, 'title', $at));
+            $links[] = new Link(WireInput::nonEmptyString($link, 'type', $at), WireInput::nonEmptyString($link, 'url', $at), WireInput::optionalString($link, 'title', $at));
         }
 
         return $links;
@@ -107,7 +108,7 @@ final readonly class CheckoutBuyerReader
         $purposes = [];
         foreach (self::LEGACY_PURPOSES as $key) {
             if (array_key_exists($key, $consent)) {
-                $purposes[] = new ConsentPurpose($key, WireInput::bool($consent, $key, $path . '/consent'));
+                $purposes[] = new ConsentPurpose($key, WireInput::requiredBool($consent, $key, $path . '/consent'));
             }
         }
 

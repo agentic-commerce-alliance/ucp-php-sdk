@@ -8,17 +8,11 @@ use Ucp\Example\Merchant\Catalog\DemoCatalogFixture;
 use Ucp\Example\Merchant\State\MerchantStateStore;
 use Ucp\Sdk\Domain\Checkout\Action;
 use Ucp\Sdk\Domain\Checkout\Actions;
-use Ucp\Sdk\Domain\Checkout\Buyer;
-use Ucp\Sdk\Domain\Checkout\BuyerConsent;
 use Ucp\Sdk\Domain\Checkout\Checkout;
 use Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand;
 use Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand;
-use Ucp\Sdk\Domain\Checkout\CheckoutMessage;
 use Ucp\Sdk\Domain\Checkout\CheckoutStatus;
 use Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand;
-use Ucp\Sdk\Domain\Checkout\ConsentPurpose;
-use Ucp\Sdk\Domain\Checkout\LineItem;
-use Ucp\Sdk\Domain\Checkout\Link;
 use Ucp\Sdk\Domain\Checkout\Payment;
 use Ucp\Sdk\Domain\Checkout\PaymentInstrument;
 use Ucp\Sdk\Domain\Checkout\PaymentInstrumentDisplay;
@@ -26,10 +20,19 @@ use Ucp\Sdk\Domain\Checkout\PaymentOutcomeStatus;
 use Ucp\Sdk\Domain\Checkout\PaymentSchedule;
 use Ucp\Sdk\Domain\Checkout\PaymentTerm;
 use Ucp\Sdk\Domain\Checkout\PostalAddress;
-use Ucp\Sdk\Domain\Checkout\Total;
+use Ucp\Sdk\Domain\Common\Buyer;
+use Ucp\Sdk\Domain\Common\BuyerConsent;
+use Ucp\Sdk\Domain\Common\ConsentPurpose;
 use Ucp\Sdk\Domain\Common\Description;
+use Ucp\Sdk\Domain\Common\Item;
+use Ucp\Sdk\Domain\Common\LineItem;
+use Ucp\Sdk\Domain\Common\Link;
+use Ucp\Sdk\Domain\Common\Message;
+use Ucp\Sdk\Domain\Common\MessageType;
+use Ucp\Sdk\Domain\Common\Total;
 use Ucp\Sdk\Domain\Profile\PlatformProfile;
 use Ucp\Sdk\Error\BusinessOutcomeException;
+use Ucp\Sdk\Error\MessageSeverity;
 use Ucp\Sdk\Error\ResourceNotFoundException;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\CheckoutProviderInterface;
@@ -280,10 +283,10 @@ final readonly class DemoCheckoutProvider implements CheckoutProviderInterface
         $subtotal = 0;
 
         foreach ($inputs as $index => $line) {
-            $found = $this->catalog->findVariant($baseUri, $line->itemId);
+            $found = $this->catalog->findVariant($baseUri, $line->item->id);
 
             if ($found === null) {
-                throw ResourceNotFoundException::forResource('item', $line->itemId);
+                throw ResourceNotFoundException::forResource('item', $line->item->id);
             }
 
             $variant = $found['variant'];
@@ -357,7 +360,7 @@ final readonly class DemoCheckoutProvider implements CheckoutProviderInterface
 
         // The demo needs no buyer details: `buyer` is optional on create and update in both releases.
         // A host that does need one keeps the checkout incomplete and says so with
-        // `CheckoutMessage::fieldRequired()`; see docs/mapping-flow.md.
+        // `Message::fieldRequired()`; see docs/mapping-flow.md.
         $status = CheckoutStatus::ReadyForComplete->value;
         $platformProfile = $context->attribute(RequestContext::ATTR_PLATFORM_PROFILE);
 
@@ -405,12 +408,14 @@ final readonly class DemoCheckoutProvider implements CheckoutProviderInterface
 
             $lineSubtotal = is_int($raw['subtotal'] ?? null) ? $raw['subtotal'] : 0;
             $lineItems[] = new LineItem(
-                is_string($raw['item_id'] ?? null) ? $raw['item_id'] : 'sku',
-                is_int($raw['quantity'] ?? null) ? max(1, $raw['quantity']) : 1,
                 is_string($raw['id'] ?? null) ? $raw['id'] : 'line_1',
-                is_string($raw['title'] ?? null) ? $raw['title'] : null,
-                is_int($raw['price'] ?? null) ? $raw['price'] : null,
-                is_string($raw['image_url'] ?? null) ? $raw['image_url'] : null,
+                new Item(
+                    is_string($raw['item_id'] ?? null) ? $raw['item_id'] : 'sku',
+                    is_string($raw['title'] ?? null) ? $raw['title'] : null,
+                    is_int($raw['price'] ?? null) ? $raw['price'] : null,
+                    imageUrl: is_string($raw['image_url'] ?? null) ? $raw['image_url'] : null,
+                ),
+                is_int($raw['quantity'] ?? null) ? max(1, $raw['quantity']) : 1,
                 [new Total('subtotal', $lineSubtotal), new Total('total', $lineSubtotal)],
             );
         }
@@ -444,14 +449,15 @@ final readonly class DemoCheckoutProvider implements CheckoutProviderInterface
         $messages = [];
 
         foreach (is_array($record['messages'] ?? null) ? $record['messages'] : [] as $rawMsg) {
-            if (is_array($rawMsg) && is_string($rawMsg['type'] ?? null) && is_string($rawMsg['content'] ?? null)) {
-                $messages[] = new CheckoutMessage(
-                    $rawMsg['type'],
+            $type = is_array($rawMsg) && is_string($rawMsg['type'] ?? null) ? MessageType::tryFrom($rawMsg['type']) : null;
+
+            if ($type !== null && is_string($rawMsg['content'] ?? null)) {
+                $messages[] = new Message(
+                    $type,
                     $rawMsg['content'],
                     is_string($rawMsg['code'] ?? null) ? $rawMsg['code'] : null,
                     is_string($rawMsg['path'] ?? null) ? $rawMsg['path'] : null,
-                    null,
-                    is_string($rawMsg['severity'] ?? null) ? $rawMsg['severity'] : null,
+                    severity: is_string($rawMsg['severity'] ?? null) ? MessageSeverity::tryFrom($rawMsg['severity']) : null,
                 );
             }
         }
@@ -516,7 +522,7 @@ final readonly class DemoCheckoutProvider implements CheckoutProviderInterface
 
         foreach (is_array($cart['line_items'] ?? null) ? $cart['line_items'] : [] as $raw) {
             if (is_array($raw) && is_string($raw['item_id'] ?? null) && is_int($raw['quantity'] ?? null)) {
-                $result[] = new LineItem($raw['item_id'], max(1, $raw['quantity']), is_string($raw['id'] ?? null) ? $raw['id'] : null);
+                $result[] = new LineItem(is_string($raw['id'] ?? null) ? $raw['id'] : null, new Item($raw['item_id']), max(1, $raw['quantity']));
             }
         }
 
@@ -636,7 +642,7 @@ final readonly class DemoCheckoutProvider implements CheckoutProviderInterface
             'email' => $buyer->email,
             'phone_number' => $buyer->phoneNumber,
             'consent' => $buyer->consent !== null ? $purposes : null,
-            'extra' => $buyer->extra,
+            'extra' => $buyer->extensions,
         ];
     }
 
@@ -676,8 +682,8 @@ final readonly class DemoCheckoutProvider implements CheckoutProviderInterface
             is_string($data['last_name'] ?? null) ? $data['last_name'] : null,
             is_string($data['email'] ?? null) ? $data['email'] : null,
             is_string($data['phone_number'] ?? null) ? $data['phone_number'] : null,
-            $consent,
             $extra,
+            $consent,
         );
     }
 

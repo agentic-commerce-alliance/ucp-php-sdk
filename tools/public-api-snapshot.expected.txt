@@ -218,38 +218,25 @@ class Ucp\Sdk\Domain\Checkout\Actions
   - isEmpty(): bool
 class Ucp\Sdk\Domain\Checkout\Ap2Data
   - __construct(?string $merchantAuthorization = null, ?string $checkoutMandate = null)
-class Ucp\Sdk\Domain\Checkout\Buyer
-  - __construct(?string $firstName = null, ?string $lastName = null, ?string $email = null, ?string $phoneNumber = null, ?Ucp\Sdk\Domain\Checkout\BuyerConsent $consent = null, array $extra = [])
-class Ucp\Sdk\Domain\Checkout\BuyerConsent
-  - __construct(array $purposes = [])
 class Ucp\Sdk\Domain\Checkout\Checkout
-  - __construct(string $id, Ucp\Sdk\Domain\Checkout\CheckoutStatus $status, string $currency, array $lineItems, array $totals, array $links, ?Ucp\Sdk\Domain\Checkout\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Checkout\Actions $actions = null, array $messages = [], array $policies = [], ?string $expiresAt = null, ?string $continueUrl = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, ?array $order = null, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, array $extensions = [])
+  - __construct(string $id, Ucp\Sdk\Domain\Checkout\CheckoutStatus $status, string $currency, array $lineItems, array $totals, array $links, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Checkout\Actions $actions = null, array $messages = [], array $policies = [], ?string $expiresAt = null, ?string $continueUrl = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, ?array $order = null, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, array $extensions = [])
 class Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand
-  - __construct(string $id, Ucp\Sdk\Domain\Checkout\Payment $payment, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, ?Ucp\Sdk\Domain\Checkout\Buyer $buyer = null, ?array $signals = null, ?array $attribution = null, array $extensions = [])
+  - __construct(string $id, Ucp\Sdk\Domain\Checkout\Payment $payment, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $signals = null, ?array $attribution = null, array $extensions = [])
   - withId(string $id): self
 class Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand
-  - __construct(array $lineItems = [], ?string $cartId = null, ?Ucp\Sdk\Domain\Checkout\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, array $extensions = [])
-class Ucp\Sdk\Domain\Checkout\CheckoutMessage
-  - __construct(string $type, string $content, ?string $code = null, ?string $path = null, ?string $contentType = null, ?string $severity = null, array $extra = [])
-  - static fieldRequired(string $path, string $content): self
+  - __construct(array $lineItems = [], ?string $cartId = null, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, array $extensions = [])
 enum Ucp\Sdk\Domain\Checkout\CheckoutStatus
   - static cases(): array
   - static from(string|int $value): static
   - static tryFrom(string|int $value): ?static
 class Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand
-  - __construct(string $id, array $lineItems, ?Ucp\Sdk\Domain\Checkout\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, array $extensions = [])
+  - __construct(string $id, array $lineItems, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, array $extensions = [])
   - withId(string $id): self
-class Ucp\Sdk\Domain\Checkout\ConsentPurpose
-  - __construct(string $key, bool $granted, ?string $source = null, ?string $description = null, array $links = [], array $segments = [])
 class Ucp\Sdk\Domain\Checkout\DetokenizeCommand
   - __construct(string $token, Ucp\Sdk\Domain\Checkout\TokenBinding $binding, ?string $accessToken = null)
 class Ucp\Sdk\Domain\Checkout\InstrumentGroup
   - __construct(array $types, ?int $min = null, ?int $max = null)
   - admits(string $type): bool
-class Ucp\Sdk\Domain\Checkout\LineItem
-  - __construct(string $itemId, int $quantity, ?string $id = null, ?string $title = null, ?int $price = null, ?string $imageUrl = null, array $totals = [], ?string $parentId = null)
-class Ucp\Sdk\Domain\Checkout\Link
-  - __construct(string $type, string $url, ?string $title = null)
 class Ucp\Sdk\Domain\Checkout\Payment
   - __construct(array $instruments = [], array $terms = [], ?string $selectedTermId = null)
 class Ucp\Sdk\Domain\Checkout\PaymentHandlerDescriptor
@@ -284,8 +271,6 @@ class Ucp\Sdk\Domain\Checkout\TokenBinding
   - isCheckout(): bool
 class Ucp\Sdk\Domain\Checkout\TokenizeCommand
   - __construct(array $credential, Ucp\Sdk\Domain\Checkout\TokenBinding $binding, ?string $accessToken = null)
-class Ucp\Sdk\Domain\Checkout\Total
-  - __construct(string $type, int $amount, ?string $displayText = null)
 class Ucp\Sdk\Domain\Common\ActionInstance
   - __construct(string $id, array $config = [])
 class Ucp\Sdk\Domain\Common\Actions
@@ -296,7 +281,11 @@ class Ucp\Sdk\Domain\Common\Address
 class Ucp\Sdk\Domain\Common\Attribution
   - __construct(array $values = [])
 class Ucp\Sdk\Domain\Common\Buyer
-  - __construct(?string $firstName = null, ?string $lastName = null, ?string $email = null, ?string $phoneNumber = null, array $extensions = [])
+  - __construct(?string $firstName = null, ?string $lastName = null, ?string $email = null, ?string $phoneNumber = null, array $extensions = [], ?Ucp\Sdk\Domain\Common\BuyerConsent $consent = null)
+class Ucp\Sdk\Domain\Common\BuyerConsent
+  - __construct(array $purposes = [])
+class Ucp\Sdk\Domain\Common\ConsentPurpose
+  - __construct(string $key, bool $granted, ?string $source = null, ?string $description = null, array $links = [], array $segments = [])
 class Ucp\Sdk\Domain\Common\Context
   - __construct(?string $addressCountry = null, ?string $addressRegion = null, ?string $postalCode = null, ?string $location = null, ?string $intent = null, ?string $language = null, ?string $currency = null, array $eligibility = [], array $payment = [], array $extensions = [])
 class Ucp\Sdk\Domain\Common\Description
@@ -324,6 +313,7 @@ class Ucp\Sdk\Domain\Common\MediaSource
   - __construct(string $url, ?string $mimeType = null, ?string $format = null, ?int $width = null, ?int $height = null, ?int $filesize = null)
 class Ucp\Sdk\Domain\Common\Message
   - __construct(Ucp\Sdk\Domain\Common\MessageType $type, string $content, ?string $code = null, ?string $path = null, string $contentType = 'plain', ?Ucp\Sdk\Error\MessageSeverity $severity = null, ?string $presentation = null, ?string $imageUrl = null, ?string $url = null)
+  - static fieldRequired(string $path, string $content): self
 enum Ucp\Sdk\Domain\Common\MessageType
   - static cases(): array
   - static from(string|int $value): static
@@ -376,18 +366,14 @@ class Ucp\Sdk\Domain\Order\OrderExpectation
   - __construct(string $id, array $lineItems, string $methodType, Ucp\Sdk\Domain\Common\JsonObject $destination, ?string $fulfillableOn = null)
 class Ucp\Sdk\Domain\Order\OrderFulfillmentEvent
   - __construct(string $id, string $occurredAt, string $type, array $lineItems, ?string $trackingNumber = null, ?string $trackingUrl = null, ?string $carrier = null)
-class Ucp\Sdk\Domain\Order\OrderItem
-  - __construct(string $id, string $title, int $price, ?string $imageUrl = null, ?Ucp\Sdk\Domain\Common\JsonObject $quantityUnit = null)
 class Ucp\Sdk\Domain\Order\OrderLineItem
-  - __construct(string $id, Ucp\Sdk\Domain\Order\OrderItem $item, Ucp\Sdk\Domain\Order\OrderQuantity $quantity, array $totals = [], ?string $parentId = null)
+  - __construct(string $id, Ucp\Sdk\Domain\Common\Item $item, Ucp\Sdk\Domain\Order\OrderQuantity $quantity, array $totals = [], ?string $parentId = null)
   - status(): Ucp\Sdk\Enum\OrderLineStatus
 class Ucp\Sdk\Domain\Order\OrderLineQuantity
   - __construct(string $lineItemId, int $quantity)
 class Ucp\Sdk\Domain\Order\OrderQuantity
   - __construct(?int $original, int $total, int $fulfilled)
   - status(): Ucp\Sdk\Enum\OrderLineStatus
-class Ucp\Sdk\Domain\Order\OrderTotal
-  - __construct(string $type, int $amount, ?string $displayText = null)
 class Ucp\Sdk\Domain\Profile\BusinessProfile
   - __construct(string $version, array $services = [], array $capabilities = [], array $paymentHandlers = [], array $supportedVersions = [], Ucp\Sdk\Domain\Security\AgentKeyDirectory $keys = \Ucp\Sdk\Domain\Security\AgentKeyDirectory::__set_state(array(
    'uri' => '',

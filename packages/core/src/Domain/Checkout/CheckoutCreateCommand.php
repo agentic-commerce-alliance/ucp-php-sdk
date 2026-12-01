@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Domain\Checkout;
 
+use Ucp\Sdk\Domain\Common\Buyer;
+use Ucp\Sdk\Domain\Common\LineItem;
+
 /**
  * `create_checkout`. Either `lineItems` or `cartId` is present: with `cartId` the business takes the
  * cart's contents, context and buyer and ignores overlapping fields (cart-only creation).

@@ -12,8 +12,13 @@ use Ucp\Sdk\Config\ProtocolConfig;
 use Ucp\Sdk\Config\RuntimeConfig;
 use Ucp\Sdk\Config\SecurityConfig;
 use Ucp\Sdk\Config\TransportConfig;
+use Ucp\Sdk\Domain\Common\Item;
+use Ucp\Sdk\Domain\Common\Total;
+use Ucp\Sdk\Domain\Common\TotalLine;
 use Ucp\Sdk\Domain\Http\HttpRequest;
 use Ucp\Sdk\Domain\Order\Order;
+use Ucp\Sdk\Domain\Order\OrderLineItem;
+use Ucp\Sdk\Domain\Order\OrderQuantity;
 use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
@@ -85,9 +90,38 @@ final class OrderCodecTest extends TestCase
         $legacy = WireJson::object(Json::encode((new OrderCodec20260408())->encode($definition, OrderFixtures::order())));
 
         self::assertTrue(WireJson::has($modern, 'policies', 0, 'type'));
-        self::assertSame(['unit' => 'C62', 'scale' => 0, 'display_text' => 'each'], WireJson::at($modern, 'line_items', 0, 'item', 'quantity_unit'));
+        self::assertSame(['unit' => 'C62', 'scale' => 0, 'display_text' => 'each', 'increment' => 1], WireJson::at($modern, 'line_items', 0, 'item', 'quantity_unit'));
         self::assertFalse(WireJson::has($legacy, 'policies'));
         self::assertFalse(WireJson::has($legacy, 'line_items', 0, 'item', 'quantity_unit'));
+    }
+
+    #[Test]
+    #[DataProvider('codecs')]
+    public function aTotalCarriesItsItemisedLinesAfterItsOwnMembers(UcpProtocolVersion $version, WireEncoderInterface $codec): void
+    {
+        $tax = new Total('tax', 1300, 'Tax', [new TotalLine('VAT 19%', 1000), new TotalLine('Eco fee VAT', 300)]);
+        $order = new Order('o1', 'c1', 'https://shop.example/o1', 'EUR', [], [new Total('subtotal', 7000), $tax, new Total('total', 8300)]);
+
+        $envelope = $this->envelope($version, $codec, $order);
+
+        self::assertSame(
+            '{"type":"tax","amount":1300,"display_text":"Tax","lines":[{"display_text":"VAT 19%","amount":1000},{"display_text":"Eco fee VAT","amount":300}]}',
+            Json::encode(WireJson::at(WireJson::object(Json::encode($envelope)), 'totals', 1)),
+        );
+        self::assertSame([], PinnedSchema::violations($version->value, 'shopping/order.json', Json::encode($envelope)));
+    }
+
+    #[Test]
+    #[DataProvider('codecs')]
+    public function itRefusesToWriteAnOrderItemWithoutTitleOrPrice(UcpProtocolVersion $version, WireEncoderInterface $codec): void
+    {
+        $line = new OrderLineItem('li_1', new Item('sku_1'), new OrderQuantity(null, 1, 0), [new Total('total', 0)]);
+        $order = new Order('o1', 'c1', 'https://shop.example/o1', 'EUR', [$line], [new Total('subtotal', 0), new Total('total', 0)]);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('Order item "sku_1" needs a title and a price.');
+
+        $codec->encode(OrderModule::getOrderDefinition(), $order);
     }
 
     #[Test]

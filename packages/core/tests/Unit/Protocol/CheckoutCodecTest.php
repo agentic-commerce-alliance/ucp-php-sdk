@@ -11,24 +11,28 @@ use PHPUnit\Framework\TestCase;
 use Ucp\Sdk\Domain\Checkout\Action;
 use Ucp\Sdk\Domain\Checkout\Actions;
 use Ucp\Sdk\Domain\Checkout\Ap2Data;
-use Ucp\Sdk\Domain\Checkout\Buyer;
-use Ucp\Sdk\Domain\Checkout\BuyerConsent;
 use Ucp\Sdk\Domain\Checkout\Checkout;
 use Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand;
 use Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand;
-use Ucp\Sdk\Domain\Checkout\CheckoutMessage;
 use Ucp\Sdk\Domain\Checkout\CheckoutStatus;
 use Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand;
-use Ucp\Sdk\Domain\Checkout\ConsentPurpose;
-use Ucp\Sdk\Domain\Checkout\LineItem;
-use Ucp\Sdk\Domain\Checkout\Link;
 use Ucp\Sdk\Domain\Checkout\Payment;
 use Ucp\Sdk\Domain\Checkout\PaymentInstrument;
 use Ucp\Sdk\Domain\Checkout\PaymentInstrumentDisplay;
 use Ucp\Sdk\Domain\Checkout\PaymentSchedule;
 use Ucp\Sdk\Domain\Checkout\PaymentTerm;
-use Ucp\Sdk\Domain\Checkout\Total;
+use Ucp\Sdk\Domain\Common\Buyer;
+use Ucp\Sdk\Domain\Common\BuyerConsent;
+use Ucp\Sdk\Domain\Common\ConsentPurpose;
 use Ucp\Sdk\Domain\Common\Description;
+use Ucp\Sdk\Domain\Common\Item;
+use Ucp\Sdk\Domain\Common\LineItem;
+use Ucp\Sdk\Domain\Common\Link;
+use Ucp\Sdk\Domain\Common\Message;
+use Ucp\Sdk\Domain\Common\MessageType;
+use Ucp\Sdk\Domain\Common\Total;
+use Ucp\Sdk\Domain\Common\TotalLine;
+use Ucp\Sdk\Error\MessageSeverity;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Kernel\Operation\OperationDefinition;
@@ -41,7 +45,7 @@ use Ucp\Sdk\Protocol\Version\Checkout\CheckoutPaymentWriter;
 use Ucp\Sdk\Protocol\Version\Checkout\CheckoutRequestReader;
 use Ucp\Sdk\Protocol\Version\Checkout\CheckoutResponseWriter;
 use Ucp\Sdk\Protocol\Version\Checkout\CheckoutWireStyle;
-use Ucp\Sdk\Protocol\Version\Checkout\WireInput;
+use Ucp\Sdk\Protocol\Version\Shared\WireInput;
 use Ucp\Sdk\Protocol\Version\V20260408\CheckoutCodec as Codec20260408;
 use Ucp\Sdk\Protocol\Version\V20260825\CheckoutCodec as Codec20260825;
 use Ucp\Sdk\Protocol\WireDecoderInterface;
@@ -191,6 +195,30 @@ final class CheckoutCodecTest extends TestCase
 
     #[Test]
     #[DataProvider('versions')]
+    public function itWritesTotalLinesAndAFieldRequiredMessageLikeACart(string $version): void
+    {
+        $checkout = new Checkout(
+            'chk_1',
+            CheckoutStatus::Incomplete,
+            'EUR',
+            [new LineItem('li_1', new Item('sku-1', 'Shoe', 1250), 1, [new Total('total', 1250)])],
+            [new Total('subtotal', 1050), new Total('tax', 200, 'Tax', [new TotalLine('VAT 19%', 200)]), new Total('total', 1250)],
+            [new Link('terms_of_service', 'https://shop.example/tos')],
+            messages: [Message::fieldRequired('$.buyer.email', 'Buyer email is required')],
+        );
+
+        $wire = $this->encoder($version)->encode($this->get, $checkout);
+
+        $totals = $wire['totals'];
+        self::assertIsArray($totals);
+        self::assertSame('{"type":"tax","display_text":"Tax","amount":200,"lines":[{"display_text":"VAT 19%","amount":200}]}', json_encode($totals[1]));
+        self::assertSame('[{"type":"error","code":"field_required","path":"$.buyer.email","content":"Buyer email is required","severity":"recoverable"}]', json_encode($wire['messages'] ?? null));
+        $envelope = ['ucp' => ['version' => $version, 'capabilities' => ['dev.ucp.shopping.checkout' => [['version' => $version]]], 'payment_handlers' => new \stdClass()]] + $wire;
+        self::assertSame([], PinnedSchema::violations($version, 'shopping/checkout.json', json_encode($envelope, JSON_THROW_ON_ERROR)));
+    }
+
+    #[Test]
+    #[DataProvider('versions')]
     public function itSupportsTheFiveCheckoutOperationsOnly(string $version): void
     {
         $decoder = $this->decoder($version);
@@ -245,13 +273,13 @@ final class CheckoutCodecTest extends TestCase
         ]);
 
         self::assertInstanceOf(CheckoutCreateCommand::class, $command);
-        self::assertSame('sku-1', $command->lineItems[0]->itemId);
+        self::assertSame('sku-1', $command->lineItems[0]->item->id);
         self::assertSame(2, $command->lineItems[0]->quantity);
         self::assertSame('li_1', $command->lineItems[0]->id);
         self::assertSame('li_0', $command->lineItems[0]->parentId);
         self::assertNotNull($command->buyer);
         self::assertSame('Ada', $command->buyer->firstName);
-        self::assertSame(['vip' => true], $command->buyer->extra);
+        self::assertSame(['vip' => true], $command->buyer->extensions);
         self::assertNotNull($command->payment);
         $instrument = $command->payment->instruments[0];
         self::assertSame(['token' => 't'], $instrument->credential);
@@ -398,12 +426,12 @@ final class CheckoutCodecTest extends TestCase
             new ConsentPurpose('dev.ucp.consent.marketing', false, 'business', 'Promotional communications across all channels'),
         ] : [new ConsentPurpose('analytics', true), new ConsentPurpose('marketing', false)];
 
-        return new Buyer('Ada', 'Lovelace', 'ada@example.com', null, new BuyerConsent($purposes));
+        return new Buyer('Ada', 'Lovelace', 'ada@example.com', consent: new BuyerConsent($purposes));
     }
 
     /**
      * @param array<string, mixed>       $extensions
-     * @param list<CheckoutMessage>|null $messages
+     * @param list<Message>|null $messages
      * @param list<array<string, mixed>> $policies
      */
     private static function standard(?Buyer $buyer, ?Actions $actions = null, ?Payment $payment = null, ?Ap2Data $ap2 = null, array $extensions = [], ?array $messages = null, array $policies = []): Checkout
@@ -412,12 +440,12 @@ final class CheckoutCodecTest extends TestCase
             'chk_1',
             CheckoutStatus::Incomplete,
             'EUR',
-            [new LineItem('sku-1', 2, 'li_1', 'Shoe', 1250, 'https://shop.example/shoe.png', [new Total('subtotal', 2500)])],
+            [new LineItem('li_1', new Item('sku-1', 'Shoe', 1250, imageUrl: 'https://shop.example/shoe.png'), 2, [new Total('subtotal', 2500)])],
             [new Total('subtotal', 2500), new Total('total', 2500)],
             [new Link('terms_of_service', 'https://shop.example/tos')],
             buyer: $buyer,
             actions: $actions,
-            messages: $messages ?? [new CheckoutMessage('error', 'Only 2 left.', 'out_of_stock', '$.line_items[0]', severity: 'recoverable')],
+            messages: $messages ?? [new Message(MessageType::Error, 'Only 2 left.', 'out_of_stock', '$.line_items[0]', severity: MessageSeverity::Recoverable)],
             policies: $policies,
             expiresAt: '2026-12-01T10:00:00Z',
             continueUrl: 'https://shop.example/checkout/chk_1',

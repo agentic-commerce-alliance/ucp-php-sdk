@@ -6,13 +6,11 @@ namespace Ucp\Sdk\Protocol\Version\Checkout;
 
 use Ucp\Sdk\Domain\Checkout\Actions;
 use Ucp\Sdk\Domain\Checkout\Checkout;
-use Ucp\Sdk\Domain\Checkout\CheckoutMessage;
-use Ucp\Sdk\Domain\Checkout\LineItem;
-use Ucp\Sdk\Domain\Checkout\Link;
-use Ucp\Sdk\Domain\Checkout\Total;
+use Ucp\Sdk\Protocol\Version\Shared\AbstractCommonCodec;
 
 /**
- * Encodes a `Checkout` as the response body without its `ucp` envelope.
+ * Encodes a `Checkout` as the response body without its `ucp` envelope. Line items, totals, links
+ * and messages are the common types and go through the version's common codec, as they do on a cart.
  */
 final readonly class CheckoutResponseWriter
 {
@@ -20,7 +18,7 @@ final readonly class CheckoutResponseWriter
 
     private CheckoutPaymentWriter $payments;
 
-    public function __construct(private CheckoutWireStyle $style)
+    public function __construct(private CheckoutWireStyle $style, private AbstractCommonCodec $common)
     {
         $this->buyers = new CheckoutBuyerWriter($style);
         $this->payments = new CheckoutPaymentWriter($style);
@@ -35,9 +33,9 @@ final readonly class CheckoutResponseWriter
             'id' => $checkout->id,
             'status' => $checkout->status->value,
             'currency' => $checkout->currency,
-            'line_items' => array_map($this->lineItem(...), $checkout->lineItems),
-            'totals' => array_map($this->total(...), $checkout->totals),
-            'links' => array_map($this->link(...), $checkout->links),
+            'line_items' => array_map($this->common->encodeLineItem(...), $checkout->lineItems),
+            'totals' => $this->common->encodeTotals($checkout->totals),
+            'links' => array_map($this->common->encodeLink(...), $checkout->links),
         ];
 
         $optional = [
@@ -46,7 +44,7 @@ final readonly class CheckoutResponseWriter
             'signals' => $checkout->signals,
             'attribution' => $checkout->attribution,
             'actions' => $this->actions($checkout->actions),
-            'messages' => $checkout->messages === [] ? null : array_map($this->message(...), $checkout->messages),
+            'messages' => $checkout->messages === [] ? null : array_map($this->common->encodeMessage(...), $checkout->messages),
             'policies' => $this->style->actions && $checkout->policies !== [] ? $checkout->policies : null,
             'expires_at' => $checkout->expiresAt,
             'continue_url' => $checkout->continueUrl,
@@ -62,77 +60,6 @@ final readonly class CheckoutResponseWriter
         }
 
         return $wire + $checkout->extensions;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function lineItem(LineItem $item): array
-    {
-        $wire = [];
-        if ($item->id !== null) {
-            $wire['id'] = $item->id;
-        }
-
-        $wire['item'] = ['id' => $item->itemId] + array_filter([
-            'title' => $item->title,
-            'price' => $item->price,
-            'image_url' => $item->imageUrl,
-        ], static fn (mixed $value): bool => $value !== null);
-        $wire['quantity'] = $item->quantity;
-        $wire['totals'] = array_map($this->total(...), $item->totals);
-
-        if ($item->parentId !== null) {
-            $wire['parent_id'] = $item->parentId;
-        }
-
-        return $wire;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function total(Total $total): array
-    {
-        $wire = ['type' => $total->type];
-        if ($total->displayText !== null) {
-            $wire['display_text'] = $total->displayText;
-        }
-
-        return $wire + ['amount' => $total->amount];
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function link(Link $link): array
-    {
-        $wire = ['type' => $link->type, 'url' => $link->url];
-        if ($link->title !== null) {
-            $wire['title'] = $link->title;
-        }
-
-        return $wire;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function message(CheckoutMessage $message): array
-    {
-        $wire = ['type' => $message->type];
-        foreach (['code' => $message->code, 'path' => $message->path, 'content_type' => $message->contentType] as $key => $value) {
-            if ($value !== null) {
-                $wire[$key] = $value;
-            }
-        }
-
-        $wire['content'] = $message->content;
-        if ($message->severity !== null) {
-            $wire['severity'] = $message->severity;
-        }
-
-        return $wire + $message->extra;
     }
 
     /**

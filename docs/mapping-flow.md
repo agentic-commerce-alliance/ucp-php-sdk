@@ -70,12 +70,12 @@ place an order without a buyer email, while `buyer` is optional on create and up
 supported release. The provider keeps the checkout `incomplete` and names what is missing:
 
 ```php
-use Ucp\Sdk\Domain\Checkout\CheckoutMessage;
 use Ucp\Sdk\Domain\Checkout\CheckoutStatus;
+use Ucp\Sdk\Domain\Common\Message;
 
 $hasEmail = trim($buyer?->email ?? '') !== '';
 $status = $hasEmail ? CheckoutStatus::ReadyForComplete : CheckoutStatus::Incomplete;
-$messages = $hasEmail ? [] : [CheckoutMessage::fieldRequired('$.buyer.email', 'Buyer email is required')];
+$messages = $hasEmail ? [] : [Message::fieldRequired('$.buyer.email', 'Buyer email is required')];
 ```
 
 `fieldRequired()` builds the `field_required` error from the checkout specification's example, with

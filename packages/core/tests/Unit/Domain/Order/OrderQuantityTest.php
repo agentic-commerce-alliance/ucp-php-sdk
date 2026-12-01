@@ -8,7 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use Ucp\Sdk\Domain\Order\OrderItem;
+use Ucp\Sdk\Domain\Common\Item;
 use Ucp\Sdk\Domain\Order\OrderLineItem;
 use Ucp\Sdk\Domain\Order\OrderQuantity;
 use Ucp\Sdk\Enum\OrderLineStatus;
@@ -34,7 +34,7 @@ final class OrderQuantityTest extends TestCase
     #[DataProvider('statuses')]
     public function theStatusIsDerivedFromTheQuantities(int $total, int $fulfilled, OrderLineStatus $expected): void
     {
-        $line = new OrderLineItem('li_1', new OrderItem('sku', 'Shirt', 100), new OrderQuantity(3, $total, $fulfilled));
+        $line = new OrderLineItem('li_1', new Item('sku', 'Shirt', 100), new OrderQuantity(3, $total, $fulfilled));
 
         self::assertSame($expected, $line->quantity->status());
         self::assertSame($expected, $line->status());
@@ -69,6 +69,6 @@ final class OrderQuantityTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        new OrderLineItem(' ', new OrderItem('sku', 'Shirt', 100), new OrderQuantity(1, 1, 0));
+        new OrderLineItem(' ', new Item('sku', 'Shirt', 100), new OrderQuantity(1, 1, 0));
     }
 }
