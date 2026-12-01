@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ucp\Sdk\Symfony\Tests\Integration;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
@@ -806,6 +807,63 @@ final class UcpSdkBundleKernelTest extends TestCase
         self::assertStringContainsString('split_payments capability to be negotiated', (string) $response->getContent());
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function primaryVersions(): iterable
+    {
+        yield '2026-08-25' => ['2026-08-25'];
+        yield '2026-04-08' => ['2026-04-08'];
+    }
+
+    #[Test]
+    #[DataProvider('primaryVersions')]
+    public function aFieldTheOperationOmitsIsNotValidatedOnCreate(string $version): void
+    {
+        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
+        $kernel = $this->bootKernel(['agent_public_jwk' => (new DefaultSigningKeyManager())->toPublicKey($agentKey)->toJwk(), 'checkout' => true, 'primary_version' => $version]);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $response = $kernel->handle($this->signedJsonRequest('https://shop.example/ucp/v1/checkout-sessions', [
+            'line_items' => [['item' => ['id' => 'sku-1'], 'quantity' => 1]],
+            'currency' => 42,
+        ], $agentKey));
+
+        self::assertSame(201, $response->getStatusCode(), (string) $response->getContent());
+    }
+
+    #[Test]
+    #[DataProvider('primaryVersions')]
+    public function aFieldTheOperationRequiresIsStillRequiredOnCreate(string $version): void
+    {
+        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
+        $kernel = $this->bootKernel(['agent_public_jwk' => (new DefaultSigningKeyManager())->toPublicKey($agentKey)->toJwk(), 'checkout' => true, 'primary_version' => $version]);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $response = $kernel->handle($this->signedJsonRequest('https://shop.example/ucp/v1/checkout-sessions', [
+            'buyer' => ['email' => 'buyer@example.com'],
+        ], $agentKey));
+
+        self::assertSame(422, $response->getStatusCode(), (string) $response->getContent());
+        self::assertStringContainsString('The required properties (line_items) are missing', (string) $response->getContent());
+    }
+
+    #[Test]
+    #[DataProvider('primaryVersions')]
+    public function anEmptyObjectMemberIsAcceptedAsAnObject(string $version): void
+    {
+        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
+        $kernel = $this->bootKernel(['agent_public_jwk' => (new DefaultSigningKeyManager())->toPublicKey($agentKey)->toJwk(), 'checkout' => true, 'primary_version' => $version]);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $response = $kernel->handle($this->signedJsonRequest('https://shop.example/ucp/v1/checkout-sessions', [
+            'line_items' => [['item' => ['id' => 'sku-1'], 'quantity' => 1]],
+            'buyer' => new \stdClass(),
+        ], $agentKey));
+
+        self::assertSame(201, $response->getStatusCode(), (string) $response->getContent());
+    }
+
     #[Test]
     public function ap2IsAdvertisedOnlyWhenEnabledAndAKeysProviderExists(): void
     {
@@ -1165,7 +1223,7 @@ final class BundleTestKernel extends Kernel
         $container->loadFromExtension('ucp_sdk', [
             'protocol' => [
                 'base_uri' => $baseUri,
-                'primary_version' => '2026-08-25',
+                'primary_version' => is_string($this->options['primary_version'] ?? null) ? $this->options['primary_version'] : '2026-08-25',
                 'enabled_versions' => is_array($this->options['enabled_versions'] ?? null) ? $this->options['enabled_versions'] : ['2026-08-25', '2026-04-08'],
                 'enabled_capabilities' => is_array($this->options['enabled_capabilities'] ?? null) ? $this->options['enabled_capabilities'] : [],
             ],
