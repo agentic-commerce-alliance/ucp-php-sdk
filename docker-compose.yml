@@ -28,12 +28,19 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+      mariadb:
+        condition: service_healthy
       postgres:
         condition: service_healthy
+    # The names DoctrineDbalSchemaPortabilityTest reads, the same ones the `storage-platforms`
+    # job in ci.yml sets. With REQUIRE_PLATFORMS a missing or unreachable database fails the
+    # run instead of skipping it, so `composer test:storage-platforms` here proves all three.
     environment:
       <<: *php-environment
-      UCP_SDK_TEST_MYSQL_DSN: mysql://ucp:ucp@mysql:3306/ucp
-      UCP_SDK_TEST_POSTGRES_DSN: postgres://ucp:ucp@postgres:5432/ucp
+      UCP_STORAGE_MYSQL_DSN: mysql://ucp:ucp@mysql:3306/ucp
+      UCP_STORAGE_MARIADB_DSN: mariadb://ucp:ucp@mariadb:3306/ucp
+      UCP_STORAGE_POSTGRES_DSN: postgres://ucp:ucp@postgres:5432/ucp
+      UCP_STORAGE_REQUIRE_PLATFORMS: '1'
 
   # Real HTTPS conformance stack (zero dev-mode relaxations):
   # Caddy terminates TLS with its internal CA for merchant.ucp.test, agent.ucp.test, and webhook.ucp.test.
@@ -149,6 +156,19 @@ services:
       MYSQL_ROOT_PASSWORD: root
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uucp", "-pucp"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  mariadb:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: ucp
+      MARIADB_USER: ucp
+      MARIADB_PASSWORD: ucp
+      MARIADB_ROOT_PASSWORD: root
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 2s
       timeout: 5s
       retries: 30
