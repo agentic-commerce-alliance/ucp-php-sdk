@@ -10,6 +10,7 @@ use Ucp\Sdk\Domain\Security\AgentKeyDirectory;
 use Ucp\Sdk\Enum\SignaturePolicy;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Repository\SignatureNonceRepositoryInterface;
+use Ucp\Sdk\Security\ParsedSignature;
 use Ucp\Sdk\Security\Rfc9421RequestVerifier;
 use Ucp\Sdk\Security\SignatureAgentHeader;
 use Ucp\Sdk\Security\SignatureNonceStoreInterface;
@@ -47,23 +48,29 @@ final class SignatureVerificationStage implements PipelineStageInterface
             return $next($context);
         }
 
-        $directory = $this->resolveKeyDirectory($context);
         $verifier = new Rfc9421RequestVerifier($this->clock, $security->signatureMaxLifetimeSeconds);
         $nonceStore = $this->nonceStore($context->config->tenantId);
         $service = new SignatureVerificationService($verifier, $security, $this->clock, $this->logger, $nonceStore);
 
-        $result = $service->verify(
+        $result = $service->verifyResolving(
             $context->request,
-            $directory->keys,
-            $directory->unsupportedKeyIds,
-            $directory->uri !== '' ? $directory->uri : null,
+            fn (): AgentKeyDirectory => $this->resolveKeyDirectory($context, $verifier),
             $context->requestId,
         );
 
         return $next($context->withAttribute(RequestContext::ATTR_SIGNATURE_RESULT, $result));
     }
 
-    private function resolveKeyDirectory(RequestContext $context): AgentKeyDirectory
+    /**
+     * The keys to verify against: the `Signature-Agent` member a signature names, or the profile's.
+     *
+     * A signature names the member that vouches for it in its covered component
+     * `"signature-agent";key="<member>"` (RFC 9421 section 2.1.2); UCP makes that the signature's
+     * own label, which is the fallback when the component is not covered. It is never simply the
+     * first member of the dictionary. The first signature in `Signature-Input` order whose member
+     * exists decides.
+     */
+    private function resolveKeyDirectory(RequestContext $context, Rfc9421RequestVerifier $verifier): AgentKeyDirectory
     {
         $profile = $context->attribute(RequestContext::ATTR_PLATFORM_PROFILE);
         $profileKeys = $profile instanceof PlatformProfile ? $profile->keys : new AgentKeyDirectory('');
@@ -73,18 +80,40 @@ final class SignatureVerificationStage implements PipelineStageInterface
             return $profileKeys;
         }
 
-        $entries = SignatureAgentHeader::parse($signatureAgent);
-        $first = reset($entries);
+        $url = $this->memberUrl(SignatureAgentHeader::parse($signatureAgent), $verifier, $context);
 
-        if (! is_array($first) || $first['url'] === '') {
+        if ($url === null || ($profile instanceof PlatformProfile && $url === $profile->uri)) {
             return $profileKeys;
         }
 
-        if ($profile instanceof PlatformProfile && $first['url'] === $profile->uri) {
-            return $profileKeys;
+        return $this->keyDirectoryFetcher->fetch($url, $context->config);
+    }
+
+    /**
+     * @param array<string, array{url: string, type: ?string}> $members
+     */
+    private function memberUrl(array $members, Rfc9421RequestVerifier $verifier, RequestContext $context): ?string
+    {
+        foreach ($verifier->signatures($context->request) as $signature) {
+            $url = $members[self::memberOf($signature)]['url'] ?? '';
+
+            if ($url !== '') {
+                return $url;
+            }
         }
 
-        return $this->keyDirectoryFetcher->fetch($first['url'], $context->config);
+        return null;
+    }
+
+    private static function memberOf(ParsedSignature $signature): string
+    {
+        foreach ($signature->components as $component) {
+            if ($component->name === 'signature-agent' && $component->key() !== null) {
+                return $component->key();
+            }
+        }
+
+        return $signature->label;
     }
 
     private function nonceStore(?string $tenantId): ?SignatureNonceStoreInterface

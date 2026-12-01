@@ -6,9 +6,11 @@ namespace Ucp\Sdk\Security;
 
 use Ucp\Sdk\Config\SecurityConfig;
 use Ucp\Sdk\Domain\Http\HttpRequest;
+use Ucp\Sdk\Domain\Security\AgentKeyDirectory;
 use Ucp\Sdk\Domain\Security\PublicSigningKey;
 use Ucp\Sdk\Domain\Security\SignatureVerificationResult;
 use Ucp\Sdk\Enum\SignaturePolicy;
+use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Security\Exception\SecurityException;
 use Ucp\Sdk\Security\Exception\SignatureNonceReplayedException;
 use Ucp\Sdk\Service\ClockInterface;
@@ -52,15 +54,40 @@ final readonly class SignatureVerificationService
         ?string $keyUri = null,
         ?string $requestId = null,
     ): SignatureVerificationResult {
+        return $this->verifyResolving(
+            $request,
+            static fn (): AgentKeyDirectory => new AgentKeyDirectory($keyUri ?? '', $keys, $unsupportedKeyIds),
+            $requestId,
+        );
+    }
+
+    /**
+     * Verifies against keys the closure resolves, under the same policy as the signature itself.
+     *
+     * Fetching a `Signature-Agent` key directory, or reading a malformed `Signature-Agent` header,
+     * can fail before any signature is checked. Under {@see SignaturePolicy::Log} that failure is
+     * logged and the request goes through unverified, exactly like a signature that does not
+     * verify; only {@see SignaturePolicy::Strict} turns it into an error.
+     *
+     * @param \Closure(): AgentKeyDirectory $resolveKeys
+     *
+     * @throws SecurityException|UcpProtocolException under {@see SignaturePolicy::Strict} when verification fails
+     */
+    public function verifyResolving(HttpRequest $request, \Closure $resolveKeys, ?string $requestId = null): SignatureVerificationResult
+    {
         if ($this->config->signaturePolicy === SignaturePolicy::Off) {
             return new SignatureVerificationResult(false, failureReason: 'Signature verification is disabled.');
         }
 
+        $keyUri = null;
+
         try {
-            $result = $this->verifier->verify($request, $keys, $unsupportedKeyIds, $keyUri);
+            $directory = $resolveKeys();
+            $keyUri = $directory->uri !== '' ? $directory->uri : null;
+            $result = $this->verifier->verify($request, $directory->keys, $directory->unsupportedKeyIds, $keyUri);
 
             return $this->consumeNonce($result);
-        } catch (SecurityException $failure) {
+        } catch (SecurityException|UcpProtocolException $failure) {
             if ($this->config->signaturePolicy === SignaturePolicy::Strict) {
                 throw $failure;
             }

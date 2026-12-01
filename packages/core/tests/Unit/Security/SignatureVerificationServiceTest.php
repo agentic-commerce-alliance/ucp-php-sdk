@@ -8,9 +8,12 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Ucp\Sdk\Config\SecurityConfig;
 use Ucp\Sdk\Domain\Http\HttpRequest;
+use Ucp\Sdk\Domain\Security\AgentKeyDirectory;
 use Ucp\Sdk\Domain\Security\ManagedSigningKey;
 use Ucp\Sdk\Domain\Security\PublicSigningKey;
 use Ucp\Sdk\Enum\SignaturePolicy;
+use Ucp\Sdk\Error\ProtocolErrorCode;
+use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Security\DefaultSigningKeyManager;
 use Ucp\Sdk\Security\Exception\MissingSignatureException;
 use Ucp\Sdk\Security\Exception\SignatureNonceReplayedException;
@@ -97,6 +100,45 @@ final class SignatureVerificationServiceTest extends TestCase
         self::assertFalse($result->verified);
         self::assertSame('agent-key', $result->kid);
         self::assertSame('signature_invalid', $result->failureCode);
+    }
+
+    public function testLogLetsTheRequestThroughWhenItsKeysCannotBeResolved(): void
+    {
+        $this->policy = SignaturePolicy::Log;
+        $this->logger->expects(self::once())->method('log')->with('warning', self::anything(), self::callback(
+            static fn (array $context): bool => $context['error_code'] === 'profile_unreachable' && $context['keyid'] === 'agent-key' && $context['profile_uri'] === null,
+        ));
+
+        $result = $this->service()->verifyResolving(
+            $this->signed(),
+            static fn (): AgentKeyDirectory => throw new UcpProtocolException(ProtocolErrorCode::ProfileUnreachable, 'The profile server answered with HTTP 503.'),
+            'req-1',
+        );
+
+        self::assertFalse($result->verified);
+        self::assertSame('profile_unreachable', $result->failureCode);
+        self::assertSame('The profile server answered with HTTP 503.', $result->failureReason);
+    }
+
+    public function testStrictRaisesAKeyResolutionFailure(): void
+    {
+        $this->expectException(UcpProtocolException::class);
+
+        $this->service()->verifyResolving(
+            $this->signed(),
+            static fn (): AgentKeyDirectory => throw new UcpProtocolException(ProtocolErrorCode::ProfileUnreachable),
+        );
+    }
+
+    public function testResolvedKeysAndTheirUriVerify(): void
+    {
+        $result = $this->service()->verifyResolving(
+            $this->signed(),
+            fn (): AgentKeyDirectory => new AgentKeyDirectory('https://agent.test/jwks.json', [$this->public]),
+        );
+
+        self::assertTrue($result->verified);
+        self::assertSame('https://agent.test/jwks.json', $result->keyUri);
     }
 
     public function testLogForASignatureThatNamesNoKeyHasNoKeyId(): void
