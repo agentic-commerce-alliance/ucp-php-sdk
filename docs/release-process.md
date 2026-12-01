@@ -119,10 +119,14 @@ docker compose run --rm php composer require-check
 6. Update `CHANGELOG.md` with a short summary entry for the version being tagged.
 
 7. Confirm the release posture is accurate in the main docs:
-   - install commands in [README.md](../README.md)
+   - install commands in [README.md](../README.md), [docs/getting-started.md](getting-started.md) and both package READMEs
    - current scope and boundaries in [docs/extension-contract.md](extension-contract.md), [docs/security-model.md](security-model.md), and [docs/platform-adapters.md](platform-adapters.md)
    - production readiness items in [docs/production-operator-checklist.md](production-operator-checklist.md)
    - contributor workflow in [CONTRIBUTING.md](../CONTRIBUTING.md)
+
+8. In the commit you tag, delete the `.bc-allowed-breaks.txt` entries this release carries. Once
+   the tag exists it is the baseline, and an entry for a break it already contains only waits to
+   hide the next one with the same text.
 
 ## Tag And Release Flow
 

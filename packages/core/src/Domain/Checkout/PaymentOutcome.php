@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Domain\Checkout;
 
+use Ucp\Sdk\Domain\Common\Actions;
+
 /**
  * What a payment handler reports for one instrument: settled, declined, or waiting on an action
  * (3DS2 device data collection or challenge) the platform must complete first.

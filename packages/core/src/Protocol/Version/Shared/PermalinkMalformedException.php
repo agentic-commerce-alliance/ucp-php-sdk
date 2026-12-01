@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ucp\Sdk\Domain\Capability;
+namespace Ucp\Sdk\Protocol\Version\Shared;
 
 /**
  * A permalink request that cannot be safely interpreted: bad compact items, a repeated query

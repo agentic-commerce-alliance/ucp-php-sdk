@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ucp\Sdk\Domain\Capability;
+namespace Ucp\Sdk\Protocol\Version\Shared;
 
+use Ucp\Sdk\Domain\Capability\PermalinkIntent;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
 
 /**

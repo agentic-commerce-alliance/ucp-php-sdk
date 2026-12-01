@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   drift:
-    name: upstream release and pin drift (ucp, ucp-schema, conformance, conformance agent)
+    name: upstream release and pin drift (ucp, ucp-schema, conformance agent)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

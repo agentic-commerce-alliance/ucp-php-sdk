@@ -12,9 +12,9 @@ use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\HttpFoundation\Request;
 use Ucp\Example\Bootstrap\Kernel as BootstrapKernel;
 use Ucp\Example\Merchant\Kernel as MerchantKernel;
-use Ucp\Sdk\Domain\Capability\PkceVerifier;
 use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Repository\Record\CachedDocument;
+use Ucp\Sdk\Security\PkceVerifier;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalPlatformProfileCacheRepository;
 use Ucp\Sdk\Tests\Support\WireJson;
 

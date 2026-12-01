@@ -7,7 +7,7 @@ namespace Ucp\Sdk\Protocol\Version\Checkout;
 use Ucp\Sdk\Domain\Checkout\Payment;
 use Ucp\Sdk\Domain\Checkout\PaymentInstrument;
 use Ucp\Sdk\Domain\Checkout\PaymentTerm;
-use Ucp\Sdk\Domain\Checkout\PostalAddress;
+use Ucp\Sdk\Domain\Common\Address;
 use Ucp\Sdk\Domain\Common\Description;
 
 /**
@@ -88,7 +88,7 @@ final class CheckoutPaymentWriter
     /**
      * @return array<string, string>
      */
-    private function address(PostalAddress $address): array
+    private function address(Address $address): array
     {
         return array_filter([
             'extended_address' => $address->extendedAddress,

@@ -97,7 +97,8 @@ final class StorageSchemaDefinition
         $this->tenant($table);
         $table->addColumn('code_hash', 'string', ['length' => 191]);
         $table->addColumn('client_id', 'string', ['length' => 500]);
-        $table->addColumn('subject', 'string', ['length' => 500]);
+        // JSON written by OAuthAuthorizationFlow: subject, PKCE challenge, redirect_uri and scope.
+        $table->addColumn('subject', 'text');
         $table->addColumn('refresh_token', 'text', ['notnull' => false]);
         $table->addColumn('expires_at', 'bigint');
         $table->addColumn('consumed_at', 'bigint', ['notnull' => false]);

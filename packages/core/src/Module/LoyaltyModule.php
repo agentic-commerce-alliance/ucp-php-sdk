@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Module;
 
-use Ucp\Sdk\Domain\Capability\AbstractLoyaltyCodec;
 use Ucp\Sdk\Domain\Capability\LoyaltyEnrichmentRequest;
 use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Error\ProtocolErrorCode;
@@ -12,6 +11,7 @@ use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface;
 use Ucp\Sdk\Kernel\Operation\OperationCall;
 use Ucp\Sdk\Kernel\RequestContext;
+use Ucp\Sdk\Protocol\Version\Shared\AbstractLoyaltyCodec;
 use Ucp\Sdk\Protocol\Version\V20260408\LoyaltyCodec as LoyaltyCodec20260408;
 use Ucp\Sdk\Protocol\Version\V20260825\LoyaltyCodec as LoyaltyCodec20260825;
 use Ucp\Sdk\Provider\LoyaltyProviderInterface;

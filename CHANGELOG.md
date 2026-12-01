@@ -44,6 +44,7 @@
 - The reference merchant's MCP endpoint runs every message through the kernel. Malformed JSON is `-32700` instead of `-32600`, `initialize` and `tools/list` are held to the body-size limit, and `notifications/initialized` is acknowledged with `202` and no body. MCP tool descriptors require `meta["idempotency-key"]` for `complete_checkout`, `cancel_checkout` and `cancel_cart`, as the binding does. `RequestContext::ATTR_JSON_RPC_METHOD` carries the JSON-RPC method to later stages.
 - Loyalty is applied: with a `LoyaltyProviderInterface` service, catalog search and lookup, cart and checkout responses carry the `loyalty` map. `LoyaltyEnrichingModule` was never wired.
 - Discovery sends `Cache-Control: public, max-age=` with `discovery.profile_cache_max_age` instead of a hardcoded value.
+- `ucp_oauth_state.subject` is a `text` column instead of `varchar(500)`. The authorization flow stores the buyer, PKCE challenge, `redirect_uri` and scope there as JSON, so a long `redirect_uri` or scope made MySQL, MariaDB and PostgreSQL refuse the row and the authorize request fail. The bootstrapper does not alter existing columns; the v1 storage migration recreates the table anyway.
 
 ## 0.0.10 - 2026-11-26
 

@@ -1,3 +1,6 @@
+> **Archived.** Kept as a historical record; it is not maintained and may describe code that
+> no longer exists. Current decisions are in [the v1 decisions log](../v1-decisions-log.md).
+
 # v1 Early Review — Validation and Fix Plan
 
 Checked against `origin/v1` at `0d55db4`; round-2 findings 17–22 against `dd33b65`. Every verdict below was re-read against the code at that
@@ -79,7 +82,7 @@ Resolved by the spec (no decision needed):
   re-challenge a replayed nonce with HTTP 429. A retry must be re-signed with a fresh nonce and the same
   `Idempotency-Key`. The current stage order is correct.
 
-Decided by the maintainer and recorded as E1–E5 in [v1-decisions-log.md](v1-decisions-log.md):
+Decided by the maintainer and recorded as E1–E5 in [v1-decisions-log.md](../v1-decisions-log.md):
 
 1. **Routes:** mount every shipped version; the per-request stage enforces (E1). Lands with R1-b.
 2. **Compiled schemas:** adopt `ucp-schema --bundle` + `ucp-lock.json` (E2). R1-d still fixes the

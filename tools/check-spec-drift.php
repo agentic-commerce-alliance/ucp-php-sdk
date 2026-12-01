@@ -103,7 +103,7 @@ function checkProtocolReleases(string $root): array
     sort($ahead);
 
     return [sprintf(
-        'UCP **%s** %s published upstream; this SDK serves %s. Adopting one is a decision, not a bump: see `docs/ucp-2026-08-25-upgrade.md` for what the last one involved.',
+        'UCP **%s** %s published upstream; this SDK serves %s. Adopting one is a decision, not a bump: see `docs/archive/ucp-2026-08-25-upgrade.md` for what the last one involved.',
         implode('**, **', $ahead),
         count($ahead) === 1 ? 'is' : 'are',
         $newest,

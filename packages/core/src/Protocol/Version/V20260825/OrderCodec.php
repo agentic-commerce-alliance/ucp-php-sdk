@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Protocol\Version\V20260825;
 
-use Ucp\Sdk\Internal\Wire\OrderDocumentEncoder;
-use Ucp\Sdk\Internal\Wire\OrderWireEncoder;
+use Ucp\Sdk\Protocol\Version\Shared\OrderDocumentEncoder;
+use Ucp\Sdk\Protocol\Version\Shared\OrderWireEncoder;
 
 /**
  * Encodes an `Order` as the UCP 2026-08-25 `shopping/order.json` document.

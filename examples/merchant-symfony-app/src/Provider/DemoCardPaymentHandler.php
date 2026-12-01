@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace Ucp\Example\Merchant\Provider;
 
-use Ucp\Sdk\Domain\Checkout\Action;
-use Ucp\Sdk\Domain\Checkout\Actions;
 use Ucp\Sdk\Domain\Checkout\Checkout;
 use Ucp\Sdk\Domain\Checkout\PaymentHandlerDescriptor;
 use Ucp\Sdk\Domain\Checkout\PaymentInstrument;
 use Ucp\Sdk\Domain\Checkout\PaymentOutcome;
 use Ucp\Sdk\Domain\Checkout\PaymentOutcomeStatus;
+use Ucp\Sdk\Domain\Common\Actions;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\PaymentHandlerInterface;
 
@@ -62,7 +61,7 @@ final class DemoCardPaymentHandler implements PaymentHandlerInterface
 
             return new PaymentOutcome(
                 PaymentOutcomeStatus::RequiresAction,
-                new Actions([Action::threeDsChallenge($actionId, $instrument->id, $url)]),
+                Actions::threeDsChallenge($actionId, $instrument->id, $url),
             );
         }
 

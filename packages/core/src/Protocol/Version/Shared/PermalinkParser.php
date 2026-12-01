@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ucp\Sdk\Domain\Capability;
+namespace Ucp\Sdk\Protocol\Version\Shared;
+
+use Ucp\Sdk\Domain\Capability\PermalinkIntent;
+use Ucp\Sdk\Domain\Capability\PermalinkItem;
 
 /**
  * Parses what a browser sent to the permalink endpoint into a {@see PermalinkIntent}, following

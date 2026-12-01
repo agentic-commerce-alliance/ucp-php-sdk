@@ -68,14 +68,6 @@ class Ucp\Sdk\Config\TransportConfig
   - isEnabled(Ucp\Sdk\Enum\Transport $transport): bool
 class Ucp\Sdk\Config\WebhookConfig
   - __construct(int $timeoutSeconds = 10, int $maxResponseBodyBytes = 262144, int $maxRetries = 3)
-class Ucp\Sdk\Domain\Capability\AbstractLoyaltyCodec
-  - attach(array $body, array $memberships): array
-  - eligibilityClaims(array $requestPayload): array
-  - version(): Ucp\Sdk\Enum\UcpProtocolVersion
-class Ucp\Sdk\Domain\Capability\AbstractPermalinkCodec
-  - decodeRequest(string $itemsPath, string $rawQuery): Ucp\Sdk\Domain\Capability\PermalinkIntent
-  - encodeConfig(string $endpoint): array
-  - version(): Ucp\Sdk\Enum\UcpProtocolVersion
 class Ucp\Sdk\Domain\Capability\EarningBreakdown
   - __construct(string $id, int $amount, string $description, ?string $benefitId = null)
 class Ucp\Sdk\Domain\Capability\EarningForecast
@@ -128,15 +120,9 @@ class Ucp\Sdk\Domain\Capability\PermalinkIntent
   - __construct(array $items = [], array $fields = [], ?string $continueTo = null)
 class Ucp\Sdk\Domain\Capability\PermalinkItem
   - __construct(string $id, int $quantity)
-class Ucp\Sdk\Domain\Capability\PermalinkMalformedException
-class Ucp\Sdk\Domain\Capability\PermalinkParser
-  - parse(string $itemsPath, string $rawQuery): Ucp\Sdk\Domain\Capability\PermalinkIntent
 class Ucp\Sdk\Domain\Capability\PermalinkRedirect
   - __construct(string $location)
   - headers(): array
-class Ucp\Sdk\Domain\Capability\PkceVerifier
-  - static challengeFor(string $codeVerifier): string
-  - static verifyS256(string $codeVerifier, string $codeChallenge): bool
 class Ucp\Sdk\Domain\Capability\ProtectedResourceMetadata
   - __construct(string $resource, array $authorizationServers, array $scopesSupported = [])
   - toWire(): array
@@ -206,18 +192,10 @@ class Ucp\Sdk\Domain\Catalog\SelectedOption
   - __construct(string $name, string $label, ?string $id = null)
 class Ucp\Sdk\Domain\Catalog\Seller
   - __construct(?string $name = null, array $links = [])
-class Ucp\Sdk\Domain\Checkout\Action
-  - __construct(string $type, string $id, array $config = [])
-  - static deviceDataCollection(string $id, string $paymentInstrumentId, string $url): self
-  - static threeDsChallenge(string $id, string $paymentInstrumentId, string $url): self
-class Ucp\Sdk\Domain\Checkout\Actions
-  - __construct(array $actions = [])
-  - byType(): array
-  - isEmpty(): bool
 class Ucp\Sdk\Domain\Checkout\Ap2Data
   - __construct(?string $merchantAuthorization = null, ?string $checkoutMandate = null)
 class Ucp\Sdk\Domain\Checkout\Checkout
-  - __construct(string $id, Ucp\Sdk\Domain\Checkout\CheckoutStatus $status, string $currency, array $lineItems, array $totals, array $links, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Checkout\Actions $actions = null, array $messages = [], array $policies = [], ?string $expiresAt = null, ?string $continueUrl = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, ?array $order = null, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, array $extensions = [])
+  - __construct(string $id, Ucp\Sdk\Domain\Checkout\CheckoutStatus $status, string $currency, array $lineItems, array $totals, array $links, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Common\Actions $actions = null, array $messages = [], array $policies = [], ?string $expiresAt = null, ?string $continueUrl = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, ?array $order = null, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, array $extensions = [])
 class Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand
   - __construct(string $id, Ucp\Sdk\Domain\Checkout\Payment $payment, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $signals = null, ?array $attribution = null, array $extensions = [])
   - withId(string $id): self
@@ -241,13 +219,13 @@ class Ucp\Sdk\Domain\Checkout\PaymentHandlerDescriptor
   - __construct(string $name, string $id, string $version, ?string $spec = null, ?string $schema = null, array $config = [], array $availableInstruments = [])
   - toWire(): array
 class Ucp\Sdk\Domain\Checkout\PaymentInstrument
-  - __construct(string $id, string $handlerId, string $type, ?array $credential = null, ?Ucp\Sdk\Domain\Checkout\PaymentInstrumentDisplay $display = null, ?Ucp\Sdk\Domain\Checkout\PostalAddress $billingAddress = null, ?bool $selected = null, ?int $amount = null, ?string $network = null, array $extra = [])
+  - __construct(string $id, string $handlerId, string $type, ?array $credential = null, ?Ucp\Sdk\Domain\Checkout\PaymentInstrumentDisplay $display = null, ?Ucp\Sdk\Domain\Common\Address $billingAddress = null, ?bool $selected = null, ?int $amount = null, ?string $network = null, array $extra = [])
 class Ucp\Sdk\Domain\Checkout\PaymentInstrumentDisplay
   - __construct(?string $brand = null, ?string $lastDigits = null, ?int $expiryMonth = null, ?int $expiryYear = null, ?string $cardArt = null, array $extra = [])
   - isEmpty(): bool
 class Ucp\Sdk\Domain\Checkout\PaymentOutcome
-  - __construct(Ucp\Sdk\Domain\Checkout\PaymentOutcomeStatus $status, Ucp\Sdk\Domain\Checkout\Actions $actions = \Ucp\Sdk\Domain\Checkout\Actions::__set_state(array(
-   'actions' => 
+  - __construct(Ucp\Sdk\Domain\Checkout\PaymentOutcomeStatus $status, Ucp\Sdk\Domain\Common\Actions $actions = \Ucp\Sdk\Domain\Common\Actions::__set_state(array(
+   'byKey' => 
   array (
   ),
 )), ?string $reference = null)
@@ -259,8 +237,6 @@ class Ucp\Sdk\Domain\Checkout\PaymentSchedule
   - __construct(string $id, string $type, Ucp\Sdk\Domain\Common\Description $description, int $amount, ?string $dueAt = null)
 class Ucp\Sdk\Domain\Checkout\PaymentTerm
   - __construct(string $id, string $title, array $schedules, ?Ucp\Sdk\Domain\Common\Description $description = null)
-class Ucp\Sdk\Domain\Checkout\PostalAddress
-  - __construct(?string $extendedAddress = null, ?string $streetAddress = null, ?string $addressLocality = null, ?string $addressRegion = null, ?string $addressCountry = null, ?string $postalCode = null, ?string $firstName = null, ?string $lastName = null, ?string $phoneNumber = null)
 class Ucp\Sdk\Domain\Checkout\SplitPaymentConfig
   - __construct(array $allowedCombinations)
   - allows(array $instruments): bool
@@ -273,7 +249,9 @@ class Ucp\Sdk\Domain\Common\ActionInstance
   - __construct(string $id, array $config = [])
 class Ucp\Sdk\Domain\Common\Actions
   - __construct(array $byKey = [])
+  - static deviceDataCollection(string $id, string $paymentInstrumentId, string $url): self
   - isEmpty(): bool
+  - static threeDsChallenge(string $id, string $paymentInstrumentId, string $url): self
 class Ucp\Sdk\Domain\Common\Address
   - __construct(?string $streetAddress = null, ?string $extendedAddress = null, ?string $addressLocality = null, ?string $addressRegion = null, ?string $addressCountry = null, ?string $postalCode = null, ?string $firstName = null, ?string $lastName = null, ?string $phoneNumber = null)
 class Ucp\Sdk\Domain\Common\Attribution

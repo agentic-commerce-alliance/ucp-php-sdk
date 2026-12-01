@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ucp\Sdk\Internal\Wire;
+namespace Ucp\Sdk\Protocol\Version\Shared;
 
 use Ucp\Sdk\Domain\Common\Item;
 use Ucp\Sdk\Domain\Common\Total;
@@ -12,7 +12,6 @@ use Ucp\Sdk\Domain\Order\OrderExpectation;
 use Ucp\Sdk\Domain\Order\OrderFulfillmentEvent;
 use Ucp\Sdk\Domain\Order\OrderLineItem;
 use Ucp\Sdk\Domain\Order\OrderLineQuantity;
-use Ucp\Sdk\Protocol\Version\Shared\AbstractCommonCodec;
 
 /**
  * Turns an `Order` into the members of `shopping/order.json`, without the `ucp` envelope.

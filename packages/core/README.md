@@ -7,11 +7,11 @@ Package name: `ucp-php-sdk/core`
 It contains:
 
 - immutable UCP models and enums
-- capability, payment handler, and adapter contracts
+- provider, payment handler, and extension contracts
 - request context, security, negotiation, validation, and webhook service interfaces
 - repository interfaces for SDK infrastructure state
-- optional adapter-backed capability implementations for platform integrations
-- committed schema artifacts for UCP `2026-08-25`
+- capability modules that serve each capability from the provider a platform integration implements
+- one protocol pack per supported UCP version (`2026-08-25` and `2026-04-08`), with the upstream schemas pinned and compiled for each
 
 ## How To Use It
 
@@ -20,7 +20,7 @@ Use this package when you want to build UCP support without taking a dependency 
 Install:
 
 ```bash
-composer require ucp-php-sdk/core:^0.0.1
+composer require ucp-php-sdk/core:^1.0
 ```
 
 Recommended integration pattern:

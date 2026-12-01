@@ -223,7 +223,7 @@ Table names are unchanged. Every primary key now starts with `tenant_id` (decisi
 |---|---|---|
 | `ucp_signing_keys` | `(tenant_identifier, kid)` | `(tenant_id, kid)`; `created_at` and `retire_at` become `bigint` |
 | `ucp_idempotency` | `(idempotency_key)` | `(tenant_id, agent_profile_hash, operation, idempotency_key)`; adds `created_at` |
-| `ucp_oauth_state` | `(code_hash)` | `(tenant_id, code_hash)` |
+| `ucp_oauth_state` | `(code_hash)` | `(tenant_id, code_hash)`; `subject` is `text` instead of `varchar(500)` |
 | `ucp_platform_profile_cache` | `(uri)` | `(tenant_id, uri)`; `expires_at` is a non-null `bigint` |
 | `ucp_agent_key_directory_cache` | `(uri)` | `(tenant_id, uri)`; adds `etag`; `expires_at` is a non-null `bigint` |
 | `ucp_signature_nonces` | `(scope, kid, signature_hash)` | `(tenant_id, scope, kid, signature_hash)`; adds a nullable `expires_at`, and a row without one is purged 600 seconds after its `created_at` |

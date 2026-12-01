@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ucp\Sdk\Internal\Wire;
+namespace Ucp\Sdk\Protocol\Version\Shared;
 
 use Ucp\Sdk\Domain\Order\Order;
 use Ucp\Sdk\Kernel\Operation\OperationDefinition;

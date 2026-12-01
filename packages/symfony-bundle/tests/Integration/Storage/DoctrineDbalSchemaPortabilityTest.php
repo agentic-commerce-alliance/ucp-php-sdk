@@ -155,6 +155,11 @@ final class DoctrineDbalSchemaPortabilityTest extends TestCase
         $oauth->save(new OAuthStateRecord('code-1', 'client', 'subject', 'refresh-1'));
         self::assertSame('refresh-1', $oauth->consume('code-1')?->refreshToken);
         self::assertNull($oauth->consume('code-1'), 'a code is single use');
+        // The authorization flow stores the buyer, PKCE challenge, redirect_uri and scope as JSON
+        // in `subject`; none of them has a length limit, so neither may the column.
+        $longSubject = json_encode(['sub' => 'buyer-1', 'redirect_uri' => 'https://agent.example/cb?' . str_repeat('x', 2000), 'scope' => str_repeat('scope ', 300)], \JSON_THROW_ON_ERROR);
+        $oauth->save(new OAuthStateRecord('code-2', 'client', $longSubject));
+        self::assertSame($longSubject, $oauth->consume('code-2')?->subject);
 
         $idempotency = new DoctrineDbalIdempotencyRepository($this->connection, $encryptor, $clock);
         $key = new IdempotencyKey('agent-hash', 'create_checkout', 'idem-1');

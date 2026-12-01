@@ -20,7 +20,7 @@ Use this package when the host app is Symfony and you want the SDK wired into HT
 Install:
 
 ```bash
-composer require ucp-php-sdk/symfony-bundle:^0.0.1
+composer require ucp-php-sdk/symfony-bundle:^1.0
 ```
 
 The default bundle stack gives you:
@@ -73,7 +73,7 @@ When `mcp` is enabled, `transport.endpoints.mcp` is required because the shared 
 `security.platform_policy` decides which agent platforms may interact. The default `listed` refuses every platform whose profile host is not in `security.allowed_profile_hosts`, and an empty list refuses every remote platform. `all` is what the UCP specification describes as the default: any platform with a discoverable profile may interact without prior registration, and `security.allowed_profile_hosts` becomes the registry of pre-approved platforms, which are served without going through discovery. The fetch-safety rules (HTTPS only, no redirects, no loopback, link-local, private or metadata addresses) apply in both modes.
 Under `all`, discovery of unknown platforms is bounded by `discovery.budget`: at most `max_fetches_per_window` profile fetches per `window_seconds` across all origins, and a profile URL whose fetch failed is backed off for `backoff_base_seconds`, doubled per consecutive failure up to `backoff_max_seconds`. A rate-limited fetch answers `503` with `Retry-After`; a stale cached copy is served instead when there is one. Listed platforms are never counted. The profile cache itself is bounded by `discovery.platform_profile_cache_max_entries`, default 1000; over the limit, the entries that expired or expire first are dropped.
 Set `discovery.development_mode` to `true` only for localhost/plain-HTTP development.
-`storage.dsn` defaults to `sqlite:///:memory:`, which keeps no state between processes, and `storage.encryption_secret` defaults to a development placeholder. Set both in every deployed environment.
+`storage.dsn` defaults to `sqlite:///:memory:`, which keeps no state between processes; set a persistent DSN or `storage.connection_service` in every deployed environment. `storage.encryption_secret` falls back to `%kernel.secret%` when unset, and an empty secret makes the encryptor throw rather than encrypt with a guessable key. Rotating whichever secret is in use makes stored private keys, refresh tokens and idempotent responses unreadable.
 
 Upgrading from 0.0.x: see [docs/upgrading-to-v1.md](../../docs/upgrading-to-v1.md).
 

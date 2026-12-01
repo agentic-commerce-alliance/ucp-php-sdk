@@ -22,7 +22,7 @@ This folder stores cross-cutting architecture notes.
 
 - `extension-contract.md`
 - `concepts-and-flows.md`
-- `full-ucp-parity-plan.md`
+- `transport-model.md`
 - `platform-adapters.md`
 - `mapping-flow.md`
 - `repo-layout.md`
