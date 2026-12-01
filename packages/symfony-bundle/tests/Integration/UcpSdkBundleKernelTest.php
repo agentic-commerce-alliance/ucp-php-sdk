@@ -15,6 +15,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
+use Symfony\Component\Routing\RouterInterface;
 use Ucp\Sdk\Config\RuntimeConfig;
 use Ucp\Sdk\Domain\Capability\PermalinkIntent;
 use Ucp\Sdk\Domain\Capability\PermalinkRedirect;
@@ -70,6 +71,37 @@ final class UcpSdkBundleKernelTest extends TestCase
             $this->removeDirectory($cacheDir);
             $this->kernel = null;
         }
+    }
+
+    #[Test]
+    public function versionsTheConfigurationDoesNotServeAreMountedAndAnswer404PerRequest(): void
+    {
+        $kernel = $this->bootKernel(['enabled_versions' => ['2026-08-25']]);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $router = $kernel->getContainer()->get('router');
+        self::assertInstanceOf(RouterInterface::class, $router);
+        self::assertNotNull($router->getRouteCollection()->get('ucp_discovery_2026_04_08'));
+        self::assertNotNull($router->getRouteCollection()->get('ucp_rest_2026_04_08'));
+
+        $leaf = $kernel->handle(Request::create('https://shop.example/.well-known/ucp/2026-04-08', 'GET'));
+        self::assertSame(404, $leaf->getStatusCode());
+        self::assertStringContainsString('endpoint_not_found', (string) $leaf->getContent());
+
+        $rest = $kernel->handle(Request::create('https://shop.example/ucp/2026-04-08/v1/carts', 'POST', content: '{}'));
+        self::assertSame(404, $rest->getStatusCode());
+        self::assertStringContainsString('endpoint_not_found', (string) $rest->getContent());
+
+        $primary = $kernel->handle(Request::create('https://shop.example/.well-known/ucp', 'GET'));
+        self::assertSame(200, $primary->getStatusCode());
+        $profile = json_decode((string) $primary->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($profile);
+        self::assertIsArray($profile['ucp']);
+        self::assertArrayNotHasKey('supported_versions', $profile['ucp']);
+
+        $primaryLeaf = $kernel->handle(Request::create('https://shop.example/.well-known/ucp/2026-08-25', 'GET'));
+        self::assertSame(200, $primaryLeaf->getStatusCode());
+        self::assertSame($primary->getContent(), $primaryLeaf->getContent());
     }
 
     #[Test]
@@ -672,7 +704,7 @@ final class BundleTestKernel extends Kernel
             'protocol' => [
                 'base_uri' => $baseUri,
                 'primary_version' => '2026-08-25',
-                'enabled_versions' => ['2026-08-25', '2026-04-08'],
+                'enabled_versions' => is_array($this->options['enabled_versions'] ?? null) ? $this->options['enabled_versions'] : ['2026-08-25', '2026-04-08'],
             ],
             'security' => [
                 'signature_policy' => 'strict',

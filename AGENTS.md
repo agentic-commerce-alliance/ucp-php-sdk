@@ -229,9 +229,10 @@ final readonly class HostRuntimeConfigResolver implements RuntimeConfigResolverI
 $services->set(RuntimeConfigResolverInterface::class, HostRuntimeConfigResolver::class);
 ```
 
-Routes are mounted from the bundle's static configuration when the container is built, so a
-resolver can narrow the protocol versions a request may use but cannot add one the bundle
-configuration does not enable.
+Routes are mounted for every version the SDK ships a protocol pack for, whatever the bundle
+configuration enables. Which of them a request may use is decided per request from the resolved
+`RuntimeConfig`: a version it does not serve answers `404 endpoint_not_found`. A resolver can
+therefore serve a different set of versions per tenant or sales channel.
 
 Storage adapter replacement. Application service definitions win over the bundle's aliases:
 

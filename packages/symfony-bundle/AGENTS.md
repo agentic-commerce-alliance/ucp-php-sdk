@@ -8,7 +8,8 @@ This package is the Symfony transport and default storage layer for the SDK.
 - alias the core service interfaces to their default implementations
 - autoconfigure extension interfaces as tagged services
 - register a capability module for every provider service (`RegisterCapabilityModulesPass`)
-- mount routes for every enabled protocol version (`Routing\DynamicVersionRouteLoader`)
+- mount routes for every shipped protocol version (`Routing\DynamicVersionRouteLoader`); whether a
+  version is served is decided per request from the resolved `RuntimeConfig`
 - bridge Symfony requests and responses to the core kernel (`Bridge\SymfonyHttpBridge`)
 - validate against the pinned schemas (`Validation\OpisSchemaValidator`)
 - provide default DBAL storage for SDK state and the console commands

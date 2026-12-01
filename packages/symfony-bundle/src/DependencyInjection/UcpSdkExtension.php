@@ -478,7 +478,7 @@ final class UcpSdkExtension extends Extension
             $agentDesc,
         ]));
 
-        $container->setDefinition(DynamicVersionRouteLoader::class, (new Definition(DynamicVersionRouteLoader::class, [new Reference(RuntimeConfig::class)]))->addTag('routing.loader'));
+        $container->setDefinition(DynamicVersionRouteLoader::class, (new Definition(DynamicVersionRouteLoader::class, [new Reference(ProtocolPackRegistry::class)]))->addTag('routing.loader'));
 
         $container->setDefinition(DiscoveryController::class, (new Definition(DiscoveryController::class, [
             new Reference(RuntimeConfigResolverInterface::class),
