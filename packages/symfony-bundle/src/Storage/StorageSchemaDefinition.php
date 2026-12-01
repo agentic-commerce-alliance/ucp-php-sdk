@@ -145,8 +145,10 @@ final class StorageSchemaDefinition
         $table->addColumn('kid', 'string', ['length' => 128]);
         $table->addColumn('signature_hash', 'string', ['length' => 128]);
         $table->addColumn('created_at', 'bigint');
+        $table->addColumn('expires_at', 'bigint', ['notnull' => false]);
         $table->setPrimaryKey(['tenant_id', 'scope', 'kid', 'signature_hash']);
         $table->addIndex(['created_at'], 'idx_ucp_signature_nonces_created_at');
+        $table->addIndex(['expires_at'], 'idx_ucp_signature_nonces_expires_at');
     }
 
     private function defineDiscoveryWindows(Schema $schema): void

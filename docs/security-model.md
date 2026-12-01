@@ -7,7 +7,7 @@ The shared SDK currently provides the common protocol security pieces needed by 
 - `Content-Digest` support
 - RFC 9421 request verification through `Security\SignatureVerificationService` and `Rfc9421RequestVerifier`, and signing through `Rfc9421RequestSigner` and `Rfc9421ResponseSigner`
 - deterministic JSON output for SDK-local canonicalization through `Security\JcsCanonicalizer` (RFC 8785)
-- replay protection through `Security\SignatureNonceStoreInterface`
+- replay protection through `Repository\SignatureNonceRepositoryInterface`, which remembers a nonce until the signature it came with can no longer verify
 - managed signing key generation and public JWK projection
 - discovery signing key publishing
 - idempotency handling

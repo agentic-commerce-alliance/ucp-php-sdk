@@ -13,9 +13,4 @@ final class InvalidProfileUrlException extends SecurityException
     {
         return 'invalid_profile_url';
     }
-
-    public function httpStatus(): int
-    {
-        return 422;
-    }
 }

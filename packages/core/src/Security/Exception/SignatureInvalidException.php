@@ -13,9 +13,4 @@ final class SignatureInvalidException extends SecurityException
     {
         return 'signature_invalid';
     }
-
-    public function httpStatus(): int
-    {
-        return 401;
-    }
 }

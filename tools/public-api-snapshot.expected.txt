@@ -633,9 +633,9 @@ enum Ucp\Sdk\Repository\Record\SigningKeyStatus
   - isPublished(): bool
   - static tryFrom(string|int $value): ?static
 interface Ucp\Sdk\Repository\SignatureNonceRepositoryInterface
-  - has(string $scope, string $kid, string $signatureHash, ?string $tenantId = null): bool
-  - purgeExpired(int $olderThanUnixTimestamp): void
-  - saveIfNew(string $scope, string $kid, string $signatureHash, ?int $createdAt = null, ?string $tenantId = null): bool
+  - consume(string $scope, string $keyId, string $nonce, DateTimeImmutable $expiresAt, ?string $tenantId = null): bool
+  - has(string $scope, string $keyId, string $nonce, ?string $tenantId = null): bool
+  - purgeExpired(int $nowUnixTimestamp): void
 interface Ucp\Sdk\Service\AgentKeyDirectoryFetcherInterface
   - fetch(string $keyDirectoryUri, Ucp\Sdk\Config\RuntimeConfig $config): Ucp\Sdk\Domain\Security\AgentKeyDirectory
 interface Ucp\Sdk\Service\AgentProfileFetcherInterface

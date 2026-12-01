@@ -13,9 +13,4 @@ final class UnsafeUrlException extends SecurityException
     {
         return 'profile_not_trusted';
     }
-
-    public function httpStatus(): int
-    {
-        return 403;
-    }
 }

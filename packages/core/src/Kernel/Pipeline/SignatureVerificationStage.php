@@ -13,7 +13,6 @@ use Ucp\Sdk\Repository\SignatureNonceRepositoryInterface;
 use Ucp\Sdk\Security\ParsedSignature;
 use Ucp\Sdk\Security\Rfc9421RequestVerifier;
 use Ucp\Sdk\Security\SignatureAgentHeader;
-use Ucp\Sdk\Security\SignatureNonceStoreInterface;
 use Ucp\Sdk\Security\SignatureVerificationService;
 use Ucp\Sdk\Service\AgentKeyDirectoryFetcherInterface;
 use Ucp\Sdk\Service\ClockInterface;
@@ -49,8 +48,7 @@ final class SignatureVerificationStage implements PipelineStageInterface
         }
 
         $verifier = new Rfc9421RequestVerifier($this->clock, $security->signatureMaxLifetimeSeconds);
-        $nonceStore = $this->nonceStore($context->config->tenantId);
-        $service = new SignatureVerificationService($verifier, $security, $this->clock, $this->logger, $nonceStore);
+        $service = new SignatureVerificationService($verifier, $security, $this->clock, $this->logger, $this->nonces, tenantId: $context->config->tenantId);
 
         $result = $service->verifyResolving(
             $context->request,
@@ -114,27 +112,5 @@ final class SignatureVerificationStage implements PipelineStageInterface
         }
 
         return $signature->label;
-    }
-
-    private function nonceStore(?string $tenantId): ?SignatureNonceStoreInterface
-    {
-        $repository = $this->nonces;
-
-        if ($repository === null) {
-            return null;
-        }
-
-        return new class ($repository, $tenantId) implements SignatureNonceStoreInterface {
-            public function __construct(
-                private readonly SignatureNonceRepositoryInterface $repository,
-                private readonly ?string $tenantId,
-            ) {
-            }
-
-            public function consume(string $scope, string $keyId, string $nonce, \DateTimeImmutable $expiresAt): bool
-            {
-                return $this->repository->saveIfNew($scope, $keyId, $nonce, $expiresAt->getTimestamp(), $this->tenantId);
-            }
-        };
     }
 }

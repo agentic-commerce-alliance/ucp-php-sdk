@@ -9,9 +9,13 @@ use Ucp\Sdk\Error\UcpErrorCodeProviderInterface;
 /**
  * Base of every failure the security layer raises.
  *
- * Each subclass names the code from the UCP error catalog it maps to and the HTTP status that
- * code is served with, so the transport layer can render the envelope without a lookup table
- * of its own.
+ * Each subclass names the code from the UCP error catalog it maps to. The HTTP status and the
+ * JSON-RPC code come from {@see \Ucp\Sdk\Error\ProtocolErrorCatalog}, the one table every
+ * transport renders from, so an exception cannot disagree with it.
+ *
+ * It does not extend {@see \Ucp\Sdk\Error\UcpProtocolException}: discovery and A2A code catch
+ * that type to fall back or to pass a request on, and a security failure must not be swallowed
+ * there.
  */
 abstract class SecurityException extends \RuntimeException implements UcpErrorCodeProviderInterface
 {
@@ -19,9 +23,4 @@ abstract class SecurityException extends \RuntimeException implements UcpErrorCo
      * The UCP error catalog code, for example `signature_invalid`.
      */
     abstract public function ucpErrorCode(): string;
-
-    /**
-     * @return positive-int
-     */
-    abstract public function httpStatus(): int;
 }

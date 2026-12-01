@@ -13,9 +13,4 @@ final class KeyNotFoundException extends SecurityException
     {
         return 'key_not_found';
     }
-
-    public function httpStatus(): int
-    {
-        return 401;
-    }
 }

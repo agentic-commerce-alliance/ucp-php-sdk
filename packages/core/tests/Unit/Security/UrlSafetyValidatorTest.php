@@ -298,14 +298,13 @@ final class UrlSafetyValidatorTest extends TestCase
             self::fail('Expected a rejection.');
         } catch (UnsafeUrlException $e) {
             self::assertSame('profile_not_trusted', $e->ucpErrorCode());
-            self::assertSame(403, $e->httpStatus());
         }
 
         try {
             $this->validator()->validate('ftp://x/');
             self::fail('Expected a rejection.');
         } catch (InvalidProfileUrlException $e) {
-            self::assertSame(422, $e->httpStatus());
+            self::assertSame('invalid_profile_url', $e->ucpErrorCode());
         }
     }
 

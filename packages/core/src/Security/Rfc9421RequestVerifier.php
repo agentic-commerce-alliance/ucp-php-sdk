@@ -43,7 +43,7 @@ final readonly class Rfc9421RequestVerifier
     public function __construct(
         private ClockInterface $clock,
         private int $maxLifetimeSeconds = 300,
-        private int $clockSkewSeconds = 60,
+        public int $clockSkewSeconds = 60,
         private bool $enforceUcpCoverage = true,
         private SignatureHeaderParser $parser = new SignatureHeaderParser(),
         private SignatureComponentResolver $resolver = new SignatureComponentResolver(),

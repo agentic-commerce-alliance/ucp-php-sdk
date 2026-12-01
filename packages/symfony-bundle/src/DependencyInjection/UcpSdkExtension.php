@@ -296,7 +296,7 @@ final class UcpSdkExtension extends Extension
             new Reference(ManagedSigningKeyRepositoryInterface::class),
             new Reference(DiscoveryBudgetRepositoryInterface::class),
         ]));
-        $container->setDefinition(StorageRetention::class, new Definition(StorageRetention::class, [600, 3600, $retiredRetention]));
+        $container->setDefinition(StorageRetention::class, new Definition(StorageRetention::class, [3600, $retiredRetention]));
         $container->setDefinition(StorageCleanupService::class, new Definition(StorageCleanupService::class, [new Reference(StorageRepositories::class), new Reference(ClockInterface::class), new Reference(StorageRetention::class)]));
     }
 

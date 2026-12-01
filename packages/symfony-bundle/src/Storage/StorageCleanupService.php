@@ -30,7 +30,7 @@ final class StorageCleanupService
         $this->repositories->negotiationSessions->purgeExpired($reference);
         $this->repositories->platformProfiles->purgeExpired($reference);
         $this->repositories->agentKeyDirectories->purgeExpired($reference);
-        $this->repositories->signatureNonces->purgeExpired($reference - $this->retention->signatureNonceSeconds);
+        $this->repositories->signatureNonces->purgeExpired($reference);
         // Not `$reference`: that would wipe the window in progress and reset every backoff the
         // moment it ends, which turns a fixed footprint into one shaped by the cron schedule.
         $this->repositories->discoveryBudget->purgeExpired($reference - $this->retention->discoverySeconds);

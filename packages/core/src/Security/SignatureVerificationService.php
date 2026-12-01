@@ -11,6 +11,7 @@ use Ucp\Sdk\Domain\Security\PublicSigningKey;
 use Ucp\Sdk\Domain\Security\SignatureVerificationResult;
 use Ucp\Sdk\Enum\SignaturePolicy;
 use Ucp\Sdk\Error\UcpProtocolException;
+use Ucp\Sdk\Repository\SignatureNonceRepositoryInterface;
 use Ucp\Sdk\Security\Exception\SecurityException;
 use Ucp\Sdk\Security\Exception\SignatureNonceReplayedException;
 use Ucp\Sdk\Service\ClockInterface;
@@ -36,8 +37,8 @@ final readonly class SignatureVerificationService
         private SecurityConfig $config,
         private ClockInterface $clock,
         private DiagnosticLoggerInterface $logger,
-        private ?SignatureNonceStoreInterface $nonces = null,
-        private int $clockSkewSeconds = 60,
+        private ?SignatureNonceRepositoryInterface $nonces = null,
+        private ?string $tenantId = null,
     ) {
     }
 
@@ -118,9 +119,9 @@ final readonly class SignatureVerificationService
 
         $now = $this->clock->now();
         $until = $result->expires ?? ($result->created ?? $now->getTimestamp()) + $this->config->signatureMaxLifetimeSeconds;
-        $expiresAt = (new \DateTimeImmutable('@' . ($until + $this->clockSkewSeconds)));
+        $expiresAt = (new \DateTimeImmutable('@' . ($until + $this->verifier->clockSkewSeconds)));
 
-        if (! $this->nonces->consume($result->keyUri ?? '', (string) $result->kid, $result->nonce, $expiresAt)) {
+        if (! $this->nonces->consume($result->keyUri ?? '', (string) $result->kid, $result->nonce, $expiresAt, $this->tenantId)) {
             throw new SignatureNonceReplayedException('The signature nonce was already used; sign the request again with a fresh nonce.');
         }
 

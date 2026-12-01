@@ -13,9 +13,4 @@ final class MissingSignatureException extends SecurityException
     {
         return 'signature_missing';
     }
-
-    public function httpStatus(): int
-    {
-        return 401;
-    }
 }

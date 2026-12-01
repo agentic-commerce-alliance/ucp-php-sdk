@@ -13,9 +13,4 @@ final class UnsupportedAlgorithmException extends SecurityException
     {
         return 'algorithm_unsupported';
     }
-
-    public function httpStatus(): int
-    {
-        return 400;
-    }
 }

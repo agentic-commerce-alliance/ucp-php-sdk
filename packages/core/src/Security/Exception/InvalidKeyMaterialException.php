@@ -13,9 +13,4 @@ final class InvalidKeyMaterialException extends SecurityException
     {
         return 'internal_error';
     }
-
-    public function httpStatus(): int
-    {
-        return 500;
-    }
 }
