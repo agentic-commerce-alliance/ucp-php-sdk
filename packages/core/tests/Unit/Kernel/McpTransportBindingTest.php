@@ -83,6 +83,7 @@ final class McpTransportBindingTest extends TestCase
         self::assertSame('get_order', $call->operation);
         self::assertSame('ord_1', $call->resourceId);
         self::assertSame([], $call->payload);
+        self::assertEquals(new \stdClass(), $call->wirePayload);
     }
 
     #[Test]
@@ -103,6 +104,21 @@ final class McpTransportBindingTest extends TestCase
         self::assertSame('text', WireJson::at($rpc, 'result', 'content', 0, 'type'));
         self::assertIsString($text);
         self::assertSame($body, WireJson::object($text));
+    }
+
+    #[Test]
+    public function anEmptyObjectMemberStaysAnObjectInThePayloadSchemaValidationReads(): void
+    {
+        $call = $this->binding->resolve($this->context(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'update_checkout', 'arguments' => ['id' => 'chk_1', 'checkout' => ['buyer' => new \stdClass()]]]]));
+
+        self::assertSame(['buyer' => []], $call->payload);
+        self::assertEquals((object) ['buyer' => new \stdClass()], $call->wirePayload);
+    }
+
+    #[Test]
+    public function argumentsThatAreAJsonListAreAnInvalidRequest(): void
+    {
+        $this->assertRefused(ProtocolErrorCode::InvalidRequest, ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'get_order', 'arguments' => ['ord_1']]]);
     }
 
     #[Test]

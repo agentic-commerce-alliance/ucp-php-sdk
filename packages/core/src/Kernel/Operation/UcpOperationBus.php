@@ -38,7 +38,7 @@ final class UcpOperationBus
         $context = $context->withOperationName($definition->name);
 
         try {
-            $this->validate($context, $definition, SchemaDirection::Request, $call->payload);
+            $this->validate($context, $definition, SchemaDirection::Request, $call->wirePayload ?? $call->payload);
 
             $decoder = $pack->wireDecoder();
             $command = $decoder->supports($definition) ? $decoder->decode($definition, $call->payload) : $call->payload;

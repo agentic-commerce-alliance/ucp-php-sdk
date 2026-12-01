@@ -72,6 +72,23 @@ final class OperationBusValidationTest extends TestCase
     }
 
     #[Test]
+    public function itValidatesTheWirePayloadWhenTheTransportKeptOne(): void
+    {
+        $validated = [];
+        $validator = $this->createMock(SchemaValidatorInterface::class);
+        $validator->method('validate')->willReturnCallback(static function (UcpProtocolVersion $version, SchemaReference $schema, mixed $payload) use (&$validated): array {
+            $validated[$schema->direction->name] = $payload;
+
+            return [];
+        });
+        $wirePayload = (object) ['buyer' => new \stdClass()];
+
+        $this->bus($validator)->execute(new OperationCall('create_x', ['buyer' => []], null, [], $wirePayload), $this->context);
+
+        self::assertSame($wirePayload, $validated['Request']);
+    }
+
+    #[Test]
     public function itTreatsAResponseThatViolatesItsSchemaAsAnInternalError(): void
     {
         $validator = $this->createMock(SchemaValidatorInterface::class);

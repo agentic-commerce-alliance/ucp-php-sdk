@@ -10,6 +10,7 @@ use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Internal\Json;
 use Ucp\Sdk\Internal\Uuid7;
+use Ucp\Sdk\Internal\WireJson;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Service\ClockInterface;
 use Ucp\Sdk\Service\SystemClock;
@@ -52,9 +53,9 @@ final class A2aTransportBinding implements DirectReplyBindingInterface
             return null;
         }
 
-        $parts = $this->messageParts($envelope['params'] ?? null);
+        $parts = $this->messageParts($envelope->params ?? null);
 
-        if (($envelope['method'] ?? null) !== 'message/send' || $parts === null || $this->actionData($parts) !== null || ! $this->hasText($parts)) {
+        if (($envelope->method ?? null) !== 'message/send' || $parts === null || $this->actionData($parts) !== null || ! $this->hasText($parts)) {
             return null;
         }
 
@@ -76,24 +77,25 @@ final class A2aTransportBinding implements DirectReplyBindingInterface
         }
 
         $envelope = $this->decodeEnvelope($context->request->body);
-        $method = $envelope['method'] ?? null;
+        $method = $envelope->method ?? null;
 
         if ($method !== 'message/send') {
             throw new UcpProtocolException(ProtocolErrorCode::EndpointNotFound, sprintf('Unsupported A2A method "%s"; expected "message/send".', is_string($method) ? $method : ''));
         }
 
-        $data = $this->extractActionData($envelope['params'] ?? null);
-        $action = $this->actionName($data);
+        $data = $this->extractActionData($envelope->params ?? null);
+        $fields = WireJson::objectToArray($data);
+        $action = $this->actionName($fields);
         $definition = $this->operations->byA2aAction($action) ?? $this->operations->get($action);
 
         if ($definition === null) {
             throw new UcpProtocolException(ProtocolErrorCode::EndpointNotFound, sprintf('Unknown A2A action "%s".', $action));
         }
 
-        $payload = $this->extractPayload($data);
-        $resourceId = $this->extractResourceId($data, $payload);
+        $wirePayload = $this->extractPayload($data);
+        $payload = WireJson::objectToArray($wirePayload);
 
-        return new OperationCall($definition->name, $payload, $resourceId);
+        return new OperationCall($definition->name, $payload, $this->extractResourceId($fields, $payload), [], $wirePayload);
     }
 
     public function render(RequestContext $context, OperationResult $result): HttpResponse
@@ -136,29 +138,22 @@ final class A2aTransportBinding implements DirectReplyBindingInterface
         ]));
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function decodeEnvelope(string $raw): array
+    private function decodeEnvelope(string $raw): \stdClass
     {
         try {
-            $decoded = json_decode($raw, true, 512, \JSON_THROW_ON_ERROR);
+            $decoded = WireJson::decode($raw);
         } catch (\JsonException) {
             throw new UcpProtocolException(ProtocolErrorCode::ParseError, 'A2A request body is not valid JSON.');
         }
 
-        if (! is_array($decoded) || array_is_list($decoded)) {
+        if (! $decoded instanceof \stdClass) {
             throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'A2A request body must be a JSON object.');
         }
 
-        /** @var array<string, mixed> $decoded */
         return $decoded;
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function extractActionData(mixed $params): array
+    private function extractActionData(mixed $params): \stdClass
     {
         $parts = $this->messageParts($params) ?? throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'A2A "message/send" requires params.message.parts.');
 
@@ -170,29 +165,21 @@ final class A2aTransportBinding implements DirectReplyBindingInterface
      */
     private function messageParts(mixed $params): ?array
     {
-        if (! is_array($params) || ! is_array($params['message'] ?? null) || ! is_array($params['message']['parts'] ?? null)) {
-            return null;
-        }
+        $message = $params instanceof \stdClass ? $params->message ?? null : null;
+        $parts = $message instanceof \stdClass ? $message->parts ?? null : null;
 
-        return $params['message']['parts'];
+        return is_array($parts) ? $parts : null;
     }
 
     /**
      * @param array<mixed> $parts
-     *
-     * @return array<string, mixed>|null
      */
-    private function actionData(array $parts): ?array
+    private function actionData(array $parts): ?\stdClass
     {
         foreach ($parts as $part) {
-            if (! is_array($part) || ! is_array($part['data'] ?? null)) {
-                continue;
-            }
+            $data = $part instanceof \stdClass ? $part->data ?? null : null;
 
-            /** @var array<string, mixed> $data */
-            $data = $part['data'];
-
-            if (is_string($data['a2a.ucp.action'] ?? null) || is_string($data['action'] ?? null)) {
+            if ($data instanceof \stdClass && (is_string($data->{'a2a.ucp.action'} ?? null) || is_string($data->action ?? null))) {
                 return $data;
             }
         }
@@ -206,7 +193,9 @@ final class A2aTransportBinding implements DirectReplyBindingInterface
     private function hasText(array $parts): bool
     {
         foreach ($parts as $part) {
-            if (is_array($part) && is_string($part['text'] ?? null) && trim($part['text']) !== '') {
+            $text = $part instanceof \stdClass ? $part->text ?? null : null;
+
+            if (is_string($text) && trim($text) !== '') {
                 return true;
             }
         }
@@ -215,7 +204,7 @@ final class A2aTransportBinding implements DirectReplyBindingInterface
     }
 
     /**
-     * @param array<string, mixed> $data
+     * @param array<array-key, mixed> $data
      */
     private function actionName(array $data): string
     {
@@ -229,30 +218,25 @@ final class A2aTransportBinding implements DirectReplyBindingInterface
     }
 
     /**
-     * @param array<string, mixed> $data
-     *
-     * @return array<string, mixed>
+     * The first payload key holding an object, else the data part without its action keys.
      */
-    private function extractPayload(array $data): array
+    private function extractPayload(\stdClass $data): \stdClass
     {
         foreach (self::PAYLOAD_KEYS as $key) {
-            if (is_array($data[$key] ?? null)) {
-                /** @var array<string, mixed> $nested */
-                $nested = $data[$key];
-
-                return $nested;
+            if (($data->{$key} ?? null) instanceof \stdClass) {
+                return $data->{$key};
             }
         }
 
-        $payload = $data;
-        unset($payload['a2a.ucp.action'], $payload['action'], $payload['a2a.ucp.idempotency_key']);
+        $payload = clone $data;
+        unset($payload->{'a2a.ucp.action'}, $payload->action, $payload->{'a2a.ucp.idempotency_key'});
 
         return $payload;
     }
 
     /**
-     * @param array<string, mixed> $data
-     * @param array<string, mixed> $payload
+     * @param array<array-key, mixed> $data
+     * @param array<array-key, mixed> $payload
      */
     private function extractResourceId(array $data, array $payload): ?string
     {

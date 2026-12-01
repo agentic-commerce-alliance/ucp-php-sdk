@@ -316,6 +316,15 @@ final class UcpKernelTest extends TestCase
     }
 
     #[Test]
+    public function itRefusesAnEmptyJsonListBody(): void
+    {
+        $response = $this->handle('POST', '/ucp/v1/gift-wraps', '[]');
+
+        self::assertSame(422, $response->response->statusCode);
+        self::assertSame('The request body must be a JSON object.', WireJson::at(WireJson::object($response->response->body), 'content'));
+    }
+
+    #[Test]
     public function itRefusesABodyThatIsAJsonScalar(): void
     {
         $response = $this->handle('POST', '/ucp/v1/gift-wraps', '"text"');

@@ -122,6 +122,32 @@ final class A2aTransportBindingTest extends TestCase
     }
 
     #[Test]
+    public function anEmptyObjectMemberStaysAnObjectInThePayloadSchemaValidationReads(): void
+    {
+        $call = $this->binding->resolve($this->context([['kind' => 'data', 'data' => ['a2a.ucp.action' => 'create_checkout', 'a2a.ucp.payload' => ['buyer' => new \stdClass()]]]]));
+
+        self::assertSame(['buyer' => []], $call->payload);
+        self::assertEquals((object) ['buyer' => new \stdClass()], $call->wirePayload);
+    }
+
+    #[Test]
+    public function aListUnderAPayloadKeyIsNotTakenAsThePayload(): void
+    {
+        $call = $this->binding->resolve($this->context([['kind' => 'data', 'data' => ['a2a.ucp.action' => 'create_checkout', 'payload' => ['sku-1'], 'a2a.ucp.checkout' => ['currency' => 'EUR']]]]));
+
+        self::assertSame(['currency' => 'EUR'], $call->payload);
+    }
+
+    #[Test]
+    public function withoutAPayloadKeyTheDataPartLessItsActionKeysIsThePayload(): void
+    {
+        $call = $this->binding->resolve($this->context([['kind' => 'data', 'data' => ['a2a.ucp.action' => 'get_checkout', 'a2a.ucp.idempotency_key' => 'k-1', 'id' => 'chk_1']]]));
+
+        self::assertSame(['id' => 'chk_1'], $call->payload);
+        self::assertSame('chk_1', $call->resourceId);
+    }
+
+    #[Test]
     public function aMessageWithNeitherTextNorAnActionIsStillRefused(): void
     {
         $context = $this->context([['kind' => 'data', 'data' => ['note' => 'no action']]]);
