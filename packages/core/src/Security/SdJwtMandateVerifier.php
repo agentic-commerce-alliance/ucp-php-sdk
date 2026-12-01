@@ -95,8 +95,9 @@ final readonly class SdJwtMandateVerifier
     private function verifySignature(array $jws, array $keys, string $subject): PublicSigningKey
     {
         $alg = $jws['header']['alg'] ?? null;
-        $algorithm = is_string($alg) ? SignatureAlgorithm::tryFromIdentifier($alg) : null;
-        if ($algorithm === null || $alg !== $algorithm->value) {
+        // A JWT names its algorithm by the JWA name only, never by the RFC 9421 identifier.
+        $algorithm = is_string($alg) ? SignatureAlgorithm::tryFrom($alg) : null;
+        if ($algorithm === null) {
             throw MandateRejected::signature(sprintf('The %s JWT algorithm is not supported.', $subject));
         }
 

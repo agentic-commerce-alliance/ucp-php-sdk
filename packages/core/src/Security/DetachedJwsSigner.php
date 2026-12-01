@@ -97,6 +97,16 @@ final readonly class DetachedJwsSigner
             return 'The JWS header or signature is not valid base64url JSON.';
         }
 
+        return $this->algorithmAndKeyId($header);
+    }
+
+    /**
+     * @param array<array-key, mixed> $header
+     *
+     * @return array{SignatureAlgorithm, string}|string the algorithm and key id, or the reason it is unusable
+     */
+    private function algorithmAndKeyId(array $header): array|string
+    {
         $alg = $header['alg'] ?? null;
         $kid = $header['kid'] ?? null;
         if (! is_string($alg) || ! is_string($kid) || $kid === '') {
@@ -107,8 +117,9 @@ final readonly class DetachedJwsSigner
             return 'The JWS header uses an extension this verifier does not implement.';
         }
 
-        $algorithm = SignatureAlgorithm::tryFromIdentifier($alg);
-        if ($algorithm === null || $alg !== $algorithm->value) {
+        // A JWS names its algorithm by the JWA name only, never by the RFC 9421 identifier.
+        $algorithm = SignatureAlgorithm::tryFrom($alg);
+        if ($algorithm === null) {
             return sprintf('The JWS algorithm "%s" is not supported.', $alg);
         }
 
