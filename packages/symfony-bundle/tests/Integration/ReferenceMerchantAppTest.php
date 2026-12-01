@@ -253,6 +253,7 @@ final class ReferenceMerchantAppTest extends TestCase
             // 4. Checkout (cart-to-checkout, payment handlers, 3DS2 action trigger, then capture -> order)
             $checkout = $this->jsonRequest($kernel, 'POST', 'https://merchant.ucp.test/ucp/v1/checkout-sessions', 201, [
                 'cart_id' => $cartId,
+                'line_items' => [],
                 'buyer' => ['email' => 'alex@example.com'],
             ]);
             self::assertIsString($checkout['id']);
