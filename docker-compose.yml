@@ -62,6 +62,8 @@ services:
       UCP_MERCHANT_CACHE_DIR: /tmp/ucp-https-cache
       UCP_SIGNATURE_POLICY: strict
       UCP_PLATFORM_POLICY: listed
+      # Caddy shares this network namespace and proxies from loopback.
+      UCP_TRUSTED_PROXIES: 127.0.0.1
       # The agent profile is fetched from https://localhost, which is Caddy in this container's
       # network namespace. Any name Docker DNS answers resolves to a 172.x bridge address, which
       # the SSRF validator refuses as it must; loopback on the allow list is the one target it

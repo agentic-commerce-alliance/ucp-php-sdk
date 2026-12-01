@@ -30,6 +30,7 @@ use Ucp\Sdk\Domain\Http\HttpRequest;
 use Ucp\Sdk\Domain\Profile\PlatformProfile;
 use Ucp\Sdk\Domain\Profile\ProfileEntity;
 use Ucp\Sdk\Domain\Security\AgentKeyDirectory;
+use Ucp\Sdk\Domain\Security\ManagedSigningKey;
 use Ucp\Sdk\Enum\SignatureAlgorithm;
 use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
@@ -65,6 +66,10 @@ final class UcpSdkBundleKernelTest extends TestCase
 
     protected function tearDown(): void
     {
+        // Booting a kernel with trusted proxies sets them process-wide. With none trusted, the
+        // header set is never read.
+        Request::setTrustedProxies([], 0);
+
         if ($this->kernel !== null) {
             $cacheDir = $this->kernel->getCacheDir();
             $this->kernel->shutdown();
@@ -139,35 +144,10 @@ final class UcpSdkBundleKernelTest extends TestCase
     {
         $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
         $agentPublic = (new DefaultSigningKeyManager())->toPublicKey($agentKey);
-        $kernel = $this->bootKernel(['agent_public_jwk' => $agentPublic->toJwk(), 'base_uri' => 'https://shop.example/de']);
+        $kernel = $this->bootKernel(['agent_public_jwk' => $agentPublic->toJwk(), 'trust_local_proxy' => true]);
         $this->bootstrapAndGenerateKey($kernel);
 
-        $body = json_encode(['line_items' => [['item' => ['id' => 'sku-1'], 'quantity' => 1]]], \JSON_THROW_ON_ERROR);
-        $publicRequest = new HttpRequest(
-            'POST',
-            'https://shop.example/de/ucp/v1/carts',
-            [
-                'content-type' => 'application/json',
-                'ucp-agent' => 'profile="https://agent.example/.well-known/ucp"',
-                'idempotency-key' => 'idem-1',
-            ],
-            [],
-            $body,
-        );
-        $signedHeaders = (new Rfc9421RequestSigner(new SystemClock()))->sign($publicRequest, $agentKey);
-
-        $server = [
-            'HTTP_X_FORWARDED_PROTO' => 'https',
-            'HTTP_X_FORWARDED_HOST' => 'shop.example',
-            'HTTP_X_FORWARDED_PREFIX' => '/de',
-            'CONTENT_TYPE' => 'application/json',
-        ];
-        foreach (array_merge($publicRequest->headers, $signedHeaders) as $name => $value) {
-            $server['HTTP_' . strtoupper(str_replace('-', '_', $name))] = $value;
-        }
-
-        $symfonyRequest = Request::create('http://internal.local/ucp/v1/carts', 'POST', [], [], [], $server, $body);
-        $response = $kernel->handle($symfonyRequest);
+        $response = $kernel->handle($this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey));
 
         self::assertSame(201, $response->getStatusCode(), (string) $response->getContent());
         self::assertTrue($response->headers->has('Signature'));
@@ -179,6 +159,23 @@ final class UcpSdkBundleKernelTest extends TestCase
         self::assertSame('cart_1', $payload['id']);
         self::assertIsArray($payload['ucp']);
         self::assertSame('2026-08-25', $payload['ucp']['version']);
+    }
+
+    #[Test]
+    public function forwardedHeadersFromAnUntrustedProxyDoNotRewriteTheSignedUri(): void
+    {
+        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
+        $agentPublic = (new DefaultSigningKeyManager())->toPublicKey($agentKey);
+        $kernel = $this->bootKernel(['agent_public_jwk' => $agentPublic->toJwk()]);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $response = $kernel->handle($this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey));
+
+        // The agent signed the public URI; without a trusted proxy the target is the internal one.
+        self::assertSame(401, $response->getStatusCode(), (string) $response->getContent());
+        $payload = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($payload);
+        self::assertSame('signature_invalid', $payload['code']);
     }
 
     #[Test]
@@ -611,6 +608,39 @@ final class UcpSdkBundleKernelTest extends TestCase
         return $kernel;
     }
 
+    /**
+     * A cart request the agent signed for $publicUri, arriving from 127.0.0.1 at the internal
+     * address with the proxy headers that map it back to $publicUri.
+     */
+    private function proxiedCartRequestSignedFor(string $publicUri, ManagedSigningKey $agentKey): Request
+    {
+        $body = json_encode(['line_items' => [['item' => ['id' => 'sku-1'], 'quantity' => 1]]], \JSON_THROW_ON_ERROR);
+        $publicRequest = new HttpRequest(
+            'POST',
+            $publicUri,
+            [
+                'content-type' => 'application/json',
+                'ucp-agent' => 'profile="https://agent.example/.well-known/ucp"',
+                'idempotency-key' => 'idem-1',
+            ],
+            [],
+            $body,
+        );
+        $signedHeaders = (new Rfc9421RequestSigner(new SystemClock()))->sign($publicRequest, $agentKey);
+
+        $server = [
+            'HTTP_X_FORWARDED_PROTO' => 'https',
+            'HTTP_X_FORWARDED_HOST' => 'shop.example',
+            'HTTP_X_FORWARDED_PREFIX' => '/de',
+            'CONTENT_TYPE' => 'application/json',
+        ];
+        foreach (array_merge($publicRequest->headers, $signedHeaders) as $name => $value) {
+            $server['HTTP_' . strtoupper(str_replace('-', '_', $name))] = $value;
+        }
+
+        return Request::create('http://internal.local/ucp/v1/carts', 'POST', [], [], [], $server, $body);
+    }
+
     private function bootstrapAndGenerateKey(BundleTestKernel $kernel): void
     {
         $bootstrapper = $kernel->getContainer()->get(SchemaBootstrapper::class);
@@ -696,6 +726,11 @@ final class BundleTestKernel extends Kernel
             'http_method_override' => false,
             'handle_all_throwables' => true,
             'php_errors' => ['log' => false],
+            // Request::create() comes from 127.0.0.1.
+            ...(($this->options['trust_local_proxy'] ?? false) === true ? [
+                'trusted_proxies' => '127.0.0.1',
+                'trusted_headers' => ['x-forwarded-proto', 'x-forwarded-host', 'x-forwarded-port', 'x-forwarded-prefix'],
+            ] : []),
         ]);
 
         $baseUri = is_string($this->options['base_uri'] ?? null) ? $this->options['base_uri'] : 'https://shop.example';

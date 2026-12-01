@@ -226,6 +226,13 @@ Spec paths below are relative to `packages/core/resources/schema/pinned/<version
 | F1 | The reference merchant no longer keeps a checkout `incomplete` until a buyer email is present; its checkouts are `ready_for_complete` once priced. A platform that needs a field the protocol leaves optional enforces it in its own checkout provider. | `buyer` is optional on create and update and omitted on complete in both pinned releases, and `buyer.json` requires nothing. The rule came from Shopware, which cannot place an order without an email, and it belongs in `SwagAgenticCommerce`'s provider rather than in the generic example. It also blocked `checkout.complete` in `shopware/ucp-conformance-agent`, which creates its checkout without a buyer. |
 | F2 | `CheckoutMessage::fieldRequired(string $path, string $content)` builds the `field_required` error with severity `recoverable`, the shape of the checkout specification's own example. The SDK does not derive the checkout status from a list of required fields. | The status stays the provider's decision, as it is for every other condition; a declarative requirement list would be a new configuration contract for one message. `recoverable` is the spec's severity for a condition the platform can resolve in band by modifying inputs (`message_error.json`). |
 
+## R2-a trusted proxies
+
+| # | Decision | Reason |
+|---|---|---|
+| TP1 | Review finding 6: `SymfonyPublicRequestUriResolver::resolve()` reads no forwarded header. `rawRequestUri()` takes scheme, host and port from Symfony's trusted-proxy-aware getters and adds `X-Forwarded-Prefix` only when the request comes from a trusted proxy and that header is in the trusted header set, the same condition `Request::getBaseUrl()` applies. `resolve()` still adds the path of `protocol.base_uri` when the request path lacks it. | Any client could set `X-Forwarded-Host` and pick the `@target-uri` its signature was checked against, and with an empty `base_uri` the host of every URL in the profile. Symfony already has the trust model (`framework.trusted_proxies`, `trusted_headers`); a second one in the SDK would drift from it. `main` built the URI from the Symfony request too. |
+| TP2 | The SDK adds no trusted-proxy option of its own. The reference merchant sets `framework.trusted_proxies` from `UCP_TRUSTED_PROXIES`, and the conformance stack sets it to `127.0.0.1`, where Caddy proxies from. | Trust is a property of the deployment, and Symfony applies it process-wide at boot. A host behind a proxy that does not configure it gets `401 signature_invalid` for signed requests rather than accepting a forged target. |
+
 ## Repository cleanup: one schema source, one conformance oracle
 
 | # | Decision | Reason |

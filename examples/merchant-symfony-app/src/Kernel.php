@@ -91,6 +91,16 @@ final class Kernel extends BaseKernel
                 ? ['default_options' => ['cafile' => $caBundle]]
                 : [],
         ];
+
+        // Forwarded headers count only from these proxies. They decide the `@target-uri` an
+        // agent's signature is checked against, so a merchant behind a proxy must name it.
+        $trustedProxies = Env::get('UCP_TRUSTED_PROXIES');
+
+        if ($trustedProxies !== null) {
+            $frameworkConfig['trusted_proxies'] = $trustedProxies;
+            $frameworkConfig['trusted_headers'] = ['x-forwarded-for', 'x-forwarded-proto', 'x-forwarded-host', 'x-forwarded-port', 'x-forwarded-prefix'];
+        }
+
         $container->extension('framework', $frameworkConfig);
 
         $container->extension('ucp_sdk', [

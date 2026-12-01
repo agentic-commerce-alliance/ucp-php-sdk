@@ -61,7 +61,9 @@ Shopware's `RequestTransformer` strips a sales-channel path prefix such as `/de`
 before controllers run. Signature verification covers `@target-uri`, so it needs
 the URI the caller used. Implement `Ucp\Sdk\Service\PublicRequestUriResolverInterface`
 (one method, `resolve(HttpRequest $request): string`) from the original request URI
-Shopware keeps on the request, and alias it over the bundle default.
+Shopware keeps on the request, and alias it over the bundle default. Read scheme and
+host from the request's trusted-proxy-aware getters, never from forwarded headers
+directly, so a client cannot choose the URI its signature is checked against.
 
 ### Providers
 
