@@ -166,6 +166,18 @@ final class ReferenceMerchantAppTest extends TestCase
             self::assertIsArray($legacy['signing_keys']);
             self::assertCount(3, $legacy['signing_keys']);
 
+            // Each release advertises AP2 under its own id, once.
+            $primaryCapabilities = $primary['ucp']['capabilities'];
+            $legacyCapabilities = $legacy['ucp']['capabilities'];
+            self::assertIsArray($primaryCapabilities);
+            self::assertIsArray($legacyCapabilities);
+            self::assertIsArray($primaryCapabilities['dev.ucp.common.payment.ap2_mandate'] ?? null);
+            self::assertCount(1, $primaryCapabilities['dev.ucp.common.payment.ap2_mandate']);
+            self::assertArrayNotHasKey('dev.ucp.shopping.ap2_mandate', $primaryCapabilities);
+            self::assertIsArray($legacyCapabilities['dev.ucp.shopping.ap2_mandate'] ?? null);
+            self::assertCount(1, $legacyCapabilities['dev.ucp.shopping.ap2_mandate']);
+            self::assertArrayNotHasKey('dev.ucp.common.payment.ap2_mandate', $legacyCapabilities);
+
             // 2. Catalog on BOTH 2026-08-25 and 2026-04-08 (zero version branches in provider)
             $search25 = $this->jsonRequest($kernel, 'POST', 'https://merchant.ucp.test/ucp/v1/catalog/search', 200, ['query' => 'jacket']);
             self::assertIsArray($search25['products']);

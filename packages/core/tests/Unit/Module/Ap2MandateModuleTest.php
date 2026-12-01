@@ -29,6 +29,7 @@ use Ucp\Sdk\Kernel\Operation\OperationDefinition;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Module\Ap2MandateModule;
 use Ucp\Sdk\Protocol\ProtocolPackInterface;
+use Ucp\Sdk\Protocol\Version\V20260408\ProtocolPack as Pack20260408;
 use Ucp\Sdk\Provider\Extension\CheckoutAp2KeysInterface;
 use Ucp\Sdk\Provider\Extension\CheckoutNegotiation;
 use Ucp\Sdk\Provider\Extension\PaymentMandateVerifierInterface;
@@ -72,11 +73,11 @@ final class Ap2MandateModuleTest extends TestCase
     }
 
     #[Test]
-    public function itDeclaresBothAp2CapabilitiesAndNoOperations(): void
+    public function itDeclaresTheVersionNeutralAp2CapabilityOnlyAndNoOperations(): void
     {
         $module = $this->module();
 
-        self::assertSame(['dev.ucp.common.payment.ap2_mandate', 'dev.ucp.shopping.ap2_mandate'], $module->capabilities());
+        self::assertSame(['dev.ucp.common.payment.ap2_mandate'], $module->capabilities());
         self::assertSame([], $module->operations());
     }
 
@@ -97,11 +98,11 @@ final class Ap2MandateModuleTest extends TestCase
     }
 
     #[Test]
-    public function itAcceptsTheMandateUnderTheLegacyCapabilityIdToo(): void
+    public function onTwentyTwentySixApril08ItGuardsUnderTheIdThatReleaseNegotiates(): void
     {
-        $this->module()->guard($this->complete('valid'), $this->session(), $this->contextNegotiating(UcpCapability::Ap2MandateLegacy));
+        $context = $this->contextNegotiating(UcpCapability::Ap2MandateLegacy, new Pack20260408());
 
-        $this->addToAssertionCount(1);
+        $this->assertRefused('mandate_required', MessageSeverity::Recoverable, fn () => $this->module()->guard($this->completeWith(null), $this->session(), $context));
     }
 
     #[Test]
@@ -306,11 +307,13 @@ final class Ap2MandateModuleTest extends TestCase
         return new Ap2MandateModule($keys, new SdJwtMandateVerifier($clock), audience: $audience, paymentMandates: $this->paymentMandates);
     }
 
-    private function contextNegotiating(UcpCapability $capability): RequestContext
+    private function contextNegotiating(UcpCapability $capability, ?ProtocolPackInterface $pack = null): RequestContext
     {
-        $pack = $this->createMock(ProtocolPackInterface::class);
-        $pack->method('version')->willReturn(UcpProtocolVersion::V20260825);
-        $pack->method('mapCapabilityName')->willReturnCallback(static fn (UcpCapability $cap): string => $cap->value);
+        if ($pack === null) {
+            $pack = $this->createMock(ProtocolPackInterface::class);
+            $pack->method('version')->willReturn(UcpProtocolVersion::V20260825);
+            $pack->method('mapCapabilityName')->willReturnCallback(static fn (UcpCapability $cap): string => $cap->value);
+        }
 
         return new RequestContext(
             Transport::Rest,

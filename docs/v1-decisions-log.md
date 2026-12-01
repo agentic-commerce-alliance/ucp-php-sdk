@@ -207,6 +207,12 @@ Spec paths below are relative to `packages/core/resources/schema/pinned/<version
 | RB3 | `UcpOperationBus::served()` refuses an operation the request may not run with `404 endpoint_not_found`, and `OperationDispatchStage::resolve()` calls it, so the first stage that resolves the call (idempotency) refuses it before idempotency, negotiation or schema resolution run. That covers an operation from another version, one excluded by `enabledCapabilities`, and an operation name no module registered. | Through the bundle, 2026-04-08 `/locations/search` answered `200 capabilities_incompatible`, because negotiation ran first and found no shared location version. The route does not exist in 2026-04-08 (that release has no `services/common/rest.openapi.json`, and none of its OpenAPI files defines `/locations/*`), so the right answer is the one for any unregistered route. |
 | RB4 | E1 lands here, which R1-b had left out: `DynamicVersionRouteLoader` takes `ProtocolPackRegistry` instead of `RuntimeConfig` and mounts the versioned routes for every registered pack, the container's primary version included. `ProtocolVersionStage` and the discovery, agent-card and embedded controllers already answered `404 endpoint_not_found` for a version the resolved `RuntimeConfig` does not serve, so nothing else changes. The loader is now `@internal`. | Routes from `protocol.enabled_versions` could not follow a per-request resolver, and the profile builder derives every advertised leaf URL from the per-request primary. A resolver choosing a primary other than the container's would have advertised `/.well-known/ucp/<container primary>`, which had no route. As a side effect the container's primary is also reachable at its versioned URLs (`/.well-known/ucp/2026-08-25` serves the same document as `/.well-known/ucp`), which is harmless. |
 
+## R1-c profile document
+
+| # | Decision | Reason |
+|---|---|---|
+| RC1 | `Ap2MandateModule::capabilities()` returns `dev.ucp.common.payment.ap2_mandate` only, and the module checks negotiation under that case alone. The 2026-04-08 pack already maps it to `dev.ucp.shopping.ap2_mandate` in the profile, in negotiation and in the envelope. Supersedes the "declares both" half of X3. | Declaring both put the legacy id into the 2026-08-25 profile, where no release defines it there, and the mapped id twice into the 2026-04-08 profile. `enabledCapabilities` takes the 2026-08-25 id, as it does for every other capability. |
+
 ## Repository cleanup: one schema source, one conformance oracle
 
 | # | Decision | Reason |

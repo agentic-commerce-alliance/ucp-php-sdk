@@ -110,8 +110,9 @@ there is no AP2 module at all.
 The reference implementation is
 [DemoAp2KeysProvider](../examples/merchant-symfony-app/src/Bridge/DemoAp2KeysProvider.php).
 
-The module acts only when `dev.ucp.common.payment.ap2_mandate` (or the 2026-04-08 id
-`dev.ucp.shopping.ap2_mandate`) is negotiated for the request:
+The module declares `dev.ucp.common.payment.ap2_mandate`, which the 2026-04-08 profile publishes as
+`dev.ucp.shopping.ap2_mandate`; each profile carries one of the two. The module acts only when that
+release's id is negotiated for the request:
 
 - **Every checkout response** gets `ap2.merchant_authorization`, a detached JWS over the
   JCS-canonicalised checkout without its `ap2` member, signed with `signingKey()` (`Security\DetachedJwsSigner`).
