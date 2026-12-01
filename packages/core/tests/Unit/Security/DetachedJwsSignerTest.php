@@ -113,6 +113,7 @@ final class DetachedJwsSignerTest extends TestCase
         yield 'header with b64' => [Base64Url::encode('{"alg":"ES256","kid":"k","b64":false}') . '..AAAA', 'extension'];
         yield 'alg none' => [Base64Url::encode('{"alg":"none","kid":"k"}') . '..AAAA', 'not supported'];
         yield 'alg in the wrong case' => [Base64Url::encode('{"alg":"es256","kid":"k"}') . '..AAAA', 'not supported'];
+        yield 'alg as the RFC 9421 identifier' => [Base64Url::encode('{"alg":"ecdsa-p256-sha256","kid":"k"}') . '..AAAA', 'not supported'];
         yield 'signature that is not base64url' => [Base64Url::encode('{"alg":"ES256","kid":"k"}') . '..!!', 'not valid base64url JSON'];
     }
 

@@ -241,6 +241,13 @@ final class SdJwtMandateVerifierTest extends TestCase
         $this->assertRejected('mandate_invalid_signature', 'algorithm is not supported', $this->verify($token));
     }
 
+    public function testTheRfc9421IdentifierIsNotAJwtAlgorithm(): void
+    {
+        $token = $this->build(issuerHeader: ['alg' => 'ecdsa-p256-sha256']);
+
+        $this->assertRejected('mandate_invalid_signature', 'algorithm is not supported', $this->verify($token));
+    }
+
     public function testBuilderBaselineIsAccepted(): void
     {
         $result = $this->verify($this->build());
