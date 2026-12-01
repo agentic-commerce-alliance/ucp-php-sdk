@@ -10,7 +10,7 @@ use Ucp\Sdk\Domain\Security\PublicSigningKey;
 use Ucp\Sdk\Domain\Security\SignatureVerificationResult;
 use Ucp\Sdk\Enum\SignaturePolicy;
 use Ucp\Sdk\Security\Exception\SecurityException;
-use Ucp\Sdk\Security\Exception\SignatureInvalidException;
+use Ucp\Sdk\Security\Exception\SignatureNonceReplayedException;
 use Ucp\Sdk\Service\ClockInterface;
 use Ucp\Sdk\Service\DiagnosticLoggerInterface;
 
@@ -24,7 +24,8 @@ use Ucp\Sdk\Service\DiagnosticLoggerInterface;
  *
  * A replay nonce is consumed only when the signature carries a `nonce` parameter. A signature
  * without one has no value to remember, and inventing a surrogate, such as a hash of the
- * signature bytes, rejected legitimate retries of a request (#220).
+ * signature bytes, rejected legitimate retries of a request (#220). A nonce seen before is
+ * {@see SignatureNonceReplayedException}, answered with 429 so the agent re-signs.
  */
 final readonly class SignatureVerificationService
 {
@@ -93,7 +94,7 @@ final readonly class SignatureVerificationService
         $expiresAt = (new \DateTimeImmutable('@' . ($until + $this->clockSkewSeconds)));
 
         if (! $this->nonces->consume($result->keyUri ?? '', (string) $result->kid, $result->nonce, $expiresAt)) {
-            throw new SignatureInvalidException('The signature nonce was already used.');
+            throw new SignatureNonceReplayedException('The signature nonce was already used; sign the request again with a fresh nonce.');
         }
 
         return new SignatureVerificationResult(

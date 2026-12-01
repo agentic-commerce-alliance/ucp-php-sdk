@@ -73,6 +73,9 @@ Operators should create keys ahead of time and rotate them deliberately.
 ## Replay And Idempotency
 
 - signature replay state is stored separately from idempotency records
+- a replayed signature nonce is re-challenged with `429` `rate_limited`, before idempotency runs; a retry re-signs with a fresh nonce and the same idempotency key, and gets the stored response with `Idempotency-Replay: 1`, signed afresh
+- the idempotency key comes from the `Idempotency-Key` header, else from MCP `meta["idempotency-key"]` or the A2A message's `messageId`; a blank header counts as absent
+- REST requests are fingerprinted by their raw body bytes; A2A and MCP calls by their method and params without the envelope `id` and MCP `meta`, and a replay answers with the retry's JSON-RPC `id`
 - request idempotency is only applied to mutating requests
 - `IdempotencyStage` releases a pending idempotency claim on `5xx`
 - idempotent response bodies are encrypted at rest in the default storage adapter
