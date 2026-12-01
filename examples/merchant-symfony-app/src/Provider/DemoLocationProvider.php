@@ -14,7 +14,7 @@ use Ucp\Sdk\Domain\Capability\LocationSearchResult;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\LocationProviderInterface;
 
-final readonly class DemoLocationProvider implements LocationProviderInterface
+final class DemoLocationProvider implements LocationProviderInterface
 {
     public function search(LocationSearchRequest $request, RequestContext $context): LocationSearchResult
     {

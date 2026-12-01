@@ -38,9 +38,9 @@ final class CoreComposerDependencySurfaceTest extends TestCase
     }
 
     #[Test]
-    public function itRequiresPhp82OrNewer(): void
+    public function itRequiresPhp81OrNewer(): void
     {
-        self::assertSame('^8.2', self::coreRequire()['php']);
+        self::assertSame('^8.1', self::coreRequire()['php']);
     }
 
     /**

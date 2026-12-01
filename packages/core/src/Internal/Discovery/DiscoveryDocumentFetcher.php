@@ -32,19 +32,19 @@ use Ucp\Sdk\Service\DiscoveryHttpResponse;
  *
  * @internal
  */
-final readonly class DiscoveryDocumentFetcher
+final class DiscoveryDocumentFetcher
 {
     private const TIMEOUT_SECONDS = 5;
     private const MAX_BYTES = 1048576;
 
-    private DiscoveryHttpClientInterface $http;
+    private readonly DiscoveryHttpClientInterface $http;
 
     public function __construct(
         ?DiscoveryHttpClientInterface $http,
-        private PlatformProfileCacheRepositoryInterface|AgentKeyDirectoryCacheRepositoryInterface $cache,
-        private DiscoveryBudgetRepositoryInterface $budget,
-        private ClockInterface $clock,
-        private ?\Closure $dnsResolver = null,
+        private readonly PlatformProfileCacheRepositoryInterface|AgentKeyDirectoryCacheRepositoryInterface $cache,
+        private readonly DiscoveryBudgetRepositoryInterface $budget,
+        private readonly ClockInterface $clock,
+        private readonly ?\Closure $dnsResolver = null,
     ) {
         $this->http = $http ?? new StreamDiscoveryHttpClient();
     }

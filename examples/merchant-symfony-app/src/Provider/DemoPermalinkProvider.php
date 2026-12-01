@@ -12,10 +12,10 @@ use Ucp\Sdk\Domain\Common\LineItem;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\PermalinkProviderInterface;
 
-final readonly class DemoPermalinkProvider implements PermalinkProviderInterface
+final class DemoPermalinkProvider implements PermalinkProviderInterface
 {
     public function __construct(
-        private DemoCartProvider $carts,
+        private readonly DemoCartProvider $carts,
     ) {
     }
 

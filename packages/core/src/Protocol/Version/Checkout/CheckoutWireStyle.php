@@ -7,7 +7,7 @@ namespace Ucp\Sdk\Protocol\Version\Checkout;
 /**
  * What differs between the checkout wire shapes of the supported spec versions.
  */
-final readonly class CheckoutWireStyle
+final class CheckoutWireStyle
 {
     /**
      * @param bool $richConsent  `buyer.consent` is a map of reverse-DNS purposes (2026-08-25), not four booleans
@@ -16,10 +16,10 @@ final readonly class CheckoutWireStyle
      * @param bool $splitPayments instruments carry an `amount`
      */
     public function __construct(
-        public bool $richConsent,
-        public bool $actions,
-        public bool $terms,
-        public bool $splitPayments,
+        public readonly bool $richConsent,
+        public readonly bool $actions,
+        public readonly bool $terms,
+        public readonly bool $splitPayments,
     ) {
     }
 

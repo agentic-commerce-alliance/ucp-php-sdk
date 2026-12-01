@@ -31,17 +31,17 @@ use Ucp\Sdk\Service\SchemaValidatorInterface;
  * The body is what `get_order` would return: the pack's order codec encodes it, the shared envelope
  * assembler wraps it, and the pinned schema validates the exact bytes before anything is sent.
  */
-final readonly class DefaultOrderWebhookPublisher implements OrderWebhookPublisherInterface
+final class DefaultOrderWebhookPublisher implements OrderWebhookPublisherInterface
 {
     /**
      * @param iterable<OrderWebhookEnricherInterface> $enrichers
      */
     public function __construct(
-        private ProtocolPackRegistry $packs,
-        private SchemaValidatorInterface $validator,
-        private WebhookDeliverer $deliverer,
-        private EventDispatcherInterface $events = new NullEventDispatcher(),
-        private iterable $enrichers = [],
+        private readonly ProtocolPackRegistry $packs,
+        private readonly SchemaValidatorInterface $validator,
+        private readonly WebhookDeliverer $deliverer,
+        private readonly EventDispatcherInterface $events = new NullEventDispatcher(),
+        private readonly iterable $enrichers = [],
     ) {
     }
 

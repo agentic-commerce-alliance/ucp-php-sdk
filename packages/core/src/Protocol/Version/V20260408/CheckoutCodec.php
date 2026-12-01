@@ -10,7 +10,7 @@ use Ucp\Sdk\Protocol\Version\Checkout\CheckoutWireStyle;
 /**
  * Checkout wire codec of UCP 2026-04-08.
  */
-final readonly class CheckoutCodec extends AbstractCheckoutCodec
+final class CheckoutCodec extends AbstractCheckoutCodec
 {
     public function __construct()
     {

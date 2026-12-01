@@ -21,7 +21,7 @@ use Ucp\Sdk\Service\CapabilityNegotiatorInterface;
  * 3. `requires` does not select versions, it verifies the selected ones: an extension whose
  *    requirements fail is excluded and the pruning runs again.
  */
-final readonly class DefaultCapabilityNegotiator implements CapabilityNegotiatorInterface
+final class DefaultCapabilityNegotiator implements CapabilityNegotiatorInterface
 {
     public function negotiate(BusinessProfile $business, PlatformProfile $platform, array $requirements = []): NegotiationResult
     {

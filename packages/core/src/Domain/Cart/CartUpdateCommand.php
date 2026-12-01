@@ -15,20 +15,20 @@ use Ucp\Sdk\Domain\Common\Signals;
  * parameter and reaches the provider as its own argument. `$bodyId` is the `id` a 2026-04-08
  * body repeats (2026-08-25 omits it); the module rejects a body id that disagrees with the path.
  */
-final readonly class CartUpdateCommand
+final class CartUpdateCommand
 {
     /**
      * @param list<LineItem> $lineItems
      * @param list<string> $discountCodes
      */
     public function __construct(
-        public ?string $bodyId,
-        public array $lineItems,
-        public ?Buyer $buyer = null,
-        public ?Context $context = null,
-        public ?Signals $signals = null,
-        public ?Attribution $attribution = null,
-        public array $discountCodes = [],
+        public readonly ?string $bodyId,
+        public readonly array $lineItems,
+        public readonly ?Buyer $buyer = null,
+        public readonly ?Context $context = null,
+        public readonly ?Signals $signals = null,
+        public readonly ?Attribution $attribution = null,
+        public readonly array $discountCodes = [],
     ) {
         if ($lineItems === []) {
             throw new \InvalidArgumentException('A cart needs at least one line item.');

@@ -16,7 +16,7 @@ use Ucp\Sdk\Provider\PaymentHandlerInterface;
  * Synthetic digital wallet payment handler (`dev.ucp.demo.wallet`) for multi-handler discovery
  * and split-payment testing (#270, #277).
  */
-final readonly class DemoWalletPaymentHandler implements PaymentHandlerInterface
+final class DemoWalletPaymentHandler implements PaymentHandlerInterface
 {
     public const HANDLER_NAME = 'dev.ucp.demo.wallet';
 

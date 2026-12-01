@@ -16,13 +16,13 @@ use Ucp\Sdk\Protocol\Version\Shared\WireInput;
  * Decodes the three checkout request bodies into commands. Members this reader does not model
  * (`fulfillment`, `discounts`, ...) go to `extensions` untouched.
  */
-final readonly class CheckoutRequestReader
+final class CheckoutRequestReader
 {
     private const COMMON = ['id', 'ucp', 'line_items', 'buyer', 'context', 'signals', 'attribution', 'payment'];
 
-    private CheckoutBuyerReader $buyers;
+    private readonly CheckoutBuyerReader $buyers;
 
-    private CheckoutPaymentReader $payments;
+    private readonly CheckoutPaymentReader $payments;
 
     public function __construct(CheckoutWireStyle $style)
     {

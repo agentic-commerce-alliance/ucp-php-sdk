@@ -22,12 +22,12 @@ use Ucp\Sdk\Provider\CatalogProviderInterface;
  * Every operation is a POST: the spec has no catalog GET. A platform integration supplies a
  * `CatalogProviderInterface`; nothing here touches commerce data.
  */
-final readonly class CatalogModule implements CapabilityModuleInterface
+final class CatalogModule implements CapabilityModuleInterface
 {
     private const OBJECT = ['type' => 'object'];
 
     public function __construct(
-        private CatalogProviderInterface $provider,
+        private readonly CatalogProviderInterface $provider,
     ) {
     }
 

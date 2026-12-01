@@ -7,12 +7,12 @@ namespace Ucp\Sdk\Domain\Common;
 /**
  * A labelled URL such as a privacy policy, terms of service or support page.
  */
-final readonly class Link
+final class Link
 {
     public function __construct(
-        public string $type,
-        public string $url,
-        public ?string $title = null,
+        public readonly string $type,
+        public readonly string $url,
+        public readonly ?string $title = null,
     ) {
     }
 }

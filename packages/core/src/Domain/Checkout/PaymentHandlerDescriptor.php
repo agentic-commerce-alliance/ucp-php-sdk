@@ -7,7 +7,7 @@ namespace Ucp\Sdk\Domain\Checkout;
 /**
  * One entry of `ucp.payment_handlers[<name>]` on a response (`payment_handler.json#/$defs/response_schema`).
  */
-final readonly class PaymentHandlerDescriptor
+final class PaymentHandlerDescriptor
 {
     /**
      * @param string                    $name                reverse-DNS name the descriptor is keyed under
@@ -16,13 +16,13 @@ final readonly class PaymentHandlerDescriptor
      * @param list<array<string, mixed>> $availableInstruments
      */
     public function __construct(
-        public string $name,
-        public string $id,
-        public string $version,
-        public ?string $spec = null,
-        public ?string $schema = null,
-        public array $config = [],
-        public array $availableInstruments = [],
+        public readonly string $name,
+        public readonly string $id,
+        public readonly string $version,
+        public readonly ?string $spec = null,
+        public readonly ?string $schema = null,
+        public readonly array $config = [],
+        public readonly array $availableInstruments = [],
     ) {
         if (trim($name) === '' || trim($id) === '') {
             throw new \InvalidArgumentException('A payment handler descriptor needs a name and an id.');

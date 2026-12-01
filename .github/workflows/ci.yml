@@ -13,7 +13,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    # 8.5 is advisory: the published packages declare "php": "^8.2" with no upper bound, so
+    # 8.5 is advisory: the published packages declare "php": "^8.1" with no upper bound, so
     # forward compatibility deserves a real signal, but the dev toolchain is resolved against
     # config.platform.php = 8.2.0 and is not guaranteed to be deprecation-free on 8.5 yet.
     # A regression there should surface here without blocking unrelated pull requests.
@@ -71,6 +71,28 @@ jobs:
         env:
           MUTATION_BASE: origin/${{ github.base_ref }}
         run: docker compose run --rm php sh scripts/run-composer-in-ci.sh mutation:changed
+  # The published packages declare "php": "^8.1" because Shopware 6.5 still runs on 8.1. The
+  # dev toolchain cannot install there (PHPUnit 11, Infection, Roave and composer-require-checker
+  # need 8.2), so this lane swaps in PHPUnit 10.5, drops the rest, and runs the test suite plus
+  # a lint of every published source. v1 once dropped 8.1 on the wrong premise that Symfony 6.4
+  # needs 8.2, and `readonly class` spread through 226 files with no lane to notice.
+  test-php81:
+    name: test (php-8.1)
+    runs-on: ubuntu-latest
+    env:
+      PHP_VERSION: '8.1'
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build PHP 8.1 container
+        run: docker compose build php
+      - name: Resolve the PHP 8.1 toolchain
+        run: docker compose run --rm php sh scripts/prepare-php81-toolchain.sh
+      # The test suite does not load every class, so a file it never touches could still use
+      # 8.2-only syntax unnoticed. Linting each published source closes that gap.
+      - name: Lint published sources on PHP 8.1
+        run: docker compose run --rm php sh -c 'find packages/core/src packages/symfony-bundle/src -name "*.php" -print0 | xargs -0 -n1 php -l > /dev/null'
+      - name: Run tests on PHP 8.1
+        run: docker compose run --rm php vendor/bin/phpunit
   # The additive schema bootstrap and every DBAL repository, run against the databases the SDK
   # claims to support. SQLite alone cannot show a MySQL key-length or a PostgreSQL identifier
   # problem, which is how the host column of #260 got dropped unnoticed.

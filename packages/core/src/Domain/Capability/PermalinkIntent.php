@@ -10,7 +10,7 @@ namespace Ucp\Sdk\Domain\Capability;
  * leading slash (`buyer/email`, `context/postal_code`, `discounts/codes/0`) onto their values,
  * and the provider resolves them against its active schemas.
  */
-final readonly class PermalinkIntent
+final class PermalinkIntent
 {
     /**
      * @param list<PermalinkItem>   $items
@@ -18,9 +18,9 @@ final readonly class PermalinkIntent
      * @param string|null           $continueTo validated root-relative destination preference
      */
     public function __construct(
-        public array $items = [],
-        public array $fields = [],
-        public ?string $continueTo = null,
+        public readonly array $items = [],
+        public readonly array $fields = [],
+        public readonly ?string $continueTo = null,
     ) {
     }
 }

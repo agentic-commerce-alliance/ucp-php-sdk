@@ -14,21 +14,21 @@ use Ucp\Sdk\Domain\Common\JsonObject;
  * `available_instruments`, vendor members) stays in `$members`, so a decoded profile loses
  * nothing a peer published.
  */
-final readonly class ProfileEntity
+final class ProfileEntity
 {
     /**
      * @param list<string>         $extends parent capability names
      * @param array<string, mixed> $members every other member, as published
      */
     public function __construct(
-        public string $name,
-        public string $version,
-        public ?string $id = null,
-        public ?string $spec = null,
-        public ?string $schema = null,
-        public ?JsonObject $config = null,
-        public array $extends = [],
-        public array $members = [],
+        public readonly string $name,
+        public readonly string $version,
+        public readonly ?string $id = null,
+        public readonly ?string $spec = null,
+        public readonly ?string $schema = null,
+        public readonly ?JsonObject $config = null,
+        public readonly array $extends = [],
+        public readonly array $members = [],
     ) {
         if ($name === '' || $version === '') {
             throw new \InvalidArgumentException('A profile entity needs a name and a version.');

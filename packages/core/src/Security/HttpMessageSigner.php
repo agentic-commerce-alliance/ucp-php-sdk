@@ -18,11 +18,11 @@ use Ucp\Sdk\Security\Exception\InvalidKeyMaterialException;
  *
  * @internal
  */
-final readonly class HttpMessageSigner
+final class HttpMessageSigner
 {
     public function __construct(
-        private EcdsaSignatureCodec $signatureCodec = new EcdsaSignatureCodec(),
-        private Ed25519KeyCodec $ed25519Codec = new Ed25519KeyCodec(),
+        private readonly EcdsaSignatureCodec $signatureCodec = new EcdsaSignatureCodec(),
+        private readonly Ed25519KeyCodec $ed25519Codec = new Ed25519KeyCodec(),
     ) {
     }
 

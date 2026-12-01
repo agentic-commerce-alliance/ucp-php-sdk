@@ -14,9 +14,9 @@ use Ucp\Sdk\Service\AgentKeyDirectoryFetcherInterface;
  *
  * @internal
  */
-final readonly class DefaultAgentKeyDirectoryFetcher implements AgentKeyDirectoryFetcherInterface
+final class DefaultAgentKeyDirectoryFetcher implements AgentKeyDirectoryFetcherInterface
 {
-    public function __construct(private DiscoveryDocumentFetcher $documents)
+    public function __construct(private readonly DiscoveryDocumentFetcher $documents)
     {
     }
 

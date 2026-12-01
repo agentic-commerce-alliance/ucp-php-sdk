@@ -18,7 +18,7 @@ use Ucp\Sdk\Security\JwkThumbprint;
  * Open vocabularies are tolerated: a `kty`, `crv` or `alg` this SDK has no implementation for
  * makes {@see self::tryFromJwk()} return null rather than invalidate the set around it.
  */
-final readonly class PublicSigningKey
+final class PublicSigningKey
 {
     private const PRIVATE_JWK_MEMBERS = ['d', 'p', 'q', 'dp', 'dq', 'qi', 'oth', 'k'];
 
@@ -27,13 +27,13 @@ final readonly class PublicSigningKey
      * @param array<string, string> $jwk    the public members as published
      */
     public function __construct(
-        public string $kid,
-        public SignatureAlgorithm $algorithm,
-        public string $publicKeyPem,
-        public string $thumbprint,
-        public string $use = 'sig',
-        public ?array $keyOps = null,
-        public array $jwk = [],
+        public readonly string $kid,
+        public readonly SignatureAlgorithm $algorithm,
+        public readonly string $publicKeyPem,
+        public readonly string $thumbprint,
+        public readonly string $use = 'sig',
+        public readonly ?array $keyOps = null,
+        public readonly array $jwk = [],
     ) {
     }
 

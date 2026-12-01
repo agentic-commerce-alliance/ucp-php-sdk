@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "08f6a26e579c6b00702f4a275d1609bd",
+    "content-hash": "ebeb893a2175464613cccdf1cedc02b6",
     "packages": [
         {
             "name": "doctrine/dbal",
@@ -2948,7 +2948,7 @@
             "dist": {
                 "type": "path",
                 "url": "packages/core",
-                "reference": "a28d63a5a563df64cd7a470b7e1acbd5c9efb280"
+                "reference": "c5cc483d0ae83669180c9c9ab7f8ad013cf77a1c"
             },
             "require": {
                 "ext-filter": "*",
@@ -2956,7 +2956,7 @@
                 "ext-mbstring": "*",
                 "ext-openssl": "*",
                 "ext-sodium": "*",
-                "php": "^8.2"
+                "php": "^8.1"
             },
             "type": "library",
             "autoload": {
@@ -2995,14 +2995,14 @@
             "dist": {
                 "type": "path",
                 "url": "packages/symfony-bundle",
-                "reference": "6e627da9f1e7b6032d72681a124dd08bbe937298"
+                "reference": "4f2c52f43f27945fc409a36126dcaeed6e97a209"
             },
             "require": {
                 "doctrine/dbal": "^3.7 || ^4.0",
                 "ext-ctype": "*",
                 "ext-openssl": "*",
                 "opis/json-schema": "^2.3",
-                "php": "^8.2",
+                "php": "^8.1",
                 "psr/log": "^1.0 || ^2.0 || ^3.0",
                 "symfony/config": "^6.4 || ^7.0",
                 "symfony/console": "^6.4 || ^7.0",
@@ -10381,7 +10381,7 @@
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
-        "php": "^8.2"
+        "php": "^8.1"
     },
     "platform-dev": {},
     "platform-overrides": {

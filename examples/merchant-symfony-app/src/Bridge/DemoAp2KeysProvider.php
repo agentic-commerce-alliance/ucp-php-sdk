@@ -20,11 +20,11 @@ use Ucp\Sdk\Service\SigningKeyManagerInterface;
  * verification keys from the negotiated agent profile so `Ap2MandateModule` can sign
  * `ap2.merchant_authorization` and verify `payment_mandate` tokens.
  */
-final readonly class DemoAp2KeysProvider implements CheckoutAp2KeysInterface
+final class DemoAp2KeysProvider implements CheckoutAp2KeysInterface
 {
     public function __construct(
-        private ManagedSigningKeyRepositoryInterface $keys,
-        private SigningKeyManagerInterface $keyManager,
+        private readonly ManagedSigningKeyRepositoryInterface $keys,
+        private readonly SigningKeyManagerInterface $keyManager,
     ) {
     }
 

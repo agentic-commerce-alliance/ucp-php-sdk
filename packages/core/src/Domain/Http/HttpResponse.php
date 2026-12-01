@@ -12,15 +12,15 @@ namespace Ucp\Sdk\Domain\Http;
  * status, headers and body out at the moment of signing is what makes "the signature covers what
  * was sent" a statement about this value rather than a hope about ordering.
  */
-final readonly class HttpResponse
+final class HttpResponse
 {
     /**
      * @param array<string, string> $headers
      */
     public function __construct(
-        public int $statusCode,
-        public array $headers = [],
-        public string $body = '',
+        public readonly int $statusCode,
+        public readonly array $headers = [],
+        public readonly string $body = '',
     ) {
     }
 }

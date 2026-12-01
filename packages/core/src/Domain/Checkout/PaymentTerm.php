@@ -9,16 +9,16 @@ use Ucp\Sdk\Domain\Common\Description;
 /**
  * A payment term the business offers (`common/types/payment_term.json`).
  */
-final readonly class PaymentTerm
+final class PaymentTerm
 {
     /**
      * @param list<PaymentSchedule> $schedules
      */
     public function __construct(
-        public string $id,
-        public string $title,
-        public array $schedules,
-        public ?Description $description = null,
+        public readonly string $id,
+        public readonly string $title,
+        public readonly array $schedules,
+        public readonly ?Description $description = null,
     ) {
     }
 }

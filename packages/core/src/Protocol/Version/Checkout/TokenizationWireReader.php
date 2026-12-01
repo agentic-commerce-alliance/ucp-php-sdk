@@ -15,7 +15,7 @@ use Ucp\Sdk\Protocol\Version\Shared\WireInput;
  * Both are accepted whichever version was negotiated, since the handler API is versioned by the
  * handler and not by the business profile.
  */
-final readonly class TokenizationWireReader
+final class TokenizationWireReader
 {
     /**
      * @param array<array-key, mixed> $payload

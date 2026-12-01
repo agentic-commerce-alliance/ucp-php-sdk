@@ -34,8 +34,8 @@ existing 0.0.x database.
 
 | Package | 0.0.10 | 1.0.0 |
 |---|---|---|
-| `ucp-php-sdk/core` | `php: ^8.1` | `php: ^8.2`; the required extensions are unchanged |
-| `ucp-php-sdk/symfony-bundle` | `php: ^8.1` | `php: ^8.2`; adds `ext-ctype` and `opis/json-schema: ^2.3` |
+| `ucp-php-sdk/core` | `php: ^8.1` | `php: ^8.1`; the required extensions are unchanged |
+| `ucp-php-sdk/symfony-bundle` | `php: ^8.1` | `php: ^8.1`; adds `ext-ctype` and `opis/json-schema: ^2.3` |
 
 ## Integration Model
 

@@ -8,11 +8,11 @@ namespace Ucp\Sdk\Domain\Checkout;
  * The `ap2` member of a checkout: `merchant_authorization` on responses, `checkout_mandate` on a
  * complete request. Values are compact serialisations kept byte for byte.
  */
-final readonly class Ap2Data
+final class Ap2Data
 {
     public function __construct(
-        public ?string $merchantAuthorization = null,
-        public ?string $checkoutMandate = null,
+        public readonly ?string $merchantAuthorization = null,
+        public readonly ?string $checkoutMandate = null,
     ) {
     }
 }

@@ -21,9 +21,9 @@ use Ucp\Sdk\Protocol\Version\Shared\AbstractCommonCodec;
  * `item.quantity_unit`), so the version codecs pick the flavour and nothing else. Units and unit
  * prices go through the version's common codec, as they do on a cart.
  */
-final readonly class OrderDocumentEncoder
+final class OrderDocumentEncoder
 {
-    public function __construct(private bool $withPolicies, private AbstractCommonCodec $common)
+    public function __construct(private readonly bool $withPolicies, private readonly AbstractCommonCodec $common)
     {
     }
 

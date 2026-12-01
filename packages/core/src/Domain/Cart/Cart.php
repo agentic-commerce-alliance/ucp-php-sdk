@@ -19,7 +19,7 @@ use Ucp\Sdk\Domain\Common\Total;
  * A cart as the business returns it. `$actions` and `$policies` exist from 2026-08-25 on; the
  * 2026-04-08 codec leaves them out.
  */
-final readonly class Cart
+final class Cart
 {
     /**
      * @param list<LineItem> $lineItems
@@ -29,21 +29,21 @@ final readonly class Cart
      * @param list<Policy>   $policies
      */
     public function __construct(
-        public string $id,
-        public array $lineItems,
-        public string $currency,
-        public array $totals,
-        public ?Context $context = null,
-        public ?Signals $signals = null,
-        public ?Attribution $attribution = null,
-        public ?Buyer $buyer = null,
-        public ?Discounts $discounts = null,
-        public ?Actions $actions = null,
-        public array $messages = [],
-        public array $links = [],
-        public array $policies = [],
-        public ?string $continueUrl = null,
-        public ?\DateTimeImmutable $expiresAt = null,
+        public readonly string $id,
+        public readonly array $lineItems,
+        public readonly string $currency,
+        public readonly array $totals,
+        public readonly ?Context $context = null,
+        public readonly ?Signals $signals = null,
+        public readonly ?Attribution $attribution = null,
+        public readonly ?Buyer $buyer = null,
+        public readonly ?Discounts $discounts = null,
+        public readonly ?Actions $actions = null,
+        public readonly array $messages = [],
+        public readonly array $links = [],
+        public readonly array $policies = [],
+        public readonly ?string $continueUrl = null,
+        public readonly ?\DateTimeImmutable $expiresAt = null,
     ) {
         if (trim($id) === '') {
             throw new \InvalidArgumentException('A cart needs an id.');

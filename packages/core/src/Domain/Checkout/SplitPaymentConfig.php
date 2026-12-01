@@ -9,12 +9,12 @@ namespace Ucp\Sdk\Domain\Checkout;
  * (`business_split_payments_config.json`): each entry of `allowedCombinations` is one permitted
  * shape of a split, expressed as instrument groups.
  */
-final readonly class SplitPaymentConfig
+final class SplitPaymentConfig
 {
     /**
      * @param list<list<InstrumentGroup>> $allowedCombinations
      */
-    public function __construct(public array $allowedCombinations)
+    public function __construct(public readonly array $allowedCombinations)
     {
         if ($allowedCombinations === []) {
             throw new \InvalidArgumentException('Split payments need at least one allowed combination.');

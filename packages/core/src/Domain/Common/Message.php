@@ -12,18 +12,18 @@ use Ucp\Sdk\Error\MessageSeverity;
  * Errors need a `$code`, `$content` and `$severity`; warnings need `$code` and `$content` and may
  * carry a `$presentation`, `$imageUrl` and `$url`; infos need only `$content`.
  */
-final readonly class Message
+final class Message
 {
     public function __construct(
-        public MessageType $type,
-        public string $content,
-        public ?string $code = null,
-        public ?string $path = null,
-        public string $contentType = 'plain',
-        public ?MessageSeverity $severity = null,
-        public ?string $presentation = null,
-        public ?string $imageUrl = null,
-        public ?string $url = null,
+        public readonly MessageType $type,
+        public readonly string $content,
+        public readonly ?string $code = null,
+        public readonly ?string $path = null,
+        public readonly string $contentType = 'plain',
+        public readonly ?MessageSeverity $severity = null,
+        public readonly ?string $presentation = null,
+        public readonly ?string $imageUrl = null,
+        public readonly ?string $url = null,
     ) {
         if ($type !== MessageType::Info && $code === null) {
             throw new \InvalidArgumentException('An error or warning message needs a code.');

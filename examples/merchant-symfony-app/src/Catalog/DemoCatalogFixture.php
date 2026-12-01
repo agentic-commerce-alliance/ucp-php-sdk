@@ -32,7 +32,7 @@ use Ucp\Sdk\Domain\Common\UnitPrice;
  * - buyer policies (return & shipping)
  * - deterministic out-of-stock SKU (`sku-out-of-stock`)
  */
-final readonly class DemoCatalogFixture
+final class DemoCatalogFixture
 {
     public const OUT_OF_STOCK_SKU = 'sku-out-of-stock';
 

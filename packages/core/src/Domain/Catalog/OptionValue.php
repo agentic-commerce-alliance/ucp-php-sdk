@@ -7,11 +7,11 @@ namespace Ucp\Sdk\Domain\Catalog;
 /**
  * One value of a product option (the "Red" of "Color").
  */
-final readonly class OptionValue
+final class OptionValue
 {
     public function __construct(
-        public string $label,
-        public ?string $id = null,
+        public readonly string $label,
+        public readonly ?string $id = null,
     ) {
     }
 }

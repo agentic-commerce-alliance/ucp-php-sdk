@@ -11,7 +11,7 @@ use Ucp\Sdk\Enum\OrderLineStatus;
  *
  * All three are integer step counts of the line's `quantity_unit`, or whole items when it has none.
  */
-final readonly class OrderQuantity
+final class OrderQuantity
 {
     private const MAX = 9007199254740991;
 
@@ -21,9 +21,9 @@ final readonly class OrderQuantity
      * @param int      $fulfilled quantity shipped or handed over so far
      */
     public function __construct(
-        public ?int $original,
-        public int $total,
-        public int $fulfilled,
+        public readonly ?int $original,
+        public readonly int $total,
+        public readonly int $fulfilled,
     ) {
         foreach (['original' => $original, 'total' => $total, 'fulfilled' => $fulfilled] as $name => $value) {
             if ($value !== null && ($value < 0 || $value > self::MAX)) {

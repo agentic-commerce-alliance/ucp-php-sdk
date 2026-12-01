@@ -14,11 +14,11 @@ use Ucp\Sdk\Protocol\Version\Shared\WireInput;
  * Reads the request `payment` object. The credential is kept exactly as sent: under AP2 it holds
  * the `payment_mandate` the payment handler verifies.
  */
-final readonly class CheckoutPaymentReader
+final class CheckoutPaymentReader
 {
     private const INSTRUMENT_KEYS = ['id', 'handler_id', 'type', 'credential', 'display', 'billing_address', 'selected', 'amount', 'network'];
 
-    public function __construct(private CheckoutWireStyle $style)
+    public function __construct(private readonly CheckoutWireStyle $style)
     {
     }
 

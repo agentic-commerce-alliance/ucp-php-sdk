@@ -22,7 +22,7 @@ use Ucp\Sdk\Service\ClockInterface;
  *
  * Key binding is required: an SD-JWT without one proves who issued it, not who is presenting it.
  */
-final readonly class SdJwtMandateVerifier
+final class SdJwtMandateVerifier
 {
     private const HASHES = ['sha-256' => 'sha256', 'sha-384' => 'sha384', 'sha-512' => 'sha512'];
 
@@ -30,10 +30,10 @@ final readonly class SdJwtMandateVerifier
      * @param int|null $keyBindingMaxAgeSeconds how old the key binding `iat` may be, null to skip the check
      */
     public function __construct(
-        private ClockInterface $clock,
-        private int $clockSkewSeconds = 60,
-        private ?int $keyBindingMaxAgeSeconds = 300,
-        private HttpMessageSigner $signer = new HttpMessageSigner(),
+        private readonly ClockInterface $clock,
+        private readonly int $clockSkewSeconds = 60,
+        private readonly ?int $keyBindingMaxAgeSeconds = 300,
+        private readonly HttpMessageSigner $signer = new HttpMessageSigner(),
     ) {
     }
 

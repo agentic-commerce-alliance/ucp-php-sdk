@@ -18,7 +18,7 @@ use Ucp\Sdk\Protocol\ProtocolPackInterface;
  * `$attributes` is how stages hand results to later stages and to the response assembler without
  * the context growing a field per stage.
  */
-final readonly class RequestContext
+final class RequestContext
 {
     public const ATTR_NEGOTIATED_CAPABILITIES = 'ucp.negotiated_capabilities';
     public const ATTR_PAYMENT_HANDLERS = 'ucp.payment_handlers';
@@ -40,14 +40,14 @@ final readonly class RequestContext
      * @param array<string, mixed> $attributes
      */
     public function __construct(
-        public Transport $transport,
-        public HttpRequest $request,
-        public RuntimeConfig $config,
-        public string $requestId,
-        public ?UcpProtocolVersion $routeVersion = null,
-        public ?ProtocolPackInterface $pack = null,
-        public ?string $operationName = null,
-        public array $attributes = [],
+        public readonly Transport $transport,
+        public readonly HttpRequest $request,
+        public readonly RuntimeConfig $config,
+        public readonly string $requestId,
+        public readonly ?UcpProtocolVersion $routeVersion = null,
+        public readonly ?ProtocolPackInterface $pack = null,
+        public readonly ?string $operationName = null,
+        public readonly array $attributes = [],
     ) {
     }
 

@@ -26,7 +26,7 @@ use Ucp\Sdk\Kernel\RequestContext;
  * a session method carries no UCP `meta` and is not signed. `tools/call` passes through to the
  * operation stages; any other method is `-32601`.
  */
-final readonly class ReferenceMcpSessionStage implements PipelineStageInterface
+final class ReferenceMcpSessionStage implements PipelineStageInterface
 {
     public const ORDER = StageOrder::PROTOCOL_VERSION + 50;
 
@@ -34,8 +34,8 @@ final readonly class ReferenceMcpSessionStage implements PipelineStageInterface
     private const MCP_PROTOCOL_VERSION = '2025-03-26';
 
     public function __construct(
-        private OperationRegistry $operations,
-        private ToolDescriptorGenerator $tools,
+        private readonly OperationRegistry $operations,
+        private readonly ToolDescriptorGenerator $tools,
     ) {
     }
 

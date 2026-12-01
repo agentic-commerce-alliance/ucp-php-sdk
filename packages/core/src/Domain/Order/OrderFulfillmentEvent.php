@@ -7,20 +7,20 @@ namespace Ucp\Sdk\Domain\Order;
 /**
  * One entry of the append-only shipment log (`fulfillment_event.json`).
  */
-final readonly class OrderFulfillmentEvent
+final class OrderFulfillmentEvent
 {
     /**
      * @param list<OrderLineQuantity> $lineItems
      * @param string                  $occurredAt RFC 3339 date-time
      */
     public function __construct(
-        public string $id,
-        public string $occurredAt,
-        public string $type,
-        public array $lineItems,
-        public ?string $trackingNumber = null,
-        public ?string $trackingUrl = null,
-        public ?string $carrier = null,
+        public readonly string $id,
+        public readonly string $occurredAt,
+        public readonly string $type,
+        public readonly array $lineItems,
+        public readonly ?string $trackingNumber = null,
+        public readonly ?string $trackingUrl = null,
+        public readonly ?string $carrier = null,
     ) {
     }
 }

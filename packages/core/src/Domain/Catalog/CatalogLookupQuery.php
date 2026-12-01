@@ -12,17 +12,17 @@ use Ucp\Sdk\Domain\Common\Signals;
  * `lookup_catalog`: fetch products or variants by identifier. An id may name a product or a
  * variant; each returned variant says which id it answers (`InputCorrelation`).
  */
-final readonly class CatalogLookupQuery
+final class CatalogLookupQuery
 {
     /**
      * @param list<string> $ids
      */
     public function __construct(
-        public array $ids,
-        public ?SearchFilters $filters = null,
-        public ?Context $context = null,
-        public ?Signals $signals = null,
-        public ?Attribution $attribution = null,
+        public readonly array $ids,
+        public readonly ?SearchFilters $filters = null,
+        public readonly ?Context $context = null,
+        public readonly ?Signals $signals = null,
+        public readonly ?Attribution $attribution = null,
     ) {
         if ($ids === []) {
             throw new \InvalidArgumentException('A lookup needs at least one id.');

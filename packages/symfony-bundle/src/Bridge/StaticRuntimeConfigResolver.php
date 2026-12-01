@@ -16,12 +16,12 @@ use Ucp\Sdk\Service\RuntimeConfigResolverInterface;
  * When `$deriveBaseUriFromRequest` is true, derives `protocol.baseUri` from the incoming public
  * request's scheme and authority via {@see PublicRequestUriResolverInterface}.
  */
-final readonly class StaticRuntimeConfigResolver implements RuntimeConfigResolverInterface
+final class StaticRuntimeConfigResolver implements RuntimeConfigResolverInterface
 {
     public function __construct(
-        private RuntimeConfig $config,
-        private PublicRequestUriResolverInterface $uriResolver,
-        private bool $deriveBaseUriFromRequest = false,
+        private readonly RuntimeConfig $config,
+        private readonly PublicRequestUriResolverInterface $uriResolver,
+        private readonly bool $deriveBaseUriFromRequest = false,
     ) {
     }
 

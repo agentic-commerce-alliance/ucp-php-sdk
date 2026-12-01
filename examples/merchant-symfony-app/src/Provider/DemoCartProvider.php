@@ -26,12 +26,12 @@ use Ucp\Sdk\Error\ResourceNotFoundException;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\CartProviderInterface;
 
-final readonly class DemoCartProvider implements CartProviderInterface
+final class DemoCartProvider implements CartProviderInterface
 {
     public function __construct(
-        private MerchantStateStore $store,
-        private DemoCatalogFixture $catalog,
-        private DemoDiscountProvider $discounts,
+        private readonly MerchantStateStore $store,
+        private readonly DemoCatalogFixture $catalog,
+        private readonly DemoDiscountProvider $discounts,
     ) {
     }
 

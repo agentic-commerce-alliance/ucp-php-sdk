@@ -12,13 +12,13 @@ use Ucp\Sdk\Protocol\Version\Shared\AbstractCommonCodec;
  * Encodes a `Checkout` as the response body without its `ucp` envelope. Line items, totals, links
  * and messages are the common types and go through the version's common codec, as they do on a cart.
  */
-final readonly class CheckoutResponseWriter
+final class CheckoutResponseWriter
 {
-    private CheckoutBuyerWriter $buyers;
+    private readonly CheckoutBuyerWriter $buyers;
 
-    private CheckoutPaymentWriter $payments;
+    private readonly CheckoutPaymentWriter $payments;
 
-    public function __construct(private CheckoutWireStyle $style, private AbstractCommonCodec $common)
+    public function __construct(private readonly CheckoutWireStyle $style, private readonly AbstractCommonCodec $common)
     {
         $this->buyers = new CheckoutBuyerWriter($style);
         $this->payments = new CheckoutPaymentWriter($style);

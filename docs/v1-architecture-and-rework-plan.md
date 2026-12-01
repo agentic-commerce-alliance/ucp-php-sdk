@@ -76,6 +76,8 @@ Because `v1.0.0` is our first major release, **we are free to redesign these six
 
 **PHP Baseline:** Raise minimum PHP from `^8.1` to **`^8.2`** (Shopware 6.6/6.7 and Symfony 6.4/7.x all require PHP ≥ 8.2; PHP 8.1 is EOL). This enables `readonly class`, DNF types, and drops the separate PHP 8.1 lint-only CI job.
 
+> Reversed by PV1 in [v1-decisions-log.md](v1-decisions-log.md): the floor stays `^8.1`. Symfony 6.4 requires PHP 8.1, not 8.2, and Shopware 6.5.8.19 still allows 8.1.
+
 **Package Split (still 2 primary installable packages + 1 optional standalone schema bridge):**
 
 | Package | Runtime Dependencies | Purpose |

@@ -8,14 +8,14 @@ namespace Ucp\Sdk\Domain\Negotiation;
  * The `requires` object an extension schema declares. It does not select versions; it verifies
  * the versions already selected (spec "Version Requirements").
  */
-final readonly class VersionRequirements
+final class VersionRequirements
 {
     /**
      * @param array<string, VersionConstraint> $capabilities constraint per named capability
      */
     public function __construct(
-        public ?VersionConstraint $protocol = null,
-        public array $capabilities = [],
+        public readonly ?VersionConstraint $protocol = null,
+        public readonly array $capabilities = [],
     ) {
     }
 }

@@ -14,7 +14,7 @@ use Ucp\Sdk\Protocol\Version\AbstractProtocolPack;
  * Complete UCP 2026-04-08 (N-1) protocol pack: spec metadata, profile codec, composite wire
  * codecs, legacy AP2 capability spelling, and pinned Draft 2020-12 schema references.
  */
-final readonly class ProtocolPack extends AbstractProtocolPack
+final class ProtocolPack extends AbstractProtocolPack
 {
     private const REQUEST_SCHEMAS = [
         'search_catalog' => 'shopping/catalog_search.json#/$defs/search_request',

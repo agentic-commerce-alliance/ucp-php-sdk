@@ -10,18 +10,18 @@ namespace Ucp\Sdk\Config;
  * `$tenantId` scopes stored state when one installation serves several businesses; null is the
  * single-tenant default.
  */
-final readonly class RuntimeConfig
+final class RuntimeConfig
 {
     public function __construct(
-        public ProtocolConfig $protocol,
-        public SecurityConfig $security,
-        public TransportConfig $transport,
-        public DiscoveryConfig $discovery = new DiscoveryConfig(),
-        public IdempotencyConfig $idempotency = new IdempotencyConfig(),
-        public WebhookConfig $webhooks = new WebhookConfig(),
-        public SigningKeyConfig $signingKeys = new SigningKeyConfig(),
-        public OAuthConfig $oauth = new OAuthConfig(),
-        public ?string $tenantId = null,
+        public readonly ProtocolConfig $protocol,
+        public readonly SecurityConfig $security,
+        public readonly TransportConfig $transport,
+        public readonly DiscoveryConfig $discovery = new DiscoveryConfig(),
+        public readonly IdempotencyConfig $idempotency = new IdempotencyConfig(),
+        public readonly WebhookConfig $webhooks = new WebhookConfig(),
+        public readonly SigningKeyConfig $signingKeys = new SigningKeyConfig(),
+        public readonly OAuthConfig $oauth = new OAuthConfig(),
+        public readonly ?string $tenantId = null,
     ) {
         if ($tenantId !== null && trim($tenantId) === '') {
             throw new \InvalidArgumentException('RuntimeConfig::$tenantId must be null or a non-empty string.');

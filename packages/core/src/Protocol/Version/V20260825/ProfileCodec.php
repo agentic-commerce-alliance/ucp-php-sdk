@@ -11,9 +11,9 @@ use Ucp\Sdk\Protocol\ProfileWireCodecInterface;
  * Profile documents of UCP 2026-08-25: keys under `keys`, and every entity `schema` URL bound to
  * the entity's namespace (overview, "Namespace Governance").
  */
-final readonly class ProfileCodec implements ProfileWireCodecInterface
+final class ProfileCodec implements ProfileWireCodecInterface
 {
-    private ProfileDocumentCodec $codec;
+    private readonly ProfileDocumentCodec $codec;
 
     public function __construct()
     {

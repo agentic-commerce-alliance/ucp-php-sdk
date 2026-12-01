@@ -7,9 +7,9 @@ namespace Ucp\Sdk\Domain\Negotiation;
 /**
  * An inclusive `min`, and optional inclusive `max`, over dated versions (`ucp.json#/$defs/version_constraint`).
  */
-final readonly class VersionConstraint
+final class VersionConstraint
 {
-    public function __construct(public string $min, public ?string $max = null)
+    public function __construct(public readonly string $min, public readonly ?string $max = null)
     {
         foreach (array_filter([$min, $max]) as $version) {
             if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $version) !== 1) {

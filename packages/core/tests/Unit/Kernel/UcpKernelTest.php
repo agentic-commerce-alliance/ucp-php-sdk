@@ -209,7 +209,9 @@ final class UcpKernelTest extends TestCase
     #[Test]
     public function itRendersAnUnexpectedFailureAsAnInternalErrorAndLogsTheCause(): void
     {
-        $this->extraStages[] = $this->stage(750, static fn (RequestContext $context, $next): never => throw new \RuntimeException('database exploded'));
+        $this->extraStages[] = $this->stage(750, static function (RequestContext $context, $next): never {
+            throw new \RuntimeException('database exploded');
+        });
         $this->logger->expects(self::once())->method('log')->with('error');
 
         $response = $this->handle('GET', '/ucp/v1/gift-wraps/1');
@@ -235,7 +237,9 @@ final class UcpKernelTest extends TestCase
     public function itRendersABusinessOutcomeThrownByAStageAsAnAgentMessageOnA2a(): void
     {
         $this->config = RuntimeConfig::builder(self::BASE)->withTransport(new TransportConfig([Transport::A2a]))->build();
-        $this->extraStages[] = $this->stage(650, static fn (RequestContext $context, $next): never => throw new ResourceNotFoundException(ProtocolErrorCode::NotFound, 'gone'));
+        $this->extraStages[] = $this->stage(650, static function (RequestContext $context, $next): never {
+            throw new ResourceNotFoundException(ProtocolErrorCode::NotFound, 'gone');
+        });
 
         $response = $this->handle('POST', '/a2a', self::a2aMessage(9, 'get_gift_wrap'), transport: Transport::A2a);
         $body = WireJson::object($response->response->body);
@@ -251,7 +255,9 @@ final class UcpKernelTest extends TestCase
     public function itRendersABusinessOutcomeThrownByAStageAsAFailedToolResultOnMcp(): void
     {
         $this->config = RuntimeConfig::builder(self::BASE)->withTransport(new TransportConfig([Transport::Mcp], [Transport::Mcp->value => self::BASE . '/mcp']))->build();
-        $this->extraStages[] = $this->stage(650, static fn (RequestContext $context, $next): never => throw new ResourceNotFoundException(ProtocolErrorCode::NotFound, 'gone'));
+        $this->extraStages[] = $this->stage(650, static function (RequestContext $context, $next): never {
+            throw new ResourceNotFoundException(ProtocolErrorCode::NotFound, 'gone');
+        });
 
         $response = $this->handle('POST', '/mcp', '{"jsonrpc":"2.0","id":"call-1","method":"tools/call","params":{"name":"get_gift_wrap","arguments":{"meta":{},"id":"w-1"}}}', transport: Transport::Mcp);
         $body = WireJson::object($response->response->body);
@@ -299,7 +305,9 @@ final class UcpKernelTest extends TestCase
     public function itAnswersAnA2aMessageWithoutAnActionBeforeTheStagesThatNeedAnOperation(): void
     {
         $this->config = RuntimeConfig::builder(self::BASE)->withTransport(new TransportConfig([Transport::A2a]))->build();
-        $this->extraStages[] = $this->stage(650, static fn (RequestContext $context, $next): never => self::fail('No operation, so no stage after resolution runs.'));
+        $this->extraStages[] = $this->stage(650, static function (RequestContext $context, $next): never {
+            self::fail('No operation, so no stage after resolution runs.');
+        });
         $body = '{"jsonrpc":"2.0","id":3,"method":"message/send","params":{"message":{"role":"user","kind":"message","messageId":"m-1","parts":[{"kind":"text","text":"Hello?"}]}}}';
 
         $response = $this->handle('POST', '/a2a', $body, transport: Transport::A2a);
@@ -312,7 +320,9 @@ final class UcpKernelTest extends TestCase
     #[Test]
     public function itRendersABusinessOutcomeThrownByAStageAsTheRestBody(): void
     {
-        $this->extraStages[] = $this->stage(650, static fn (RequestContext $context, $next): never => throw new ResourceNotFoundException(ProtocolErrorCode::NotFound, 'gone'));
+        $this->extraStages[] = $this->stage(650, static function (RequestContext $context, $next): never {
+            throw new ResourceNotFoundException(ProtocolErrorCode::NotFound, 'gone');
+        });
 
         $response = $this->handle('GET', '/ucp/v1/gift-wraps/1');
 
@@ -324,7 +334,9 @@ final class UcpKernelTest extends TestCase
     public function itRendersABusinessOutcomeAsTheRestBodyWhenNoBindingServesTheTransport(): void
     {
         $this->withDefaultStages = false;
-        $this->extraStages[] = $this->stage(150, static fn (RequestContext $context, $next): never => throw new ResourceNotFoundException(ProtocolErrorCode::NotFound, 'gone'));
+        $this->extraStages[] = $this->stage(150, static function (RequestContext $context, $next): never {
+            throw new ResourceNotFoundException(ProtocolErrorCode::NotFound, 'gone');
+        });
 
         $response = $this->handle('GET', '/ucp/v1/gift-wraps/1');
 
@@ -337,7 +349,9 @@ final class UcpKernelTest extends TestCase
     public function itRendersABusinessOutcomeAsAJsonRpcResultWhenNoBindingServesTheTransport(): void
     {
         $this->withDefaultStages = false;
-        $this->extraStages[] = $this->stage(150, static fn (RequestContext $context, $next): never => throw new ResourceNotFoundException(ProtocolErrorCode::NotFound, 'gone'));
+        $this->extraStages[] = $this->stage(150, static function (RequestContext $context, $next): never {
+            throw new ResourceNotFoundException(ProtocolErrorCode::NotFound, 'gone');
+        });
 
         $response = $this->handle('POST', '/a2a', '{}', transport: Transport::A2a);
         $body = WireJson::object($response->response->body);

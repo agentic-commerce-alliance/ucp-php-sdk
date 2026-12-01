@@ -10,7 +10,7 @@ use Ucp\Sdk\Enum\OrderAdjustmentStatus;
 /**
  * A post-order event that exists apart from fulfillment: refund, return, credit, cancellation.
  */
-final readonly class OrderAdjustment
+final class OrderAdjustment
 {
     /**
      * @param string                  $occurredAt RFC 3339 date-time
@@ -18,12 +18,12 @@ final readonly class OrderAdjustment
      * @param list<Total>        $totals
      */
     public function __construct(
-        public string $id,
-        public string $type,
-        public string $occurredAt,
-        public OrderAdjustmentStatus $status,
-        public array $lineItems = [],
-        public array $totals = [],
+        public readonly string $id,
+        public readonly string $type,
+        public readonly string $occurredAt,
+        public readonly OrderAdjustmentStatus $status,
+        public readonly array $lineItems = [],
+        public readonly array $totals = [],
     ) {
     }
 }

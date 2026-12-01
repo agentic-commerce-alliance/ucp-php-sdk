@@ -23,7 +23,7 @@ use Ucp\Sdk\Service\SchemaValidatorInterface;
  *
  * @internal
  */
-final readonly class DefaultAgentProfileFetcher implements AgentProfileFetcherInterface
+final class DefaultAgentProfileFetcher implements AgentProfileFetcherInterface
 {
     /**
      * The nesting limit {@see DiscoveryDocumentFetcher} enforces on the body. Both decodes here use
@@ -32,8 +32,8 @@ final readonly class DefaultAgentProfileFetcher implements AgentProfileFetcherIn
     private const MAX_JSON_DEPTH = 64;
 
     public function __construct(
-        private DiscoveryDocumentFetcher $documents,
-        private ?SchemaValidatorInterface $schemaValidator = null,
+        private readonly DiscoveryDocumentFetcher $documents,
+        private readonly ?SchemaValidatorInterface $schemaValidator = null,
     ) {
     }
 

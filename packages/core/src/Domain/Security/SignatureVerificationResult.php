@@ -9,22 +9,22 @@ use Ucp\Sdk\Enum\SignatureAlgorithm;
 /**
  * The outcome of verifying a request signature.
  */
-final readonly class SignatureVerificationResult
+final class SignatureVerificationResult
 {
     public function __construct(
-        public bool $verified,
-        public ?string $kid = null,
-        public ?SignatureAlgorithm $algorithm = null,
-        public ?string $label = null,
-        public ?string $tag = null,
-        public ?string $keyUri = null,
-        public ?int $created = null,
-        public ?int $expires = null,
-        public ?string $nonce = null,
-        public bool $contentDigestVerified = false,
-        public bool $replayChecked = false,
-        public ?string $failureCode = null,
-        public ?string $failureReason = null,
+        public readonly bool $verified,
+        public readonly ?string $kid = null,
+        public readonly ?SignatureAlgorithm $algorithm = null,
+        public readonly ?string $label = null,
+        public readonly ?string $tag = null,
+        public readonly ?string $keyUri = null,
+        public readonly ?int $created = null,
+        public readonly ?int $expires = null,
+        public readonly ?string $nonce = null,
+        public readonly bool $contentDigestVerified = false,
+        public readonly bool $replayChecked = false,
+        public readonly ?string $failureCode = null,
+        public readonly ?string $failureReason = null,
     ) {
     }
 }

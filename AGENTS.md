@@ -160,10 +160,10 @@ use Ucp\Sdk\Error\ResourceNotFoundException;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\CatalogProviderInterface;
 
-final readonly class PlatformCatalogProvider implements CatalogProviderInterface
+final class PlatformCatalogProvider implements CatalogProviderInterface
 {
     public function __construct(
-        private PlatformProductGateway $products,
+        private readonly PlatformProductGateway $products,
     ) {
     }
 
@@ -212,7 +212,7 @@ use Ucp\Sdk\Enum\SignaturePolicy;
 use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Service\RuntimeConfigResolverInterface;
 
-final readonly class HostRuntimeConfigResolver implements RuntimeConfigResolverInterface
+final class HostRuntimeConfigResolver implements RuntimeConfigResolverInterface
 {
     public function resolve(HttpRequest $request): RuntimeConfig
     {

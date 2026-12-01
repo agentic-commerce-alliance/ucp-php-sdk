@@ -11,16 +11,16 @@ namespace Ucp\Sdk\Error;
  * `error`. `$httpStatus` is 200 for them. `$retryAfterSeconds` is set for refusals the caller may
  * repeat (`Retry-After` on REST, `error.data.retry_after` on JSON-RPC).
  */
-final readonly class ProtocolErrorDescriptor
+final class ProtocolErrorDescriptor
 {
     public function __construct(
-        public string $ucpCode,
-        public int $httpStatus,
-        public ?int $jsonRpcCode,
-        public MessageSeverity $severity,
-        public bool $isBusinessOutcome,
-        public string $defaultContent,
-        public ?int $retryAfterSeconds = null,
+        public readonly string $ucpCode,
+        public readonly int $httpStatus,
+        public readonly ?int $jsonRpcCode,
+        public readonly MessageSeverity $severity,
+        public readonly bool $isBusinessOutcome,
+        public readonly string $defaultContent,
+        public readonly ?int $retryAfterSeconds = null,
     ) {
         if ($httpStatus < 100 || $httpStatus > 599) {
             throw new \InvalidArgumentException(sprintf('"%d" is not an HTTP status.', $httpStatus));

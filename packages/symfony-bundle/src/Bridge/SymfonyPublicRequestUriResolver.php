@@ -18,10 +18,10 @@ use Ucp\Sdk\Service\PublicRequestUriResolverInterface;
  * resolver reads no forwarded header itself; it only adds the path of the configured
  * `RuntimeConfig::$protocol->baseUri` when the request path lacks it (#213).
  */
-final readonly class SymfonyPublicRequestUriResolver implements PublicRequestUriResolverInterface
+final class SymfonyPublicRequestUriResolver implements PublicRequestUriResolverInterface
 {
     public function __construct(
-        private ?RuntimeConfig $config = null,
+        private readonly ?RuntimeConfig $config = null,
     ) {
     }
 

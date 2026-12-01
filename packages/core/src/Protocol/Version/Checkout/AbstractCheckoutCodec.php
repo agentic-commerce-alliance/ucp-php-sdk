@@ -18,11 +18,11 @@ use Ucp\Sdk\Protocol\WireEncoderInterface;
  * `get_checkout` and `cancel_checkout` have no request body: they decode to an empty object and
  * the module reads the id from the call.
  */
-abstract readonly class AbstractCheckoutCodec implements WireDecoderInterface, WireEncoderInterface
+abstract class AbstractCheckoutCodec implements WireDecoderInterface, WireEncoderInterface
 {
-    private CheckoutRequestReader $reader;
+    private readonly CheckoutRequestReader $reader;
 
-    private CheckoutResponseWriter $writer;
+    private readonly CheckoutResponseWriter $writer;
 
     public function __construct(CheckoutWireStyle $style, AbstractCommonCodec $common)
     {

@@ -10,9 +10,9 @@ use Ucp\Sdk\Service\EventDispatcherInterface;
 /**
  * Adapts Symfony's event dispatcher to the SDK's {@see EventDispatcherInterface}.
  */
-final readonly class SymfonyEventDispatcherBridge implements EventDispatcherInterface
+final class SymfonyEventDispatcherBridge implements EventDispatcherInterface
 {
-    public function __construct(private ?SymfonyEventDispatcherInterface $dispatcher = null)
+    public function __construct(private readonly ?SymfonyEventDispatcherInterface $dispatcher = null)
     {
     }
 

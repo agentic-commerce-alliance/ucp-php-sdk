@@ -7,11 +7,11 @@ namespace Ucp\Sdk\Domain\Common;
 /**
  * A breakdown line inside a `Total`, for example one tax rate inside the tax total.
  */
-final readonly class TotalLine
+final class TotalLine
 {
     public function __construct(
-        public string $displayText,
-        public int $amount,
+        public readonly string $displayText,
+        public readonly int $amount,
     ) {
     }
 }

@@ -14,12 +14,12 @@ use Ucp\Sdk\Kernel\RequestContext;
  * A set a stage put on the request context (`RequestContext::ATTR_PAYMENT_HANDLERS`) wins, and the
  * catalog is then not asked.
  */
-final readonly class PaymentHandlerCatalog implements PaymentHandlerSourceInterface
+final class PaymentHandlerCatalog implements PaymentHandlerSourceInterface
 {
     /**
      * @param iterable<PaymentHandlerInterface> $handlers
      */
-    public function __construct(private iterable $handlers)
+    public function __construct(private readonly iterable $handlers)
     {
     }
 

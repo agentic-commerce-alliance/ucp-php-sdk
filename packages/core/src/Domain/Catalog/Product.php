@@ -16,11 +16,11 @@ use Ucp\Sdk\Domain\Common\Money;
  * maximum and never a single price repeated twice. `$listPriceRange` is the same over the
  * variants that carry a list price, and null when none does.
  */
-final readonly class Product
+final class Product
 {
-    public PriceRange $priceRange;
+    public readonly PriceRange $priceRange;
 
-    public ?PriceRange $listPriceRange;
+    public readonly ?PriceRange $listPriceRange;
 
     /**
      * @param list<ProductVariant> $variants
@@ -31,18 +31,18 @@ final readonly class Product
      * @param array<string, mixed>           $metadata
      */
     public function __construct(
-        public string $id,
-        public string $title,
-        public Description $description,
-        public array $variants,
-        public ?string $handle = null,
-        public ?string $url = null,
-        public array $categories = [],
-        public array $media = [],
-        public array $options = [],
-        public ?Rating $rating = null,
-        public array $tags = [],
-        public array $metadata = [],
+        public readonly string $id,
+        public readonly string $title,
+        public readonly Description $description,
+        public readonly array $variants,
+        public readonly ?string $handle = null,
+        public readonly ?string $url = null,
+        public readonly array $categories = [],
+        public readonly array $media = [],
+        public readonly array $options = [],
+        public readonly ?Rating $rating = null,
+        public readonly array $tags = [],
+        public readonly array $metadata = [],
     ) {
         if (trim($id) === '') {
             throw new \InvalidArgumentException('A product needs an id.');

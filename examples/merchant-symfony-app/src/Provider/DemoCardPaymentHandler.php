@@ -20,7 +20,7 @@ use Ucp\Sdk\Provider\PaymentHandlerInterface;
  * - 3DS2 challenge trigger via `actions[]` when credential token contains `3ds2` (#275)
  * - Deterministic decline when credential token contains `decline`
  */
-final readonly class DemoCardPaymentHandler implements PaymentHandlerInterface
+final class DemoCardPaymentHandler implements PaymentHandlerInterface
 {
     public const HANDLER_NAME = 'dev.ucp.demo.card';
 

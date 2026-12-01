@@ -22,10 +22,10 @@ use Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge;
  * A2A. The MCP session methods, `initialize`, `tools/list` and notifications, belong to the host's
  * MCP server; {@see ReferenceMcpSessionStage} answers them here in its place.
  */
-final readonly class ReferenceMcpController
+final class ReferenceMcpController
 {
     public function __construct(
-        private UcpKernel $kernel,
+        private readonly UcpKernel $kernel,
     ) {
     }
 

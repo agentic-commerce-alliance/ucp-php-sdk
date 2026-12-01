@@ -17,11 +17,11 @@ use Ucp\Sdk\Enum\SignatureAlgorithm;
  * `header..signature`. The header is part of the signing input so that an attacker cannot swap
  * `alg` without invalidating the signature.
  */
-final readonly class DetachedJwsSigner
+final class DetachedJwsSigner
 {
     public function __construct(
-        private JcsCanonicalizer $jcs = new JcsCanonicalizer(),
-        private HttpMessageSigner $signer = new HttpMessageSigner(),
+        private readonly JcsCanonicalizer $jcs = new JcsCanonicalizer(),
+        private readonly HttpMessageSigner $signer = new HttpMessageSigner(),
     ) {
     }
 

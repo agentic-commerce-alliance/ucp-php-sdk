@@ -21,10 +21,10 @@ use Ucp\Sdk\Error\ResourceNotFoundException;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\CatalogProviderInterface;
 
-final readonly class DemoCatalogProvider implements CatalogProviderInterface
+final class DemoCatalogProvider implements CatalogProviderInterface
 {
     public function __construct(
-        private DemoCatalogFixture $fixture,
+        private readonly DemoCatalogFixture $fixture,
     ) {
     }
 

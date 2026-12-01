@@ -9,13 +9,13 @@ use Ucp\Sdk\Enum\VersionNegotiationOutcome;
 /**
  * A request named a protocol version and the SDK accepted or refused it.
  */
-final readonly class VersionNegotiationObservedEvent
+final class VersionNegotiationObservedEvent
 {
     public function __construct(
-        public string $requestedVersion,
-        public string $servedVersion,
-        public VersionNegotiationOutcome $outcome,
-        public string $requestId,
+        public readonly string $requestedVersion,
+        public readonly string $servedVersion,
+        public readonly VersionNegotiationOutcome $outcome,
+        public readonly string $requestId,
     ) {
     }
 }

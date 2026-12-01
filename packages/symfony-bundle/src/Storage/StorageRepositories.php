@@ -17,16 +17,16 @@ use Ucp\Sdk\Repository\SignatureNonceRepositoryInterface;
  *
  * @internal
  */
-final readonly class StorageRepositories
+final class StorageRepositories
 {
     public function __construct(
-        public OAuthStateRepositoryInterface $oauthStates,
-        public IdempotencyRepositoryInterface $idempotency,
-        public PlatformProfileCacheRepositoryInterface $platformProfiles,
-        public AgentKeyDirectoryCacheRepositoryInterface $agentKeyDirectories,
-        public SignatureNonceRepositoryInterface $signatureNonces,
-        public ManagedSigningKeyRepositoryInterface $signingKeys,
-        public DiscoveryBudgetRepositoryInterface $discoveryBudget,
+        public readonly OAuthStateRepositoryInterface $oauthStates,
+        public readonly IdempotencyRepositoryInterface $idempotency,
+        public readonly PlatformProfileCacheRepositoryInterface $platformProfiles,
+        public readonly AgentKeyDirectoryCacheRepositoryInterface $agentKeyDirectories,
+        public readonly SignatureNonceRepositoryInterface $signatureNonces,
+        public readonly ManagedSigningKeyRepositoryInterface $signingKeys,
+        public readonly DiscoveryBudgetRepositoryInterface $discoveryBudget,
     ) {
     }
 }

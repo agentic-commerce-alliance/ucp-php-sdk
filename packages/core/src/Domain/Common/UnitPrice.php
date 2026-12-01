@@ -9,12 +9,12 @@ namespace Ucp\Sdk\Domain\Common;
  * packs of different sizes. `$price` is the price of `$measure`; `$reference` is the size it is
  * quoted against.
  */
-final readonly class UnitPrice
+final class UnitPrice
 {
     public function __construct(
-        public Money $price,
-        public Measure $measure,
-        public Measure $reference,
+        public readonly Money $price,
+        public readonly Measure $measure,
+        public readonly Measure $reference,
     ) {
     }
 }

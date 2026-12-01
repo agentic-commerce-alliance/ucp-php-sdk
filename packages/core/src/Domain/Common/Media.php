@@ -10,21 +10,21 @@ namespace Ucp\Sdk\Domain\Common;
  * `$type` is open (`image`, `video`, `external_video`, `model_3d`, or a value a later spec adds);
  * `$duration` is in seconds.
  */
-final readonly class Media
+final class Media
 {
     /**
      * @param list<MediaSource> $sources
      */
     public function __construct(
-        public string $type,
-        public string $url,
-        public ?string $altText = null,
-        public ?string $name = null,
-        public ?int $width = null,
-        public ?int $height = null,
-        public ?int $duration = null,
-        public ?MediaPreview $preview = null,
-        public array $sources = [],
+        public readonly string $type,
+        public readonly string $url,
+        public readonly ?string $altText = null,
+        public readonly ?string $name = null,
+        public readonly ?int $width = null,
+        public readonly ?int $height = null,
+        public readonly ?int $duration = null,
+        public readonly ?MediaPreview $preview = null,
+        public readonly array $sources = [],
     ) {
     }
 }

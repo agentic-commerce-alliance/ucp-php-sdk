@@ -18,14 +18,14 @@ use Ucp\Sdk\Protocol\WireEncoderInterface;
  *
  * @internal
  */
-abstract readonly class AbstractProtocolPack implements ProtocolPackInterface
+abstract class AbstractProtocolPack implements ProtocolPackInterface
 {
     public function __construct(
-        private ProtocolSpecMetadata $spec,
-        private ProfileWireCodecInterface $profileCodec,
-        private WireDecoderInterface $decoder,
-        private WireEncoderInterface $encoder,
-        private string $schemaRoot,
+        private readonly ProtocolSpecMetadata $spec,
+        private readonly ProfileWireCodecInterface $profileCodec,
+        private readonly WireDecoderInterface $decoder,
+        private readonly WireEncoderInterface $encoder,
+        private readonly string $schemaRoot,
     ) {
     }
 

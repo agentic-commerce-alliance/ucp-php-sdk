@@ -11,12 +11,12 @@ use Ucp\Sdk\Internal\Config\ConfigAssert;
 /**
  * Which transports answer. REST is the baseline; the others are opt-in.
  */
-final readonly class TransportConfig
+final class TransportConfig
 {
     /**
      * @var list<Transport>
      */
-    public array $enabled;
+    public readonly array $enabled;
 
     /**
      * @param list<Transport>                       $enabled
@@ -27,9 +27,9 @@ final readonly class TransportConfig
      */
     public function __construct(
         array $enabled = [Transport::Rest],
-        public array $endpoints = [],
-        public array $allowedEmbeddedOrigins = [],
-        public array $versionEndpoints = [],
+        public readonly array $endpoints = [],
+        public readonly array $allowedEmbeddedOrigins = [],
+        public readonly array $versionEndpoints = [],
     ) {
         if ($enabled === []) {
             throw new \InvalidArgumentException('TransportConfig::$enabled must enable at least one transport.');

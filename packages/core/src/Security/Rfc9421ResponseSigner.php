@@ -18,14 +18,14 @@ use Ucp\Sdk\Service\SystemClock;
  * answers through `;req` components (`@method`, `@target-uri`) is a stronger guarantee the
  * spec does not require, so it is opt-in.
  */
-final readonly class Rfc9421ResponseSigner
+final class Rfc9421ResponseSigner
 {
     public function __construct(
-        private ClockInterface $clock = new SystemClock(),
-        private HttpMessageSigner $signer = new HttpMessageSigner(),
-        private ContentDigestService $digests = new ContentDigestService(),
-        private SignatureComponentResolver $resolver = new SignatureComponentResolver(),
-        private bool $bindToRequest = false,
+        private readonly ClockInterface $clock = new SystemClock(),
+        private readonly HttpMessageSigner $signer = new HttpMessageSigner(),
+        private readonly ContentDigestService $digests = new ContentDigestService(),
+        private readonly SignatureComponentResolver $resolver = new SignatureComponentResolver(),
+        private readonly bool $bindToRequest = false,
     ) {
     }
 

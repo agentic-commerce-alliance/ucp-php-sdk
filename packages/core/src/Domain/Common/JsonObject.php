@@ -12,12 +12,12 @@ namespace Ucp\Sdk\Domain\Common;
  * even when empty. Wrapping the members states the intent, and `jsonSerialize()` always returns
  * an object, so `json_encode()` can never turn an empty map into a list.
  */
-final readonly class JsonObject implements \JsonSerializable
+final class JsonObject implements \JsonSerializable
 {
     /**
      * @param array<array-key, mixed> $members
      */
-    public function __construct(public array $members = [])
+    public function __construct(public readonly array $members = [])
     {
         if ($members !== [] && array_is_list($members)) {
             throw new \InvalidArgumentException('A JSON object needs string keys; a list would serialise as a JSON array.');

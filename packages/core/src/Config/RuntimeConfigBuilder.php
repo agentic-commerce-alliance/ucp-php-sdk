@@ -10,18 +10,18 @@ namespace Ucp\Sdk\Config;
  * Every `with*` method returns a new builder, so a base builder can be shared and specialised
  * per tenant without one caller's choices leaking into another's.
  */
-final readonly class RuntimeConfigBuilder
+final class RuntimeConfigBuilder
 {
     private function __construct(
-        private ProtocolConfig $protocol,
-        private SecurityConfig $security,
-        private TransportConfig $transport,
-        private DiscoveryConfig $discovery,
-        private IdempotencyConfig $idempotency,
-        private WebhookConfig $webhooks,
-        private SigningKeyConfig $signingKeys,
-        private OAuthConfig $oauth,
-        private ?string $tenantId,
+        private readonly ProtocolConfig $protocol,
+        private readonly SecurityConfig $security,
+        private readonly TransportConfig $transport,
+        private readonly DiscoveryConfig $discovery,
+        private readonly IdempotencyConfig $idempotency,
+        private readonly WebhookConfig $webhooks,
+        private readonly SigningKeyConfig $signingKeys,
+        private readonly OAuthConfig $oauth,
+        private readonly ?string $tenantId,
     ) {
     }
 

@@ -25,11 +25,11 @@ use Ucp\Sdk\Kernel\RequestContext;
  * MCP session methods (`initialize`, `tools/list`, notifications) are not operations and stay
  * with the host's MCP server; this binding answers them with "method not found".
  */
-final readonly class McpTransportBinding implements TransportBindingInterface
+final class McpTransportBinding implements TransportBindingInterface
 {
     public const METHOD = 'tools/call';
 
-    public function __construct(private OperationRegistry $operations)
+    public function __construct(private readonly OperationRegistry $operations)
     {
     }
 

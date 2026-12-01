@@ -22,7 +22,7 @@ Upgrading from 0.0.x? Read [upgrading-to-v1.md](upgrading-to-v1.md) first.
 
 ## Requirements
 
-- PHP **8.2+** (both the core and the bundle require `^8.2`)
+- PHP **8.1+** (both the core and the bundle require `^8.1`)
 - For the Symfony path: Symfony **6.4** or **7.x**
 - A PDO-compatible database for default storage (SQLite is fine for local development;
   MySQL/PostgreSQL for production)
@@ -131,7 +131,7 @@ use Ucp\Sdk\Error\ResourceNotFoundException;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\CatalogProviderInterface;
 
-final readonly class CatalogProvider implements CatalogProviderInterface
+final class CatalogProvider implements CatalogProviderInterface
 {
     public function search(CatalogSearchQuery $query, RequestContext $context): CatalogSearchResult
     {

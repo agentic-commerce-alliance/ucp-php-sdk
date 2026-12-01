@@ -11,7 +11,7 @@ namespace Ucp\Sdk\Domain\Checkout;
  * The spec keys actions by a reverse-DNS type in a map, `actions[type] = [instance, ...]`; the type
  * is therefore a property of the map entry and held here so one `Action` is self-describing.
  */
-final readonly class Action
+final class Action
 {
     public const DEVICE_DATA_COLLECTION = 'dev.ucp.common.payment.device_data_collection';
     public const THREE_DS_CHALLENGE = 'dev.ucp.common.payment.three_ds_challenge';
@@ -20,9 +20,9 @@ final readonly class Action
      * @param array<string, mixed> $config extension-defined configuration
      */
     public function __construct(
-        public string $type,
-        public string $id,
-        public array $config = [],
+        public readonly string $type,
+        public readonly string $id,
+        public readonly array $config = [],
     ) {
         if (trim($type) === '' || trim($id) === '') {
             throw new \InvalidArgumentException('An action needs a type and an id.');

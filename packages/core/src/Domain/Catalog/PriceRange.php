@@ -12,11 +12,11 @@ use Ucp\Sdk\Domain\Common\Money;
  * It is always built from the variants, never typed in, so it cannot disagree with them:
  * `fromPrices()` takes the minimum and maximum of every price it is given.
  */
-final readonly class PriceRange
+final class PriceRange
 {
     public function __construct(
-        public Money $min,
-        public Money $max,
+        public readonly Money $min,
+        public readonly Money $max,
     ) {
         if ($min->currency !== $max->currency) {
             throw new \InvalidArgumentException('A price range is in one currency.');

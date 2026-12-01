@@ -8,18 +8,18 @@ namespace Ucp\Sdk\Domain\Checkout;
  * Presentational data of a payment instrument (`display`): never a credential. The card members are
  * those of `card_payment_instrument.json`; other instrument types add theirs through `$extra`.
  */
-final readonly class PaymentInstrumentDisplay
+final class PaymentInstrumentDisplay
 {
     /**
      * @param array<string, mixed> $extra members of non-card instrument types
      */
     public function __construct(
-        public ?string $brand = null,
-        public ?string $lastDigits = null,
-        public ?int $expiryMonth = null,
-        public ?int $expiryYear = null,
-        public ?string $cardArt = null,
-        public array $extra = [],
+        public readonly ?string $brand = null,
+        public readonly ?string $lastDigits = null,
+        public readonly ?int $expiryMonth = null,
+        public readonly ?int $expiryYear = null,
+        public readonly ?string $cardArt = null,
+        public readonly array $extra = [],
     ) {
     }
 

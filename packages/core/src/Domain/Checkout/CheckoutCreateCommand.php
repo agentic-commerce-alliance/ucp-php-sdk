@@ -11,7 +11,7 @@ use Ucp\Sdk\Domain\Common\LineItem;
  * `create_checkout`. Either `lineItems` or `cartId` is present: with `cartId` the business takes the
  * cart's contents, context and buyer and ignores overlapping fields (cart-only creation).
  */
-final readonly class CheckoutCreateCommand
+final class CheckoutCreateCommand
 {
     /**
      * @param list<LineItem>            $lineItems
@@ -21,14 +21,14 @@ final readonly class CheckoutCreateCommand
      * @param array<string, mixed>      $extensions other capabilities' request members, by wire name
      */
     public function __construct(
-        public array $lineItems = [],
-        public ?string $cartId = null,
-        public ?Buyer $buyer = null,
-        public ?array $context = null,
-        public ?array $signals = null,
-        public ?array $attribution = null,
-        public ?Payment $payment = null,
-        public array $extensions = [],
+        public readonly array $lineItems = [],
+        public readonly ?string $cartId = null,
+        public readonly ?Buyer $buyer = null,
+        public readonly ?array $context = null,
+        public readonly ?array $signals = null,
+        public readonly ?array $attribution = null,
+        public readonly ?Payment $payment = null,
+        public readonly array $extensions = [],
     ) {
         if ($lineItems === [] && ($cartId === null || $cartId === '')) {
             throw new \InvalidArgumentException('Creating a checkout needs line_items or a cart_id.');

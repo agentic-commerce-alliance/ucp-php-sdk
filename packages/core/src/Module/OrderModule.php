@@ -19,11 +19,11 @@ use Ucp\Sdk\Provider\OrderProviderInterface;
  * A missing order is a business outcome (`not_found`, HTTP 200), which the operation bus renders
  * from the exception thrown here.
  */
-final readonly class OrderModule implements CapabilityModuleInterface
+final class OrderModule implements CapabilityModuleInterface
 {
     public const GET_ORDER = 'get_order';
 
-    public function __construct(private OrderProviderInterface $orders)
+    public function __construct(private readonly OrderProviderInterface $orders)
     {
     }
 

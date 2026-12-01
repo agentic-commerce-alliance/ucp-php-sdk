@@ -8,23 +8,23 @@ namespace Ucp\Sdk\Repository\Record;
  * A merchant signing key as storage keeps it. `$privateKeyPem` is plaintext here; encrypting it
  * at rest is the adapter's job.
  */
-final readonly class SigningKeyRecord
+final class SigningKeyRecord
 {
     /**
      * @param int|null $createdAt Unix timestamp
      * @param int|null $retireAt Unix timestamp at which the key stops being published
      */
     public function __construct(
-        public string $kid,
-        public string $publicKeyPem,
-        public string $privateKeyPem,
-        public string $algorithm,
-        public string $keyType = 'EC',
-        public string $use = 'sig',
-        public SigningKeyStatus $status = SigningKeyStatus::Active,
-        public ?string $curve = null,
-        public ?int $createdAt = null,
-        public ?int $retireAt = null,
+        public readonly string $kid,
+        public readonly string $publicKeyPem,
+        public readonly string $privateKeyPem,
+        public readonly string $algorithm,
+        public readonly string $keyType = 'EC',
+        public readonly string $use = 'sig',
+        public readonly SigningKeyStatus $status = SigningKeyStatus::Active,
+        public readonly ?string $curve = null,
+        public readonly ?int $createdAt = null,
+        public readonly ?int $retireAt = null,
     ) {
     }
 }

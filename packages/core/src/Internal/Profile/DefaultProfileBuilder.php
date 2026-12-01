@@ -28,7 +28,7 @@ use Ucp\Sdk\Service\ProfileBuilderInterface;
  * of every other version this business serves. A leaf profile describes exactly one version and
  * never carries it.
  */
-final readonly class DefaultProfileBuilder implements ProfileBuilderInterface
+final class DefaultProfileBuilder implements ProfileBuilderInterface
 {
     private const SERVICE = 'dev.ucp.shopping';
 
@@ -42,7 +42,7 @@ final readonly class DefaultProfileBuilder implements ProfileBuilderInterface
      * @param iterable<PaymentHandlerInterface> $paymentHandlers the handlers this business accepts; each one's
      *                                                           descriptor becomes its `business_schema` entry
      */
-    public function __construct(private OperationRegistry $operations, private iterable $paymentHandlers = [])
+    public function __construct(private readonly OperationRegistry $operations, private readonly iterable $paymentHandlers = [])
     {
     }
 

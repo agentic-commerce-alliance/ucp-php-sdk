@@ -7,15 +7,15 @@ namespace Ucp\Sdk\Domain\Checkout;
 /**
  * `common/types/instrument_group.json`: how many instruments of which types may share a payment.
  */
-final readonly class InstrumentGroup
+final class InstrumentGroup
 {
     /**
      * @param list<string> $types instrument types the group admits
      */
     public function __construct(
-        public array $types,
-        public ?int $min = null,
-        public ?int $max = null,
+        public readonly array $types,
+        public readonly ?int $min = null,
+        public readonly ?int $max = null,
     ) {
         if ($types === []) {
             throw new \InvalidArgumentException('An instrument group needs at least one type.');

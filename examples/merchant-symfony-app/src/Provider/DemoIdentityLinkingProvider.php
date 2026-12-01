@@ -9,7 +9,7 @@ use Ucp\Sdk\Domain\Capability\ProtectedResourceMetadata;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\IdentityLinkingProviderInterface;
 
-final readonly class DemoIdentityLinkingProvider implements IdentityLinkingProviderInterface
+final class DemoIdentityLinkingProvider implements IdentityLinkingProviderInterface
 {
     public function authorizationServerMetadata(RequestContext $context): OAuthServerMetadata
     {

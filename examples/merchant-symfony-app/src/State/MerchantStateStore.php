@@ -9,9 +9,9 @@ namespace Ucp\Example\Merchant\State;
  *
  * Keeps commerce domain state cleanly separated from the SDK's Doctrine DBAL infrastructure tables.
  */
-final readonly class MerchantStateStore
+final class MerchantStateStore
 {
-    private string $filePath;
+    private readonly string $filePath;
 
     public function __construct(string $stateDir)
     {

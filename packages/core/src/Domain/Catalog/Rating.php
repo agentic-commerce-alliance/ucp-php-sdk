@@ -7,13 +7,13 @@ namespace Ucp\Sdk\Domain\Catalog;
 /**
  * An aggregate rating: `$value` on a scale from `$scaleMin` to `$scaleMax`, from `$count` reviews.
  */
-final readonly class Rating
+final class Rating
 {
     public function __construct(
-        public int|float $value,
-        public int|float $scaleMax,
-        public int|float $scaleMin = 1,
-        public ?int $count = null,
+        public readonly int|float $value,
+        public readonly int|float $scaleMax,
+        public readonly int|float $scaleMin = 1,
+        public readonly ?int $count = null,
     ) {
         if ($value < 0 || $scaleMin < 0 || $scaleMax < 1) {
             throw new \InvalidArgumentException('A rating needs a non-negative value and a scale maximum of at least 1.');

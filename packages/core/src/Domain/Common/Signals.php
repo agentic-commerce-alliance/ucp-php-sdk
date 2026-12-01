@@ -9,12 +9,12 @@ namespace Ucp\Sdk\Domain\Common;
  * (`dev.ucp.buyer_ip`, `dev.ucp.user_agent`, `com.example.risk_score`). Businesses use them for
  * fraud checks; they are never an authority on identity.
  */
-final readonly class Signals
+final class Signals
 {
     /**
      * @param array<string, mixed> $values
      */
-    public function __construct(public array $values = [])
+    public function __construct(public readonly array $values = [])
     {
     }
 

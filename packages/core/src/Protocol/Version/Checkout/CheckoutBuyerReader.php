@@ -13,11 +13,11 @@ use Ucp\Sdk\Protocol\Version\Shared\WireInput;
 /**
  * Reads `buyer`, including `buyer.consent` in either version's shape.
  */
-final readonly class CheckoutBuyerReader
+final class CheckoutBuyerReader
 {
     public const LEGACY_PURPOSES = ['analytics', 'preferences', 'marketing', 'sale_of_data'];
 
-    public function __construct(private CheckoutWireStyle $style)
+    public function __construct(private readonly CheckoutWireStyle $style)
     {
     }
 

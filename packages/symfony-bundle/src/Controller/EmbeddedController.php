@@ -27,16 +27,16 @@ use Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge;
  * - Enforces CORS allowlist when `Origin` is present (`403` for disallowed origins).
  * - Resolves self/REST links via {@see PublicRequestUriResolverInterface} (zero `$request->getUri()`).
  */
-final readonly class EmbeddedController
+final class EmbeddedController
 {
     /**
      * @param iterable<EmbeddedPageRendererInterface> $renderers
      */
     public function __construct(
-        private RuntimeConfigResolverInterface $configs,
-        private PublicRequestUriResolverInterface $uris,
-        private RestErrorRenderer $restErrors,
-        private iterable $renderers = [],
+        private readonly RuntimeConfigResolverInterface $configs,
+        private readonly PublicRequestUriResolverInterface $uris,
+        private readonly RestErrorRenderer $restErrors,
+        private readonly iterable $renderers = [],
     ) {
     }
 

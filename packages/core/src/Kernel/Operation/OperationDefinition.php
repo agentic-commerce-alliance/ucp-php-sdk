@@ -11,13 +11,13 @@ namespace Ucp\Sdk\Kernel\Operation;
  * `$toolArgument` and `$payloadSchema`, A2A its action from `$a2aActions`. Nothing transport-specific lives in the
  * module's `execute()`.
  */
-final readonly class OperationDefinition
+final class OperationDefinition
 {
     public const DEFAULT_TOOL_ARGUMENT = 'payload';
 
-    public string $toolName;
+    public readonly string $toolName;
 
-    public string $toolArgument;
+    public readonly string $toolArgument;
 
     /**
      * @param string                  $name                 unique operation name, e.g. `create_checkout`
@@ -34,20 +34,20 @@ final readonly class OperationDefinition
      *                                                      for operations the binding does not define.
      */
     public function __construct(
-        public string $name,
-        public string $capability,
-        public string $httpMethod,
-        public string $httpPath,
-        public bool $idempotent = false,
-        public ?string $requestSchema = null,
-        public ?string $responseSchema = null,
+        public readonly string $name,
+        public readonly string $capability,
+        public readonly string $httpMethod,
+        public readonly string $httpPath,
+        public readonly bool $idempotent = false,
+        public readonly ?string $requestSchema = null,
+        public readonly ?string $responseSchema = null,
         ?string $toolName = null,
-        public array $a2aActions = [],
-        public string $description = '',
-        public array $payloadSchema = [],
-        public bool $hasPayload = true,
-        public bool $carriesPaymentHandlers = false,
-        public int $successStatus = 200,
+        public readonly array $a2aActions = [],
+        public readonly string $description = '',
+        public readonly array $payloadSchema = [],
+        public readonly bool $hasPayload = true,
+        public readonly bool $carriesPaymentHandlers = false,
+        public readonly int $successStatus = 200,
         ?string $toolArgument = null,
     ) {
         if (trim($name) === '' || trim($capability) === '') {

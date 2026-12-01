@@ -18,11 +18,11 @@ use Ucp\Sdk\Service\SigningKeyManagerInterface;
  *
  * @internal
  */
-final readonly class PublishedSigningKeysResolver
+final class PublishedSigningKeysResolver
 {
     public function __construct(
-        private ManagedSigningKeyRepositoryInterface $keys,
-        private SigningKeyManagerInterface $keyManager,
+        private readonly ManagedSigningKeyRepositoryInterface $keys,
+        private readonly SigningKeyManagerInterface $keyManager,
     ) {
     }
 

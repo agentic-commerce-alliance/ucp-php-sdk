@@ -7,11 +7,11 @@ namespace Ucp\Sdk\Domain\Capability;
 /**
  * WGS 84 coordinates in decimal degrees (`types/geo.json`).
  */
-final readonly class GeoPoint
+final class GeoPoint
 {
     public function __construct(
-        public float $latitude,
-        public float $longitude,
+        public readonly float $latitude,
+        public readonly float $longitude,
     ) {
         if ($latitude < -90.0 || $latitude > 90.0) {
             throw new \InvalidArgumentException('Latitude must be between -90 and 90.');

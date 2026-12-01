@@ -7,12 +7,12 @@ namespace Ucp\Sdk\Domain\Capability;
 /**
  * `pagination.json#/$defs/response`: `cursor` must be present whenever `has_next_page` is true.
  */
-final readonly class LocationPage
+final class LocationPage
 {
     public function __construct(
-        public bool $hasNextPage,
-        public ?string $cursor = null,
-        public ?int $totalCount = null,
+        public readonly bool $hasNextPage,
+        public readonly ?string $cursor = null,
+        public readonly ?int $totalCount = null,
     ) {
         if ($hasNextPage && ($cursor === null || $cursor === '')) {
             throw new \InvalidArgumentException('A page with a next page needs a cursor.');

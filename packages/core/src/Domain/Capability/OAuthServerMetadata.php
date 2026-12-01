@@ -13,7 +13,7 @@ namespace Ucp\Sdk\Domain\Capability;
  * accept) and RFC 8414 would read an omitted value as "not supported". `iss` on the authorization
  * response (RFC 9207) is advertised by default so a client can detect mix-up attacks.
  */
-final readonly class OAuthServerMetadata
+final class OAuthServerMetadata
 {
     public const CODE_CHALLENGE_METHOD = 'S256';
 
@@ -24,14 +24,14 @@ final readonly class OAuthServerMetadata
      * @param list<string> $tokenEndpointAuthMethodsSupported
      */
     public function __construct(
-        public string $issuer,
-        public string $authorizationEndpoint,
-        public string $tokenEndpoint,
-        public array $scopesSupported = [],
-        public array $responseTypesSupported = ['code'],
-        public array $grantTypesSupported = ['authorization_code', 'refresh_token'],
-        public array $tokenEndpointAuthMethodsSupported = ['client_secret_post', 'private_key_jwt'],
-        public bool $authorizationResponseIssParameterSupported = true,
+        public readonly string $issuer,
+        public readonly string $authorizationEndpoint,
+        public readonly string $tokenEndpoint,
+        public readonly array $scopesSupported = [],
+        public readonly array $responseTypesSupported = ['code'],
+        public readonly array $grantTypesSupported = ['authorization_code', 'refresh_token'],
+        public readonly array $tokenEndpointAuthMethodsSupported = ['client_secret_post', 'private_key_jwt'],
+        public readonly bool $authorizationResponseIssParameterSupported = true,
     ) {
         if (preg_match('#^https://[^/?\#\s]+(?:/[^?\#\s]*)?$#', $issuer) !== 1) {
             throw new \InvalidArgumentException('The issuer must be an https URL without query or fragment (RFC 8414 section 2).');

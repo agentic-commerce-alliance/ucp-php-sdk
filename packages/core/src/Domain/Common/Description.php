@@ -7,12 +7,12 @@ namespace Ucp\Sdk\Domain\Common;
 /**
  * Rich text in up to three renderings. At least one must be present.
  */
-final readonly class Description
+final class Description
 {
     public function __construct(
-        public ?string $plain = null,
-        public ?string $html = null,
-        public ?string $markdown = null,
+        public readonly ?string $plain = null,
+        public readonly ?string $html = null,
+        public readonly ?string $markdown = null,
     ) {
         if ($plain === null && $html === null && $markdown === null) {
             throw new \InvalidArgumentException('A description needs a plain, html or markdown rendering.');
