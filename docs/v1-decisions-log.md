@@ -260,6 +260,14 @@ Spec paths below are relative to `packages/core/resources/schema/pinned/<version
 | OP4 | A2A takes a payload key (`a2a.ucp.payload`, `payload`, `a2a.ucp.checkout` and the rest) only when its value is an object; a list there is skipped like any other non-object value. | A list was accepted before because it was also a PHP array; no schema defines a list payload. |
 | OP5 | `UcpRequestSchemaProjector` works on the schema decoded as objects. `omit` removes the property from `properties` as well as `required`, as ucp-schema does; `optional` and `required` only change `required`; a transition object applies its `from` rule. `OpisSchemaValidator` hands the projected object to Opis without a JSON round trip. | Keeping an omitted field in `properties` still type-checked it, so `create_cart` with a server-owned field such as `currency` was judged against the response shape. The object decode also keeps `"const": {}` in `common/types/constraint_expression.json` an object. The projector goes away with the compiled schemas (C3); until then it should match ucp-schema. |
 
+## R1-e checkout schemas
+
+| # | Decision | Reason |
+|---|---|---|
+| CS1 | Review finding 3: every `CheckoutModule` operation declares its response schema, and create, update and complete declare their request schema. Both protocol packs already map them to `shopping/checkout.json`, projected per operation. | Checkout was the one shopping capability the bus never validated. |
+| CS2 | `create_checkout` with `cart_id` still needs `line_items`; an empty list satisfies it. The reference merchant test now sends `"line_items": []` next to `cart_id`. | In both pinned releases `cart.json#/$defs/checkout` only adds an optional `cart_id` to `checkout.json`, whose `line_items` is `required` on create. The business MUST then use the cart contents and ignore overlapping fields, which the codec already does. A request with `cart_id` alone is now refused with `422 invalid_request`. |
+| CS3 | `TokenizationModule` keeps no schemas. | The pinned tree describes tokenize and detokenize only in `handlers/tokenization/openapi.json`; there is no JSON Schema file a pack could map them to. |
+
 ## Repository cleanup: one schema source, one conformance oracle
 
 | # | Decision | Reason |
