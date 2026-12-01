@@ -198,7 +198,9 @@ What remains true from the 0.0.x analysis: the upstream conformance suite takes 
   `Protocol/Version/`, its pinned schema tree, and its registration in `ProtocolPackRegistry`.
   Making it servable also means adding it to `UcpProtocolVersion::servableVersions()`.
 - **Dropping** a version from a deployment is a configuration change: remove it from
-  `protocol.enabled_versions`. Its routes disappear and the primary profile stops advertising it.
+  `protocol.enabled_versions`, or from what a `RuntimeConfigResolverInterface` returns. Its
+  routes stay mounted but answer `404 endpoint_not_found`, and the primary profile stops
+  advertising it.
   Use the `VersionNegotiationObservedEvent` counts to decide when.
 - **Dropping** a version from the SDK removes its pack and is a breaking change that needs a
   `CHANGELOG.md` entry.

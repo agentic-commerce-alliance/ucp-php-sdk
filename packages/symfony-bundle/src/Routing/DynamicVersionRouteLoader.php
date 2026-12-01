@@ -7,7 +7,7 @@ namespace Ucp\Sdk\Symfony\Routing;
 use Symfony\Component\Config\Loader\Loader;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
-use Ucp\Sdk\Config\RuntimeConfig;
+use Ucp\Sdk\Protocol\ProtocolPackRegistry;
 use Ucp\Sdk\Symfony\Controller\A2aController;
 use Ucp\Sdk\Symfony\Controller\DiscoveryController;
 use Ucp\Sdk\Symfony\Controller\EmbeddedController;
@@ -16,10 +16,15 @@ use Ucp\Sdk\Symfony\Controller\PermalinkController;
 use Ucp\Sdk\Symfony\Controller\RestFrontController;
 
 /**
- * Dynamically registers primary UCP routes AND versioned N-1 mounts (`/ucp/{version}/...` and
- * `/.well-known/ucp/{version}`) for every version present in `protocol.enabled_versions`.
+ * Registers the primary UCP routes and a versioned mount (`/ucp/{version}/...` and
+ * `/.well-known/ucp/{version}`) for every version the SDK ships a protocol pack for.
  *
- * Versions that are not enabled produce no routes (HTTP 404).
+ * Routes are built once per container, so they cannot follow a per-request
+ * `RuntimeConfigResolverInterface`. Whether a version is served is decided per request instead:
+ * `ProtocolVersionStage` and the discovery, agent-card and embedded controllers answer
+ * `404 endpoint_not_found` for a version the resolved `RuntimeConfig` does not serve.
+ *
+ * @internal
  */
 final class DynamicVersionRouteLoader extends Loader
 {
@@ -29,7 +34,7 @@ final class DynamicVersionRouteLoader extends Loader
 
     private bool $loaded = false;
 
-    public function __construct(private readonly RuntimeConfig $config)
+    public function __construct(private readonly ProtocolPackRegistry $packs)
     {
         parent::__construct();
     }
@@ -45,10 +50,8 @@ final class DynamicVersionRouteLoader extends Loader
 
         $this->addPrimaryRoutes($routes);
 
-        foreach ($this->config->protocol->enabledVersions as $version) {
-            if ($version !== $this->config->protocol->primaryVersion) {
-                $this->addVersionedRoutes($routes, $version->value);
-            }
+        foreach ($this->packs->all() as $pack) {
+            $this->addVersionedRoutes($routes, $pack->version()->value);
         }
 
         return $routes;

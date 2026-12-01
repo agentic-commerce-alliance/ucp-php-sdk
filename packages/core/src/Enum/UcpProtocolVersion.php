@@ -9,7 +9,7 @@ namespace Ucp\Sdk\Enum;
  *
  * Both cases are servable side by side: the primary version answers at the well-known profile
  * URI, the other one at its own versioned profile URI. Which of them a deployment actually
- * mounts is a configuration decision (`ProtocolConfig::$enabledVersions`), not a property of
+ * serves is a configuration decision (`ProtocolConfig::$enabledVersions`), not a property of
  * this enum.
  */
 enum UcpProtocolVersion: string
