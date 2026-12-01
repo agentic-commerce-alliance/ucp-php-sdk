@@ -6,7 +6,8 @@ name: conformance
 on:
   pull_request:
   push:
-    branches: [main]
+    # v1 is the integration branch for the 1.0 rework; drop it once v1 is merged into main.
+    branches: [main, v1]
   schedule:
     # The agent is pinned by commit in .conformance-agent-version and moves only when someone
     # bumps it. A weekly run still catches our own drift against it.
@@ -37,13 +38,20 @@ jobs:
       # code is 0 for grade B too, so the script reads the grade from the verdicts file.
       # shopware/ucp-conformance-agent is private, so the clone needs UCP_AGENT_TOKEN. Pull requests
       # from forks get no secrets; the step says so instead of failing on a clone it cannot do.
+      # Every other run has the secret, so a missing token there fails rather than passing green
+      # without grading anything.
       - name: Grade the HTTPS merchant
         env:
           UCP_AGENT_TOKEN: ${{ secrets.UCP_AGENT_TOKEN }}
+          FROM_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           if [ -z "${UCP_AGENT_TOKEN}" ]; then
-            echo "::warning::UCP_AGENT_TOKEN is not available; the conformance agent did not run."
-            exit 0
+            if [ "${FROM_FORK}" = "true" ]; then
+              echo "::warning::UCP_AGENT_TOKEN is not available to a pull request from a fork; the conformance agent did not run."
+              exit 0
+            fi
+            echo "::error::UCP_AGENT_TOKEN is not set; the conformance agent cannot run."
+            exit 1
           fi
           docker compose run --rm conformance-agent
 
