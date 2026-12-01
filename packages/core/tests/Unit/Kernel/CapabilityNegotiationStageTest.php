@@ -133,14 +133,17 @@ final class CapabilityNegotiationStageTest extends TestCase
     }
 
     #[Test]
-    public function aRequestThatNamesNoKnownOperationPassesThroughUntouched(): void
+    public function aRequestThatNamesNoKnownOperationIsEndpointNotFoundBeforeNegotiation(): void
     {
         $this->call = new OperationCall('unknown_operation');
         $this->negotiator->expects(self::never())->method('negotiate');
 
-        $response = new TransportResponse(Transport::Rest, new HttpResponse(404));
-
-        self::assertSame($response, $this->stage->process($this->context, static fn (): TransportResponse => $response));
+        try {
+            $this->stage->process($this->context, static fn (): TransportResponse => new TransportResponse(Transport::Rest, new HttpResponse(200)));
+            self::fail('Expected endpoint_not_found.');
+        } catch (UcpProtocolException $e) {
+            self::assertSame(ProtocolErrorCode::EndpointNotFound, $e->errorCode);
+        }
     }
 
     #[Test]

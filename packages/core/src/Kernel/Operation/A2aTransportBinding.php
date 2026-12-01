@@ -60,7 +60,7 @@ final class A2aTransportBinding implements DirectReplyBindingInterface
 
         $actions = array_map(
             static fn (OperationDefinition $definition): string => $definition->a2aActions[0] ?? $definition->name,
-            $this->operations->definitions(),
+            $this->operations->servedDefinitions($context->version(), $context->config->protocol->enabledCapabilities),
         );
 
         return $this->agentMessage($context, [[

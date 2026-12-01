@@ -33,13 +33,7 @@ final class UcpOperationBus
 
     public function execute(OperationCall $call, RequestContext $context): OperationResult
     {
-        $definition = $this->operations->get($call->operation);
-        $enabled = $context->config->protocol->enabledCapabilities;
-
-        if ($definition === null || ($enabled !== [] && ! in_array($definition->capability, $enabled, true))) {
-            throw new UcpProtocolException(ProtocolErrorCode::EndpointNotFound);
-        }
-
+        $definition = $this->served($call, $context);
         $pack = $context->requirePack();
         $context = $context->withOperationName($definition->name);
 
@@ -68,6 +62,22 @@ final class UcpOperationBus
         $this->validate($context, $definition, SchemaDirection::Response, $body);
 
         return new OperationResult($definition, $body, $definition->successStatus);
+    }
+
+    /**
+     * The operation the call names, when this request may run it: registered, available in the
+     * request's protocol version and not excluded by `enabledCapabilities`. Anything else is
+     * `endpoint_not_found`, the same answer as a route nobody registered.
+     */
+    public function served(OperationCall $call, RequestContext $context): OperationDefinition
+    {
+        $definition = $this->operations->get($call->operation);
+
+        if ($definition === null || ! $this->operations->isServed($definition, $context->version(), $context->config->protocol->enabledCapabilities)) {
+            throw new UcpProtocolException(ProtocolErrorCode::EndpointNotFound);
+        }
+
+        return $definition;
     }
 
     private function businessOutcome(OperationDefinition $definition, ProtocolError $error, RequestContext $context): OperationResult

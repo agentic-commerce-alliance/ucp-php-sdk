@@ -4,8 +4,14 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Kernel\Operation;
 
+use Ucp\Sdk\Enum\UcpProtocolVersion;
+
 /**
  * Every operation the installed capability modules offer, indexed for each transport.
+ *
+ * It also answers which of them a request may use: an operation is served for a version when its
+ * module is available in that version ({@see VersionScopedModuleInterface}) and, when the runtime
+ * configuration restricts `enabledCapabilities`, its capability is in that list.
  */
 final class OperationRegistry
 {
@@ -35,7 +41,10 @@ final class OperationRegistry
     private array $byRoute = [];
 
     /**
-     * @var array<string, true>
+     * Capability id => the versions it exists in, or null for every version. A capability two
+     * modules offer is available wherever either module is.
+     *
+     * @var array<string, list<UcpProtocolVersion>|null>
      */
     private array $capabilities = [];
 
@@ -46,7 +55,7 @@ final class OperationRegistry
     {
         foreach ($modules as $module) {
             foreach ($module->capabilities() as $capability) {
-                $this->capabilities[$capability] = true;
+                $this->addCapability($module, $capability);
             }
 
             foreach ($module->operations() as $definition) {
@@ -126,6 +135,57 @@ final class OperationRegistry
         return array_keys($this->capabilities);
     }
 
+    /**
+     * Whether a request bound to `$version` may run the operation.
+     *
+     * @param list<string> $enabledCapabilities the runtime restriction; empty for none
+     */
+    public function isServed(OperationDefinition $definition, UcpProtocolVersion $version, array $enabledCapabilities = []): bool
+    {
+        $module = $this->modules[$definition->name] ?? null;
+
+        if ($module === null || ($enabledCapabilities !== [] && ! in_array($definition->capability, $enabledCapabilities, true))) {
+            return false;
+        }
+
+        return ! $module instanceof VersionScopedModuleInterface || in_array($version, $module->availableIn(), true);
+    }
+
+    /**
+     * The operations a request bound to `$version` may run, in registration order.
+     *
+     * @param list<string> $enabledCapabilities the runtime restriction; empty for none
+     *
+     * @return list<OperationDefinition>
+     */
+    public function servedDefinitions(UcpProtocolVersion $version, array $enabledCapabilities = []): array
+    {
+        return array_values(array_filter(
+            $this->byName,
+            fn (OperationDefinition $definition): bool => $this->isServed($definition, $version, $enabledCapabilities),
+        ));
+    }
+
+    /**
+     * The capability ids a business serves in `$version`, in registration order.
+     *
+     * @param list<string> $enabledCapabilities the runtime restriction; empty for none
+     *
+     * @return list<string>
+     */
+    public function servedCapabilityIds(UcpProtocolVersion $version, array $enabledCapabilities = []): array
+    {
+        $ids = [];
+
+        foreach ($this->capabilities as $id => $versions) {
+            if (($versions === null || in_array($version, $versions, true)) && ($enabledCapabilities === [] || in_array($id, $enabledCapabilities, true))) {
+                $ids[] = $id;
+            }
+        }
+
+        return $ids;
+    }
+
     private function register(CapabilityModuleInterface $module, OperationDefinition $definition): void
     {
         if (isset($this->byName[$definition->name])) {
@@ -141,7 +201,34 @@ final class OperationRegistry
 
         $this->byName[$definition->name] = $definition;
         $this->modules[$definition->name] = $module;
-        $this->capabilities[$definition->capability] = true;
+        $this->addCapability($module, $definition->capability);
+    }
+
+    private function addCapability(CapabilityModuleInterface $module, string $capability): void
+    {
+        $versions = $module instanceof VersionScopedModuleInterface ? $module->availableIn() : null;
+
+        if (! array_key_exists($capability, $this->capabilities)) {
+            $this->capabilities[$capability] = $versions;
+
+            return;
+        }
+
+        $known = $this->capabilities[$capability];
+
+        if ($known === null || $versions === null) {
+            $this->capabilities[$capability] = null;
+
+            return;
+        }
+
+        foreach ($versions as $version) {
+            if (! in_array($version, $known, true)) {
+                $known[] = $version;
+            }
+        }
+
+        $this->capabilities[$capability] = $known;
     }
 
     /**

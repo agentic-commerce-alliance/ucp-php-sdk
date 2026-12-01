@@ -46,7 +46,7 @@ final readonly class A2aAgentCardBuilder
 
         $skills = [];
 
-        foreach ($this->operations->definitions() as $definition) {
+        foreach ($this->operations->servedDefinitions($version, $config->protocol->enabledCapabilities) as $definition) {
             $skills[] = [
                 'id' => $definition->name,
                 'name' => $definition->name,

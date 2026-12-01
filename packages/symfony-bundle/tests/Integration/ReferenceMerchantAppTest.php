@@ -266,6 +266,26 @@ final class ReferenceMerchantAppTest extends TestCase
             self::assertIsArray($locations['locations']);
             self::assertCount(1, $locations['locations']);
 
+            // Location exists only in 2026-08-25: every 2026-04-08 surface leaves it out, and a
+            // request for it is a route nobody registered, not a negotiation failure.
+            $locations08 = $this->jsonRequest(
+                $kernel,
+                'POST',
+                'https://merchant.ucp.test/ucp/2026-04-08/v1/locations/search',
+                404,
+                ['query' => 'Berlin'],
+                'https://127.0.0.1/.well-known/ucp/2026-04-08',
+            );
+            self::assertSame('endpoint_not_found', $locations08['code'] ?? null);
+
+            $card25 = $this->jsonRequest($kernel, 'GET', 'https://merchant.ucp.test/.well-known/agent-card.json', 200);
+            $card08 = $this->jsonRequest($kernel, 'GET', 'https://merchant.ucp.test/ucp/2026-04-08/agent-card.json', 200);
+            self::assertIsArray($card25['skills']);
+            self::assertIsArray($card08['skills']);
+            self::assertContains('search_locations', array_column($card25['skills'], 'id'));
+            self::assertNotContains('search_locations', array_column($card08['skills'], 'id'));
+            self::assertContains('search_catalog', array_column($card08['skills'], 'id'));
+
             $permalink = $kernel->handle(Request::create('https://merchant.ucp.test/ucp/v1/permalink/sku-jacket-m:1', 'GET'));
             self::assertSame(303, $permalink->getStatusCode());
 
@@ -313,7 +333,19 @@ final class ReferenceMerchantAppTest extends TestCase
             ]);
             self::assertIsArray($mcpList['result']);
             self::assertIsArray($mcpList['result']['tools']);
-            self::assertNotEmpty($mcpList['result']['tools']);
+            self::assertContains('search_locations', array_column($mcpList['result']['tools'], 'name'));
+
+            $mcpList08 = $this->jsonRequest($kernel, 'POST', 'https://merchant.ucp.test/ucp/2026-04-08/mcp', 200, [
+                'jsonrpc' => '2.0',
+                'id' => 1,
+                'method' => 'tools/list',
+                'params' => [],
+            ]);
+            self::assertIsArray($mcpList08['result']);
+            self::assertIsArray($mcpList08['result']['tools']);
+            self::assertNotContains('search_locations', array_column($mcpList08['result']['tools'], 'name'));
+            self::assertNotContains('lookup_locations', array_column($mcpList08['result']['tools'], 'name'));
+            self::assertContains('search_catalog', array_column($mcpList08['result']['tools'], 'name'));
 
             $mcpCall = $this->jsonRequest($kernel, 'POST', 'https://merchant.ucp.test/ucp/mcp', 200, [
                 'jsonrpc' => '2.0',

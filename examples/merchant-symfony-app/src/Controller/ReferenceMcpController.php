@@ -75,7 +75,7 @@ final readonly class ReferenceMcpController
                 'tools/list' => [
                     'tools' => array_map(
                         static fn ($tool): array => ['name' => $tool->name, 'description' => $tool->description, 'inputSchema' => $tool->inputSchema],
-                        $this->tools->generate($this->operations),
+                        $this->tools->generate($this->operations, $config->protocol->enabledCapabilities !== [] ? $config->protocol->enabledCapabilities : null, $version),
                     ),
                 ],
                 default => throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, sprintf('Unknown MCP method "%s".', $method)),

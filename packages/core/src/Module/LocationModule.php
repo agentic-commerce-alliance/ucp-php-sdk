@@ -10,27 +10,25 @@ use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
-use Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface;
 use Ucp\Sdk\Kernel\Operation\OperationCall;
 use Ucp\Sdk\Kernel\Operation\OperationDefinition;
+use Ucp\Sdk\Kernel\Operation\VersionScopedModuleInterface;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Protocol\Version\V20260825\LocationCodec;
 use Ucp\Sdk\Provider\LocationProviderInterface;
 
 /**
  * `dev.ucp.common.location.search` and `dev.ucp.common.location.lookup`. Both exist only in
- * 2026-08-25: the 2026-04-08 tree has neither capability, so the module answers `endpoint_not_found`
- * for a request bound to any other version and the 2026-04-08 pack must not advertise it.
+ * 2026-08-25: the 2026-04-08 tree has neither capability. {@see availableIn()} says so, and the
+ * registry keeps both out of every 2026-04-08 surface and refuses their requests there with
+ * `endpoint_not_found`.
  */
-final class LocationModule implements CapabilityModuleInterface
+final class LocationModule implements VersionScopedModuleInterface
 {
     public function __construct(private readonly LocationProviderInterface $provider)
     {
     }
 
-    /**
-     * @return list<UcpProtocolVersion>
-     */
     public function availableIn(): array
     {
         return [UcpProtocolVersion::V20260825];
@@ -86,10 +84,6 @@ final class LocationModule implements CapabilityModuleInterface
 
     public function execute(OperationCall $call, object|array $command, RequestContext $context): object
     {
-        if (! in_array($context->version(), $this->availableIn(), true)) {
-            throw new UcpProtocolException(ProtocolErrorCode::EndpointNotFound);
-        }
-
         if ($command instanceof LocationSearchRequest) {
             return $this->provider->search($command, $context);
         }

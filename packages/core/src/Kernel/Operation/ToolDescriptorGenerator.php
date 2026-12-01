@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Kernel\Operation;
 
+use Ucp\Sdk\Enum\UcpProtocolVersion;
+
 /**
  * Derives tool descriptors from the operation registry, so MCP tools never drift from the REST
  * operations they front.
@@ -43,15 +45,20 @@ final class ToolDescriptorGenerator
 
     /**
      * @param list<string>|null $capabilities only operations of these capability ids; null for all
+     * @param UcpProtocolVersion|null $version only operations served in this version; null for all
      *
      * @return list<ToolDescriptor>
      */
-    public function generate(OperationRegistry $registry, ?array $capabilities = null): array
+    public function generate(OperationRegistry $registry, ?array $capabilities = null, ?UcpProtocolVersion $version = null): array
     {
         $tools = [];
 
         foreach ($registry->definitions() as $definition) {
             if ($capabilities !== null && ! in_array($definition->capability, $capabilities, true)) {
+                continue;
+            }
+
+            if ($version !== null && ! $registry->isServed($definition, $version)) {
                 continue;
             }
 
