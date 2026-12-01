@@ -91,14 +91,34 @@ docker compose run --rm php composer validate --strict -d packages/symfony-bundl
 docker compose run --rm php composer public-api:check
 ```
 
-4. Confirm the conformance agent grades **A** on every supported release. CI's
+4. Confirm the constraints between the two packages admit the version being tagged. Core and the
+   bundle are tagged together with the same version, and three places must agree with it:
+   - the bundle's `require` on `ucp-php-sdk/core` in `packages/symfony-bundle/composer.json`. Its
+     floor is the oldest core release that has every core symbol the bundle uses, and its range
+     must admit the core being tagged: a caret range below 1.0 stops at the next minor
+     (`^0.1` excludes `0.2.0`), so a minor bump before 1.0, and every major bump, needs it raised;
+   - the `versions` labels on the two path repositories in the root `composer.json`, which stand
+     in for the tag until it exists;
+   - the root `require` on both packages.
+
+   Then refresh the lock and install the bundle on its own against the working tree's core,
+   which fails when its constraint does not admit the label:
+
+```bash
+composer update ucp-php-sdk/core ucp-php-sdk/symfony-bundle --no-install --no-scripts
+docker compose run --rm php composer require-check
+```
+
+   `scripts/bc-check.sh` reads the label from each ref it compares, so a baseline keeps its own.
+
+5. Confirm the conformance agent grades **A** on every supported release. CI's
    `conformance-agent` job does this on every pull request; to run it locally see
    [conformance.md](conformance.md). The release note should not claim conformance the agent
    does not show.
 
-5. Update `CHANGELOG.md` with a short summary entry for the version being tagged.
+6. Update `CHANGELOG.md` with a short summary entry for the version being tagged.
 
-6. Confirm the release posture is accurate in the main docs:
+7. Confirm the release posture is accurate in the main docs:
    - install commands in [README.md](../README.md)
    - current scope and boundaries in [docs/extension-contract.md](extension-contract.md), [docs/security-model.md](security-model.md), and [docs/platform-adapters.md](platform-adapters.md)
    - production readiness items in [docs/production-operator-checklist.md](production-operator-checklist.md)

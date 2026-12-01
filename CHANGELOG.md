@@ -14,6 +14,7 @@
 - `SecurityConfig::$ap2Enabled` (`security.ap2_enabled`, default `false`) now switches AP2 on. The profile advertises `ap2_mandate` and `Ap2MandateModule` signs and verifies only when it is `true` and a `CheckoutAp2KeysInterface` service exists. Set it to keep AP2 running.
 - `SigningKeyConfig::$autoGenerate` and the bundle option `signing_keys.auto_generate` are removed. Nothing read them; provision keys with `ucp:signing-keys:generate`. `$defaultKid` is now `SigningKeyConfig`'s first constructor argument.
 - `Ucp\Sdk\Repository\NegotiationSessionRepositoryInterface`, `Repository\Record\NegotiationSessionRecord`, `Ucp\Sdk\Symfony\Storage\DoctrineDbalNegotiationSessionRepository`, `DiscoveryConfig::$negotiationSessionTtl` and `discovery.negotiation_session_ttl` are removed, and the storage schema no longer defines `ucp_negotiation_sessions`. Nothing read a stored session. `DiscoveryConfig`'s later constructor arguments move up one position.
+- `ucp-php-sdk/symfony-bundle` requires `ucp-php-sdk/core: ^1.0` instead of `>=0.0.10 <0.1.0`. Upgrade both packages together.
 - The bundle registers `CheckoutSplitPaymentsExtension` by default: completing a checkout with more than one payment instrument is refused with `invalid_request` unless `dev.ucp.common.payment.split_payments` was negotiated. Define a service with the class id to pass a `SplitPaymentConfig`.
 
 ### Added
