@@ -1,6 +1,6 @@
 # v1 Early Review — Validation and Fix Plan
 
-Checked against `origin/v1` at `0d55db4`. Every verdict below was re-read against the code at that
+Checked against `origin/v1` at `0d55db4`; round-2 findings 17–22 against `dd33b65`. Every verdict below was re-read against the code at that
 commit. [PR 304](https://github.com/agentic-commerce-alliance/ucp-php-sdk/pull/304) (H12 gates) is
 still open; nothing here conflicts with it, so merge it first so the restored gates apply to these
 fixes.
@@ -25,6 +25,12 @@ fixes.
 | 14 | Unwired modules, config and route loader | **Confirmed**, except the route loader | Loyalty enrichment and split payments are described as working in O4/X4. The static route loader matches the plan (`:912`), so changing it needs a decision, not a fix. The versioned permalink route is absent. |
 | 15 | Duplicate domain DTOs, two `WireInput`s | **Confirmed** | Exception: `OrderLineItem` is legitimately different (`status`, object `quantity`). New gap: checkout and order totals cannot carry `lines`. PR 304 does not touch the `WireInput` duplication. |
 | 16 | Nonce interfaces, `httpStatus()`, core constraint, H12 items | **Confirmed** | Real drift: `InvalidProfileUrlException::httpStatus()` returns 422, but the catalog says 400. Gate relaxations are removed by PR 304. The conformance agent job exits 0 without `UCP_AGENT_TOKEN`, so the green check proves nothing yet. `ucp-lock.json` is still missing, with no decision-log entry. |
+| 17 | A2A business outcomes thrown by a stage render as an MCP `CallToolResult` | **Confirmed** (round 2) | `UcpKernel::renderFailure()` sends every JSON-RPC business outcome through `JsonRpcErrorRenderer::renderBusinessOutcome()` (`content`/`structuredContent`). Outcomes from inside the bus go through `A2aTransportBinding::render()` and are an A2A `Message`. Reached by `capabilities_incompatible` from `CapabilityNegotiationStage` on A2A. |
+| 18 | JSON-RPC idempotency: fingerprint and replay include the envelope `id`; A2A key unread | **Partly new** (round 2) | `IdempotencyStage` hashes the whole body (`:78`) and replays the stored bytes (`:117`), so an MCP retry with a fresh `id` is a false `409`, and a replay would echo the first `id`. The unread `a2a.ucp.idempotency_key` is finding 10 and already planned under R1-g. |
+| 19 | MCP `isError` dropped | **Confirmed** (round 2), regression from `100f186` ([PR 293](https://github.com/agentic-commerce-alliance/ucp-php-sdk/pull/293)) | Before it, the reference controller set `isError` for `status: error`. Neither `McpTransportBinding::render()` nor `renderBusinessOutcome()` sets it now. The pinned UCP tree does not mention `isError`, so this is a decision, not a spec violation. |
+| 20 | Reference MCP controller pre-decodes the body | **Confirmed** (round 2), except `tools/list` | Malformed JSON gets `-32600` instead of `-32700`, non-`tools/call` methods skip `BodySizeLimitStage`, and `notifications/initialized` gets an error instead of `202`. `tools/list` honouring version and `enabledCapabilities` is stale: fixed by [PR 310](https://github.com/agentic-commerce-alliance/ucp-php-sdk/pull/310). |
+| 21 | Every request builds payment handler descriptors it discards | **Confirmed** (round 2), from [PR 308](https://github.com/agentic-commerce-alliance/ucp-php-sdk/pull/308) | `CapabilityNegotiationStage` calls `ProfileBuilder::build()` per request, and `build()` always runs `paymentHandlers()`. Negotiation drops them (RA2), and checkout calls `handlersFor()` a second time. |
+| 22 | Small edge cases | **Confirmed** except the last | (a) An empty `Idempotency-Key` header shadows `meta["idempotency-key"]` (`IdempotencyStage.php:63`; `AgentProfileStage.php:42` trims). (b) `ToolDescriptorGenerator::META_SCHEMA` requires only `ucp-agent`; pinned `mcp.openrpc.json` also requires `idempotency-key` for `complete_checkout`, `cancel_checkout` and `cancel_cart`. (c) `conformance.yml` runs on push to `main` only, not `v1`. (d) "Two external oracles" in `AGENTS.md` is **stale**: [PR 309](https://github.com/agentic-commerce-alliance/ucp-php-sdk/pull/309) rewrote it. |
 
 ## Where and how
 
@@ -38,12 +44,13 @@ stage-only test passed). Any deviation from the plan goes into `docs/v1-decision
 |----|--------|-------|
 | R1-a payment handlers | 1 | Bundle DI feeds tagged handlers to the profile builder (or the builder reads `PaymentHandlerCatalog`). Negotiation intersects but keeps per-request `config`. The merchant test asserts a non-empty map on discovery and checkout. |
 | R1-b version availability as a module contract | 4 (location skip), 7 (`tools/list`), 12 (card skills), 13 | Lift `availableIn()` onto the module interface. The profile builder, MCP tool list, A2A card and dispatch all consult it. An unavailable operation becomes `404 endpoint_not_found` before schema resolution. |
-| R1-c profile document | 4 (AP2 ids, config, endpoints) | AP2 emits one id per version. The builder reads `capabilityConfig()`. Per-version transport endpoints, so N−1 advertises `/ucp/2026-04-08/mcp`. |
+| R1-c profile document | 4 (AP2 ids, config, endpoints), 21 | AP2 emits one id per version. The builder reads `capabilityConfig()`. Per-version transport endpoints, so N−1 advertises `/ucp/2026-04-08/mcp`. Split the capability profile negotiation needs from the discovery document, so payment handler descriptors are built for discovery and checkout only (21). |
 | R1-d object-preserving payloads | 5 | Keep `{}` as an object from decode through Opis normalisation. The projector removes `omit` fields. |
 | R1-e checkout schemas | 3 | Set request and response schemas on checkout (and tokenization). Lands after R1-d; expect fixture fallout. |
-| R1-f A2A framing and resolve-once | 2 (residual), 12 | Exact extension URI match. Attach the JSON-RPC id to the error. A2A `protocolVersion` `0.3.0`. Resolve the operation once into a context attribute. |
-| R1-g idempotency | 10 | `Idempotency-Replay: 1` (our D5 extension; the spec does not define it) plus a re-signed replay. A2A deduplicates on the incoming `messageId` (spec `checkout/a2a.md:130`), not on the undefined `a2a.ucp.idempotency_key`. Keep nonce before idempotency; answer a replayed nonce with 429, not 401. |
+| R1-f A2A framing and resolve-once | 2 (residual), 12, 17, 19 | Exact extension URI match. Attach the JSON-RPC id to the error. A2A `protocolVersion` `0.3.0`. Resolve the operation once into a context attribute. Render every business outcome through the request's transport binding, so A2A always answers a `Message` (17). Decide and log whether MCP business errors set `isError: true` (19). |
+| R1-g idempotency | 10, 18, 22a | `Idempotency-Replay: 1` (our D5 extension; the spec does not define it) plus a re-signed replay. A2A deduplicates on the incoming `messageId` (spec `checkout/a2a.md:130`), not on the undefined `a2a.ucp.idempotency_key`. Keep nonce before idempotency; answer a replayed nonce with 429, not 401. For JSON-RPC transports, fingerprint the call (method and arguments without `meta` and the envelope `id`) and rewrite the replayed `id` to the retry's (18). Treat an empty or whitespace `Idempotency-Key` header as absent (22a). |
 | R1-h signature stage | 11 | Select the `Signature-Agent` member by `Signature-Input` label. Key resolution inside policy-aware handling. Checked against the conformance agent, not our own signer. |
+| R1-i reference MCP endpoint | 20, 22b | Run every MCP method through the kernel, or at least decode once with `-32700` on parse errors, the body-size limit, and `202` with no body for notifications. Per-tool `meta.required` from the pinned binding, including `idempotency-key` where it is required. |
 
 ### Wave R2 — security regressions (parallel to R1; disjoint files)
 
@@ -60,7 +67,7 @@ stage-only test passed). Any deviation from the plan goes into `docs/v1-decision
 | R3-a domain consolidation | 15 | One `Buyer`, `Total` (with `lines`), `Link`, `Message`, `LineItem`, `Item` in `Domain\Common`. Keep `OrderLineItem`. One `WireInput`. Update the snapshot. |
 | R3-b error and nonce surface | 16 | Finish the A11 re-parenting (drop `httpStatus()`, which also removes the 422/400 drift). One nonce interface; also fix `expiresAt` being stored as `created_at`. |
 | R3-c wire or remove | 14 | Wire `LoyaltyEnrichingModule` and `CheckoutSplitPaymentsExtension`. Read or delete `profileCacheMaxAge`, `ap2Enabled`, `autoGenerate`. Implement or drop `NegotiationSessionRepositoryInterface`. Add a versioned permalink route. |
-| R3-d release readiness | 16 | Core constraint `^1.0` in the bundle. A release-process step for inter-package constraints. Conformance agent job fails without the token once the secret exists. |
+| R3-d release readiness | 16, 22c | Core constraint `^1.0` in the bundle. A release-process step for inter-package constraints. Conformance agent job fails without the token once the secret exists. Run `conformance.yml` on push to `v1` while it is the integration branch (22c). |
 | R3-e compiled schemas | 5, E2 | `ucp-lock.json`, `ucp-schema resolve --bundle` into `resources/schema/compiled/<version>/`, CI freshness check; delete `UcpRequestSchemaProjector` and `tools/sync-ucp-schemas.php`. |
 
 ## Decisions needed
