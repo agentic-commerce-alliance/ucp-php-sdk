@@ -36,6 +36,9 @@ use Ucp\Sdk\Security\SdJwtMandateVerifier;
  * The payment mandate (`payment.instruments[*].credential.token`) is never rewritten. Its
  * verification belongs to the payment handler or PSP; configure a `PaymentMandateVerifierInterface`
  * to have the business check it as well.
+ *
+ * AP2 is opt-in: with `SecurityConfig::$ap2Enabled` off the module neither seals nor guards, and the
+ * profile does not advertise the capability.
  */
 final class Ap2MandateModule implements CapabilityModuleInterface, CheckoutExtensionInterface, ResponseSealerInterface
 {
@@ -98,7 +101,7 @@ final class Ap2MandateModule implements CapabilityModuleInterface, CheckoutExten
 
     private function negotiated(RequestContext $context): bool
     {
-        return CheckoutNegotiation::isNegotiated($context, UcpCapability::PaymentAp2Mandate);
+        return $context->config->security->ap2Enabled && CheckoutNegotiation::isNegotiated($context, UcpCapability::PaymentAp2Mandate);
     }
 
     /**

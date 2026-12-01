@@ -52,7 +52,7 @@ final class SubConfigTest extends TestCase
         self::assertSame([60, 60, 30, 3600], [$budget->maxFetchesPerWindow, $budget->windowSeconds, $budget->backoffBaseSeconds, $budget->backoffMaxSeconds]);
 
         $discovery = new DiscoveryConfig();
-        self::assertSame([300, 600, 1000, 604800, false], [$discovery->profileCacheMaxAge, $discovery->platformProfileCacheTtl, $discovery->platformProfileCacheMaxEntries, $discovery->negotiationSessionTtl, $discovery->developmentMode]);
+        self::assertSame([300, 600, 1000, false], [$discovery->profileCacheMaxAge, $discovery->platformProfileCacheTtl, $discovery->platformProfileCacheMaxEntries, $discovery->developmentMode]);
         self::assertEquals(new DiscoveryBudget(), $discovery->budget);
 
         $idempotency = new IdempotencyConfig();
@@ -62,7 +62,7 @@ final class SubConfigTest extends TestCase
         self::assertSame([10, 262144, 3], [$webhooks->timeoutSeconds, $webhooks->maxResponseBodyBytes, $webhooks->maxRetries]);
 
         $keys = new SigningKeyConfig();
-        self::assertSame([false, 'default', SignatureAlgorithm::Es256, 'P30D', 'P30D'], [$keys->autoGenerate, $keys->defaultKid, $keys->algorithm, $keys->retireAfter, $keys->retiredRetention]);
+        self::assertSame(['default', SignatureAlgorithm::Es256, 'P30D', 'P30D'], [$keys->defaultKid, $keys->algorithm, $keys->retireAfter, $keys->retiredRetention]);
 
         $oauth = new OAuthConfig();
         self::assertSame([600, null], [$oauth->authorizationCodeTtlSeconds, $oauth->issuer]);
@@ -83,8 +83,8 @@ final class SubConfigTest extends TestCase
         $budget = new DiscoveryBudget(1, 1, 1, 1);
         self::assertSame([1, 1, 1, 1], [$budget->maxFetchesPerWindow, $budget->windowSeconds, $budget->backoffBaseSeconds, $budget->backoffMaxSeconds]);
 
-        $discovery = new DiscoveryConfig(60, 60, 1, 1);
-        self::assertSame([60, 60, 1, 1], [$discovery->profileCacheMaxAge, $discovery->platformProfileCacheTtl, $discovery->platformProfileCacheMaxEntries, $discovery->negotiationSessionTtl]);
+        $discovery = new DiscoveryConfig(60, 60, 1);
+        self::assertSame([60, 60, 1], [$discovery->profileCacheMaxAge, $discovery->platformProfileCacheTtl, $discovery->platformProfileCacheMaxEntries]);
 
         self::assertSame(1, (new IdempotencyConfig(ttlSeconds: 1, maxStoredResponseBytes: 1))->ttlSeconds);
         self::assertSame(0, (new WebhookConfig(1, 1, 0))->maxRetries);
@@ -102,7 +102,6 @@ final class SubConfigTest extends TestCase
         yield 'profile cache below the spec floor' => [static fn (): object => new DiscoveryConfig(profileCacheMaxAge: 59), 'DiscoveryConfig::$profileCacheMaxAge must be at least 60, 59 given.'];
         yield 'platform profile cache below the floor' => [static fn (): object => new DiscoveryConfig(platformProfileCacheTtl: 59), 'DiscoveryConfig::$platformProfileCacheTtl must be at least 60, 59 given.'];
         yield 'no platform profile cache entries' => [static fn (): object => new DiscoveryConfig(platformProfileCacheMaxEntries: 0), 'DiscoveryConfig::$platformProfileCacheMaxEntries must be at least 1, 0 given.'];
-        yield 'zero negotiation session ttl' => [static fn (): object => new DiscoveryConfig(negotiationSessionTtl: 0), 'DiscoveryConfig::$negotiationSessionTtl must be at least 1, 0 given.'];
         yield 'zero fetch budget' => [static fn (): object => new DiscoveryBudget(maxFetchesPerWindow: 0), 'DiscoveryBudget::$maxFetchesPerWindow must be at least 1, 0 given.'];
         yield 'zero budget window' => [static fn (): object => new DiscoveryBudget(windowSeconds: 0), 'DiscoveryBudget::$windowSeconds must be at least 1, 0 given.'];
         yield 'zero backoff base' => [static fn (): object => new DiscoveryBudget(backoffBaseSeconds: 0), 'DiscoveryBudget::$backoffBaseSeconds must be at least 1, 0 given.'];

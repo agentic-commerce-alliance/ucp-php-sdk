@@ -171,5 +171,7 @@ What the SDK does not do:
   module, which then calls it for every instrument that carries a token.
 - It does not resolve trust anchors for mandate issuers. The issuer keys are whatever
   `platformKeys()` returns.
-- `ucp_sdk.security.ap2_enabled` is accepted and stored in `RuntimeConfig`, but no SDK code reads
-  it. Whether AP2 runs depends on the `CheckoutAp2KeysInterface` service and on negotiation.
+- AP2 is opt-in. The profile advertises `ap2_mandate`, and the module signs and verifies, only
+  when `ucp_sdk.security.ap2_enabled` (`SecurityConfig::$ap2Enabled`) is true, a
+  `CheckoutAp2KeysInterface` service exists and the platform negotiated the capability. The flag
+  defaults to `false`.

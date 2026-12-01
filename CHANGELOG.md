@@ -11,6 +11,10 @@
 - `Ucp\Sdk\Security\SignatureNonceStoreInterface` is removed; implement `Ucp\Sdk\Repository\SignatureNonceRepositoryInterface`, whose methods are now `consume($scope, $keyId, $nonce, \DateTimeImmutable $expiresAt, ?string $tenantId)`, `has()` and `purgeExpired(int $nowUnixTimestamp)`, which forgets nonces whose expiry has passed. The DBAL adapter adds a nullable `expires_at` to `ucp_signature_nonces`; rows written without one are purged 600 seconds after their `created_at`, as before.
 - `SecurityException::httpStatus()` is removed. The HTTP status of a security failure comes from `Ucp\Sdk\Error\ProtocolErrorCatalog`, as it already did on the wire.
 - `SignatureVerificationService` takes the tenant id instead of a clock skew; the skew is the one of its `Rfc9421RequestVerifier`.
+- `SecurityConfig::$ap2Enabled` (`security.ap2_enabled`, default `false`) now switches AP2 on. The profile advertises `ap2_mandate` and `Ap2MandateModule` signs and verifies only when it is `true` and a `CheckoutAp2KeysInterface` service exists. Set it to keep AP2 running.
+- `SigningKeyConfig::$autoGenerate` and the bundle option `signing_keys.auto_generate` are removed. Nothing read them; provision keys with `ucp:signing-keys:generate`. `$defaultKid` is now `SigningKeyConfig`'s first constructor argument.
+- `Ucp\Sdk\Repository\NegotiationSessionRepositoryInterface`, `Repository\Record\NegotiationSessionRecord`, `Ucp\Sdk\Symfony\Storage\DoctrineDbalNegotiationSessionRepository`, `DiscoveryConfig::$negotiationSessionTtl` and `discovery.negotiation_session_ttl` are removed, and the storage schema no longer defines `ucp_negotiation_sessions`. Nothing read a stored session. `DiscoveryConfig`'s later constructor arguments move up one position.
+- The bundle registers `CheckoutSplitPaymentsExtension` by default: completing a checkout with more than one payment instrument is refused with `invalid_request` unless `dev.ucp.common.payment.split_payments` was negotiated. Define a service with the class id to pass a `SplitPaymentConfig`.
 
 ### Added
 
@@ -18,6 +22,7 @@
 - `Ucp\Sdk\Kernel\Operation\ConfiguredCapabilityModuleInterface`, an optional module contract whose `capabilityConfig(RequestContext)` the profile builder publishes as the capability's `config`. `IdentityLinkingModule` and `PermalinkModule` implement it, so the profile now carries `config.scopes` for identity linking and the required `config.endpoint` for permalink.
 - `transport.version_endpoints` (`TransportConfig::$versionEndpoints`, a new last optional constructor argument) sets a transport endpoint for one protocol version, and `TransportConfig::endpointFor()` returns the endpoint a version's profile advertises. A host serving MCP under a separate URL per version can now advertise each one; before, every version's profile carried `transport.endpoints`.
 - `Ucp\Sdk\Domain\Common\Message::fieldRequired($path, $content)` builds the recoverable `field_required` error a checkout provider returns while a field it needs is missing.
+- A versioned permalink route, `/ucp/<version>/v1/permalink/{items}`, for every shipped protocol version. A version the request's `RuntimeConfig` does not serve answers `404 endpoint_not_found`.
 
 ### Changed
 
@@ -34,6 +39,8 @@
 - A signature whose nonce was already used is re-challenged with `429` `rate_limited` instead of `401` `signature_invalid`, as the signatures page allows: the signature is valid, and the agent should re-sign rather than check its key.
 - `Signature-Agent` keys are fetched from the member the signature covers (`"signature-agent";key="<member>"`, else the member named like the signature's label), not from the header's first member. Under the `log` signature policy, a malformed `Signature-Agent` or an unreachable key directory is logged and the request continues unverified; before, it was answered with an error as under `strict`.
 - The reference merchant's MCP endpoint runs every message through the kernel. Malformed JSON is `-32700` instead of `-32600`, `initialize` and `tools/list` are held to the body-size limit, and `notifications/initialized` is acknowledged with `202` and no body. MCP tool descriptors require `meta["idempotency-key"]` for `complete_checkout`, `cancel_checkout` and `cancel_cart`, as the binding does. `RequestContext::ATTR_JSON_RPC_METHOD` carries the JSON-RPC method to later stages.
+- Loyalty is applied: with a `LoyaltyProviderInterface` service, catalog search and lookup, cart and checkout responses carry the `loyalty` map. `LoyaltyEnrichingModule` was never wired.
+- Discovery sends `Cache-Control: public, max-age=` with `discovery.profile_cache_max_age` instead of a hardcoded value.
 
 ## 0.0.10 - 2026-11-26
 

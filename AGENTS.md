@@ -238,7 +238,7 @@ Storage adapter replacement. Application service definitions win over the bundle
 
 ```php
 $services->set(ManagedSigningKeyRepositoryInterface::class, PlatformSigningKeyRepository::class);
-$services->set(NegotiationSessionRepositoryInterface::class, PlatformNegotiationSessionRepository::class);
+$services->set(OAuthStateRepositoryInterface::class, PlatformOAuthStateRepository::class);
 ```
 
 Projects may also register their own `Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface`

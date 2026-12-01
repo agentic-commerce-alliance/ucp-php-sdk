@@ -12,6 +12,7 @@ use Ucp\Sdk\Domain\Profile\ProfileEntity;
 use Ucp\Sdk\Domain\Security\AgentKeyDirectory;
 use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Enum\UcpCapability;
+use Ucp\Sdk\Enum\UcpProtocolVersion;
 use Ucp\Sdk\Kernel\Operation\OperationRegistry;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Protocol\ProtocolPackInterface;
@@ -188,7 +189,7 @@ final readonly class DefaultProfileBuilder implements ProfileBuilderInterface
         $version = $pack->version();
         $capabilities = [];
 
-        foreach ($this->operations->servedCapabilityIds($version, $config->protocol->enabledCapabilities) as $id) {
+        foreach ($this->servedCapabilityIds($config, $version) as $id) {
             $known = UcpCapability::tryFrom($id);
             $name = $known !== null ? $pack->mapCapabilityName($known) : $id;
             $facts = CapabilityCatalog::describe($name, $version);
@@ -208,5 +209,20 @@ final readonly class DefaultProfileBuilder implements ProfileBuilderInterface
         ksort($capabilities);
 
         return $capabilities;
+    }
+
+    /**
+     * AP2 is opt-in (`security.ap2_enabled`): a registered AP2 module alone does not advertise it.
+     *
+     * @return list<string>
+     */
+    private function servedCapabilityIds(RuntimeConfig $config, UcpProtocolVersion $version): array
+    {
+        $ids = $this->operations->servedCapabilityIds($version, $config->protocol->enabledCapabilities);
+        if ($config->security->ap2Enabled) {
+            return $ids;
+        }
+
+        return array_values(array_filter($ids, static fn (string $id): bool => $id !== UcpCapability::PaymentAp2Mandate->value));
     }
 }

@@ -12,7 +12,6 @@ use Ucp\Sdk\Repository\Record\CachedDocument;
 use Ucp\Sdk\Repository\Record\IdempotencyKey;
 use Ucp\Sdk\Repository\Record\IdempotencyRecord;
 use Ucp\Sdk\Repository\Record\IdempotencyStatus;
-use Ucp\Sdk\Repository\Record\NegotiationSessionRecord;
 use Ucp\Sdk\Repository\Record\OAuthStateRecord;
 use Ucp\Sdk\Repository\Record\SigningKeyRecord;
 use Ucp\Sdk\Service\ClockInterface;
@@ -21,7 +20,6 @@ use Ucp\Sdk\Symfony\Storage\DefaultSecretEncryptor;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalAgentKeyDirectoryCacheRepository;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalDiscoveryBudgetRepository;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalIdempotencyRepository;
-use Ucp\Sdk\Symfony\Storage\DoctrineDbalNegotiationSessionRepository;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalOAuthStateRepository;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalPlatformProfileCacheRepository;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalSignatureNonceRepository;
@@ -107,16 +105,16 @@ final class DoctrineDbalSchemaPortabilityTest extends TestCase
     {
         $this->connect($platform, $dsn);
         $this->bootstrapper->ensureSchema();
-        $this->negotiationSessions()->save(new NegotiationSessionRecord('session-1', 'https://p.example/ucp', '2026-08-25', ['dev.ucp.shopping.checkout']));
-        $this->connection->executeStatement('ALTER TABLE ucp_negotiation_sessions DROP COLUMN payment_handler_ids');
-        $this->connection->createSchemaManager()->dropIndex('idx_ucp_negotiation_sessions_expires_at', 'ucp_negotiation_sessions');
+        $this->oauthState()->save(new OAuthStateRecord('code-1', 'client', 'subject', 'refresh-1'));
+        $this->connection->executeStatement('ALTER TABLE ucp_oauth_state DROP COLUMN consumed_at');
+        $this->connection->createSchemaManager()->dropIndex('idx_ucp_oauth_state_expires_at', 'ucp_oauth_state');
 
         $this->bootstrapper->ensureSchema();
 
-        $table = $this->connection->createSchemaManager()->introspectTable('ucp_negotiation_sessions');
-        self::assertTrue($table->hasColumn('payment_handler_ids'), 'the missing column is added back');
-        self::assertTrue($table->hasIndex('idx_ucp_negotiation_sessions_expires_at'), 'the missing index is added back');
-        self::assertSame('https://p.example/ucp', $this->negotiationSessions()->find('session-1')?->platformProfileUri);
+        $table = $this->connection->createSchemaManager()->introspectTable('ucp_oauth_state');
+        self::assertTrue($table->hasColumn('consumed_at'), 'the missing column is added back');
+        self::assertTrue($table->hasIndex('idx_ucp_oauth_state_expires_at'), 'the missing index is added back');
+        self::assertSame('refresh-1', $this->oauthState()->consume('code-1')?->refreshToken);
     }
 
     #[Test]
@@ -170,9 +168,6 @@ final class DoctrineDbalSchemaPortabilityTest extends TestCase
         self::assertTrue($nonces->consume('rest', 'kid-1', 'nonce-1', new \DateTimeImmutable('+5 minutes')));
         self::assertFalse($nonces->consume('rest', 'kid-1', 'nonce-1', new \DateTimeImmutable('+5 minutes')));
         self::assertTrue($nonces->has('rest', 'kid-1', 'nonce-1'));
-
-        $this->negotiationSessions()->save(new NegotiationSessionRecord('session-1', 'https://p.example/ucp', '2026-08-25', ['a'], ['h']));
-        self::assertSame(['h'], $this->negotiationSessions()->findByProfileUri('https://p.example/ucp')?->paymentHandlerIds);
 
         $document = new CachedDocument('https://p.example/ucp', '{"ucp":{}}', 1_800_000_600, '"etag"');
         $profiles = new DoctrineDbalPlatformProfileCacheRepository($this->connection);
@@ -241,11 +236,11 @@ final class DoctrineDbalSchemaPortabilityTest extends TestCase
         return new DoctrineDbalSigningKeyRepository($this->connection, new DefaultSecretEncryptor('portability-secret'));
     }
 
-    private function negotiationSessions(): DoctrineDbalNegotiationSessionRepository
+    private function oauthState(): DoctrineDbalOAuthStateRepository
     {
         $clock = $this->createMock(ClockInterface::class);
         $clock->method('now')->willReturn(new \DateTimeImmutable('@1800000000'));
 
-        return new DoctrineDbalNegotiationSessionRepository($this->connection, $clock);
+        return new DoctrineDbalOAuthStateRepository($this->connection, new DefaultSecretEncryptor('portability-secret'), $clock);
     }
 }

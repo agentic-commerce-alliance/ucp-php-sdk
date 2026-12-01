@@ -115,12 +115,13 @@ The flat `ucp_sdk` tree is now grouped. It mirrors `Ucp\Sdk\Config\RuntimeConfig
 | `allowed_profile_hosts` | `security.allowed_profile_hosts` |
 | `allowed_agent_domains` | `security.allowed_agent_domains` |
 | `max_request_body_bytes` | `security.max_request_body_bytes` |
-| `ap2.enabled` | `security.ap2_enabled` |
+| `ap2.enabled` | `security.ap2_enabled`, default `false`. AP2 now needs it set to `true` as well as a `CheckoutAp2KeysInterface` service |
 | `transports` | `transport.enabled` |
 | `transport_endpoints` | `transport.endpoints` |
 | `allowed_embedded_origins` | `transport.allowed_embedded_origins` |
 | `profile_fetching_development_mode` | `discovery.development_mode` |
-| `profile_cache_max_age`, `platform_profile_cache_ttl`, `platform_profile_cache_max_entries`, `negotiation_session_ttl` | `discovery.*` with the same names |
+| `negotiation_session_ttl` | Removed together with negotiation-session storage, which nothing read |
+| `profile_cache_max_age`, `platform_profile_cache_ttl`, `platform_profile_cache_max_entries` | `discovery.*` with the same names |
 | `discovery.max_fetches_per_window`, `discovery.window_seconds`, `discovery.backoff_base_seconds`, `discovery.backoff_max_seconds` | `discovery.budget.*` with the same names |
 | `idempotency_required` | `idempotency.required` |
 | `idempotency_ttl` | `idempotency.ttl_seconds` |
@@ -128,7 +129,8 @@ The flat `ucp_sdk` tree is now grouped. It mirrors `Ucp\Sdk\Config\RuntimeConfig
 | `webhooks.timeout` | `webhooks.timeout_seconds` |
 | `webhooks.max_response_body_bytes` | unchanged |
 | (none) | `webhooks.max_retries` (default `3`) |
-| `signing_keys.auto_generate`, `default_kid`, `algorithm`, `retire_after` | unchanged |
+| `signing_keys.auto_generate` | Removed. Keys are never generated on demand; provision them with `ucp:signing-keys:generate` |
+| `signing_keys.default_kid`, `algorithm`, `retire_after` | unchanged |
 | `signing_keys.retired_key_retention` | `signing_keys.retired_retention` |
 | `oauth.authorization_code_ttl` | `oauth.authorization_code_ttl_seconds` |
 | (none) | `oauth.issuer` |
@@ -224,10 +226,12 @@ Table names are unchanged. Every primary key now starts with `tenant_id` (decisi
 | `ucp_oauth_state` | `(code_hash)` | `(tenant_id, code_hash)` |
 | `ucp_platform_profile_cache` | `(uri)` | `(tenant_id, uri)`; `expires_at` is a non-null `bigint` |
 | `ucp_agent_key_directory_cache` | `(uri)` | `(tenant_id, uri)`; adds `etag`; `expires_at` is a non-null `bigint` |
-| `ucp_negotiation_sessions` | `(id)` | `(tenant_id, id)` |
 | `ucp_signature_nonces` | `(scope, kid, signature_hash)` | `(tenant_id, scope, kid, signature_hash)`; adds a nullable `expires_at`, and a row without one is purged 600 seconds after its `created_at` |
 | `ucp_discovery_windows` | `(window_start)` | `(tenant_id, window_start)` |
 | `ucp_discovery_backoff` | `(uri)` | `(tenant_id, uri)` |
+
+`ucp_negotiation_sessions` is gone: 1.0.0 neither creates nor reads it. The bootstrapper never
+drops a table, so an existing one stays behind; drop it by hand once you no longer roll back.
 
 `SchemaBootstrapper::ensureSchema()` and `ucp:storage:bootstrap` are additive only. They create
 missing tables, add missing columns, and add missing indexes. They never change a primary key and
@@ -331,7 +335,7 @@ For an MCP endpoint built on the kernel, see
 | `WebhookDispatchResult` | `Domain\Webhook\WebhookDispatchResult` |
 | `IdempotencyRecord` | `Repository\Record\IdempotencyRecord` |
 | `OAuthState` | `Repository\Record\OAuthStateRecord` |
-| `NegotiationSession` | `Repository\Record\NegotiationSessionRecord` |
+| `NegotiationSession`, `NegotiationSessionRepositoryInterface` | Removed. Nothing read a stored session |
 | `CachedPlatformProfile` | `Repository\Record\CachedDocument` |
 
 ### Enums, Events, And Exceptions

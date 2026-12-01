@@ -16,6 +16,7 @@ use Ucp\Sdk\Module\CheckoutModule;
 use Ucp\Sdk\Module\DiscountModule;
 use Ucp\Sdk\Module\IdentityLinkingModule;
 use Ucp\Sdk\Module\LocationModule;
+use Ucp\Sdk\Module\LoyaltyEnrichingModule;
 use Ucp\Sdk\Module\LoyaltyModule;
 use Ucp\Sdk\Module\OrderModule;
 use Ucp\Sdk\Module\PermalinkModule;
@@ -39,7 +40,8 @@ use Ucp\Sdk\Symfony\Bridge\OAuthAuthorizationFlow;
 /**
  * Automatically wires core capability modules whenever the host application registers the
  * corresponding `Ucp\Sdk\Provider\*Interface` service, and the OAuth authorization code flow when it
- * registers an `IdentityLinkingAuthorizationInterface`.
+ * registers an `IdentityLinkingAuthorizationInterface`. With a loyalty provider, the catalog, cart
+ * and checkout modules are decorated by `LoyaltyEnrichingModule`.
  *
  * @internal
  */
@@ -60,6 +62,7 @@ final class RegisterCapabilityModulesPass implements CompilerPassInterface
         $this->registerSimpleModule($container, PermalinkProviderInterface::class, PermalinkModule::class);
         $this->registerSimpleModule($container, IdentityLinkingProviderInterface::class, IdentityLinkingModule::class);
         $this->registerAp2Module($container);
+        $this->registerLoyaltyEnrichment($container);
         $this->registerOAuthAuthorizationFlow($container);
     }
 
@@ -144,6 +147,31 @@ final class RegisterCapabilityModulesPass implements CompilerPassInterface
         $ap2->addTag(self::TAG_CHECKOUT_EXTENSION);
         $ap2->addTag(self::TAG_RESPONSE_SEALER);
         $container->setDefinition(Ap2MandateModule::class, $ap2);
+    }
+
+    /**
+     * Loyalty has no endpoint of its own: it extends the catalog search and lookup, cart and checkout
+     * responses. Each of those modules is decorated, so the decorator takes over its tag.
+     */
+    private function registerLoyaltyEnrichment(ContainerBuilder $container): void
+    {
+        if (! $container->hasDefinition(LoyaltyModule::class)) {
+            return;
+        }
+
+        foreach ([CatalogModule::class, CartModule::class, CheckoutModule::class] as $moduleId) {
+            $decoratorId = $moduleId . '.loyalty_enriching';
+            if (! $container->hasDefinition($moduleId) || $container->hasDefinition($decoratorId)) {
+                continue;
+            }
+
+            $decorator = new Definition(LoyaltyEnrichingModule::class, [
+                new Reference($decoratorId . '.inner'),
+                new Reference(LoyaltyModule::class),
+            ]);
+            $decorator->setDecoratedService($moduleId);
+            $container->setDefinition($decoratorId, $decorator);
+        }
     }
 
     private function hasService(ContainerBuilder $container, string $id): bool

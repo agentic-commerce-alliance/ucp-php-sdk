@@ -21,7 +21,7 @@ use Ucp\Sdk\Symfony\Controller\RestFrontController;
  *
  * Routes are built once per container, so they cannot follow a per-request
  * `RuntimeConfigResolverInterface`. Whether a version is served is decided per request instead:
- * `ProtocolVersionStage` and the discovery, agent-card and embedded controllers answer
+ * `ProtocolVersionStage` and the discovery, agent-card, embedded and permalink controllers answer
  * `404 endpoint_not_found` for a version the resolved `RuntimeConfig` does not serve.
  *
  * @internal
@@ -81,6 +81,7 @@ final class DynamicVersionRouteLoader extends Loader
         $slug = str_replace('-', '_', $version);
 
         $routes->add('ucp_discovery_' . $slug, self::route('/.well-known/ucp/' . $version, ['_controller' => DiscoveryController::class . '::profile', '_ucp_version' => $version], ['GET']));
+        $routes->add('ucp_permalink_' . $slug, self::route('/ucp/' . $version . '/v1/permalink/{items}', ['_controller' => PermalinkController::class . '::redirect', '_ucp_version' => $version, 'items' => ''], ['GET'], ['items' => '.*']));
         $routes->add('ucp_rest_' . $slug, self::route('/ucp/' . $version . '/v1/{path}', ['_controller' => RestFrontController::class . '::handle', '_ucp_version' => $version], self::REST_METHODS, ['path' => '.+']));
         $routes->add('ucp_a2a_agent_card_' . $slug, self::route('/ucp/' . $version . '/agent-card.json', ['_controller' => A2aController::class . '::agentCard', '_ucp_version' => $version], ['GET']));
         $routes->add('ucp_a2a_rpc_' . $slug, self::route('/ucp/' . $version . '/a2a', ['_controller' => A2aController::class . '::rpc', '_ucp_version' => $version], ['POST']));

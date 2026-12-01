@@ -7,6 +7,7 @@ namespace Ucp\Sdk\Symfony\Controller;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Ucp\Sdk\Enum\Transport;
+use Ucp\Sdk\Enum\UcpProtocolVersion;
 use Ucp\Sdk\Error\ProtocolErrorCatalog;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\RestErrorRenderer;
@@ -30,18 +31,20 @@ final readonly class PermalinkController
     ) {
     }
 
-    public function redirect(Request $request, string $items = ''): Response
+    public function redirect(Request $request, string $items = '', ?string $_ucp_version = null): Response
     {
         if ($this->permalinks === null) {
-            $error = ProtocolErrorCatalog::resolve(new UcpProtocolException(ProtocolErrorCode::EndpointNotFound));
-
-            return SymfonyHttpBridge::toSymfonyResponse($this->restErrors->render($error));
+            return $this->notFound();
         }
 
         $http = SymfonyHttpBridge::toSdkRequest($request, false);
         $config = $this->configs->resolve($http);
-        $pack = $this->packs->get($config->protocol->primaryVersion);
-        $context = new RequestContext(Transport::Rest, $http, $config, bin2hex(random_bytes(8)), $config->protocol->primaryVersion, $pack);
+        $version = $_ucp_version !== null ? UcpProtocolVersion::tryFrom($_ucp_version) : $config->protocol->primaryVersion;
+        if ($version === null || ! $config->protocol->serves($version)) {
+            return $this->notFound();
+        }
+
+        $context = new RequestContext(Transport::Rest, $http, $config, bin2hex(random_bytes(8)), $version, $this->packs->get($version));
 
         $rawServerQuery = $request->server->get('QUERY_STRING');
         $rawQuery = is_string($rawServerQuery) ? $rawServerQuery : '';
@@ -51,5 +54,12 @@ final readonly class PermalinkController
             'Location' => $target->location,
             'Cache-Control' => 'no-store',
         ]);
+    }
+
+    private function notFound(): Response
+    {
+        $error = ProtocolErrorCatalog::resolve(new UcpProtocolException(ProtocolErrorCode::EndpointNotFound));
+
+        return SymfonyHttpBridge::toSymfonyResponse($this->restErrors->render($error));
     }
 }
