@@ -16,6 +16,7 @@ use Ucp\Sdk\Domain\Capability\PkceVerifier;
 use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Repository\Record\CachedDocument;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalPlatformProfileCacheRepository;
+use Ucp\Sdk\Tests\Support\WireJson;
 
 final class ReferenceMerchantAppTest extends TestCase
 {
@@ -440,32 +441,28 @@ final class ReferenceMerchantAppTest extends TestCase
             self::assertSame(202, $notification->getStatusCode());
             self::assertSame('', (string) $notification->getContent());
 
-            $initialize = json_decode((string) $post('{"jsonrpc":"2.0","id":"init-1","method":"initialize","params":{}}', '/ucp/2026-04-08/mcp')->getContent(), true, 512, \JSON_THROW_ON_ERROR);
-            self::assertIsArray($initialize);
-            self::assertSame('init-1', $initialize['id']);
-            self::assertSame('2026-04-08', $initialize['result']['serverInfo']['version'] ?? null);
+            $initialize = WireJson::object((string) $post('{"jsonrpc":"2.0","id":"init-1","method":"initialize","params":{}}', '/ucp/2026-04-08/mcp')->getContent());
+            self::assertSame('init-1', WireJson::at($initialize, 'id'));
+            self::assertSame('2026-04-08', WireJson::at($initialize, 'result', 'serverInfo', 'version'));
 
             // The kernel decodes the body: malformed JSON is a parse error, not an invalid request.
-            $malformed = json_decode((string) $post('{"jsonrpc":"2.0","method":')->getContent(), true, 512, \JSON_THROW_ON_ERROR);
-            self::assertIsArray($malformed);
-            self::assertSame(-32700, $malformed['error']['code'] ?? null);
+            $malformed = WireJson::object((string) $post('{"jsonrpc":"2.0","method":')->getContent());
+            self::assertSame(-32700, WireJson::at($malformed, 'error', 'code'));
 
             // The body-size limit applies to session methods too.
             $oversized = $post(json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list', 'params' => ['pad' => str_repeat('x', 262_144)]], \JSON_THROW_ON_ERROR));
             self::assertSame(413, $oversized->getStatusCode());
             self::assertStringContainsString('payload_too_large', (string) $oversized->getContent());
 
-            $unknown = json_decode((string) $post('{"jsonrpc":"2.0","id":7,"method":"resources/list"}')->getContent(), true, 512, \JSON_THROW_ON_ERROR);
-            self::assertIsArray($unknown);
-            self::assertSame(7, $unknown['id']);
-            self::assertSame(-32601, $unknown['error']['code'] ?? null);
+            $unknown = WireJson::object((string) $post('{"jsonrpc":"2.0","id":7,"method":"resources/list"}')->getContent());
+            self::assertSame(7, WireJson::at($unknown, 'id'));
+            self::assertSame(-32601, WireJson::at($unknown, 'error', 'code'));
 
-            $list = json_decode((string) $post('{"jsonrpc":"2.0","id":1,"method":"tools/list"}')->getContent(), true, 512, \JSON_THROW_ON_ERROR);
-            self::assertIsArray($list);
-            self::assertIsArray($list['result']['tools'] ?? null);
-            $tools = array_column($list['result']['tools'], 'inputSchema', 'name');
-            self::assertSame(['ucp-agent', 'idempotency-key'], $tools['complete_checkout']['properties']['meta']['required'] ?? null);
-            self::assertSame(['ucp-agent'], $tools['create_checkout']['properties']['meta']['required'] ?? null);
+            $tools = WireJson::at(WireJson::object((string) $post('{"jsonrpc":"2.0","id":1,"method":"tools/list"}')->getContent()), 'result', 'tools');
+            self::assertIsArray($tools);
+            $schemas = array_column($tools, 'inputSchema', 'name');
+            self::assertSame(['ucp-agent', 'idempotency-key'], WireJson::at($schemas, 'complete_checkout', 'properties', 'meta', 'required'));
+            self::assertSame(['ucp-agent'], WireJson::at($schemas, 'create_checkout', 'properties', 'meta', 'required'));
         } finally {
             $kernel->shutdown();
         }

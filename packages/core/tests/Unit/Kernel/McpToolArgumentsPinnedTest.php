@@ -117,6 +117,13 @@ final class McpToolArgumentsPinnedTest extends TestCase
             $required = [...$required, ...self::metaRequired($document, $part)];
         }
 
-        return array_values(array_unique(array_map(strval(...), $required)));
+        $keys = [];
+
+        foreach ($required as $key) {
+            self::assertIsString($key);
+            $keys[] = $key;
+        }
+
+        return array_values(array_unique($keys));
     }
 }
