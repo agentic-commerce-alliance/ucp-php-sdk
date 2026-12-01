@@ -219,6 +219,13 @@ Spec paths below are relative to `packages/core/resources/schema/pinned/<version
 | RC4 | `protocol.external_supported_versions` and `transport.version_endpoints` are built with `normalizeKeys(false)`. | Symfony's prototyped array nodes rewrite `-` to `_` in keys, so `2025-12-01` arrived as `2025_12_01`, which `ProtocolConfig` refuses because it is not a `YYYY-MM-DD` date: `external_supported_versions` could not be set through the bundle at all. |
 | RC5 | Review finding 21: `CapabilityNegotiationStage` negotiates against `DefaultProfileBuilder::negotiationProfile()`, which carries the version and the capabilities with their `extends` and asks no payment handler and no configured module. When `ProfileBuilderInterface` is a host's own service, the stage still calls its `build()`. `ProfileBuilderInterface` is unchanged. | Every request built payment handler descriptors, services and, since RC2, capability configs, and the stage used only the capability versions: it drops the intersected handlers (RA2), and `ResponseEnvelopeAssembler` asks `PaymentHandlerSourceInterface::handlersFor()` again for the response. A new method on the stable interface would break every host builder; falling back to `build()` keeps a host's profile authoritative for negotiation. |
 
+## Checkout field requirements
+
+| # | Decision | Reason |
+|---|---|---|
+| F1 | The reference merchant no longer keeps a checkout `incomplete` until a buyer email is present; its checkouts are `ready_for_complete` once priced. A platform that needs a field the protocol leaves optional enforces it in its own checkout provider. | `buyer` is optional on create and update and omitted on complete in both pinned releases, and `buyer.json` requires nothing. The rule came from Shopware, which cannot place an order without an email, and it belongs in `SwagAgenticCommerce`'s provider rather than in the generic example. It also blocked `checkout.complete` in `shopware/ucp-conformance-agent`, which creates its checkout without a buyer. |
+| F2 | `CheckoutMessage::fieldRequired(string $path, string $content)` builds the `field_required` error with severity `recoverable`, the shape of the checkout specification's own example. The SDK does not derive the checkout status from a list of required fields. | The status stays the provider's decision, as it is for every other condition; a declarative requirement list would be a new configuration contract for one message. `recoverable` is the spec's severity for a condition the platform can resolve in band by modifying inputs (`message_error.json`). |
+
 ## Repository cleanup: one schema source, one conformance oracle
 
 | # | Decision | Reason |

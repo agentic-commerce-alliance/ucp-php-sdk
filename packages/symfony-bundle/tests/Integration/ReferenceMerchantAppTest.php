@@ -350,14 +350,8 @@ final class ReferenceMerchantAppTest extends TestCase
             self::assertIsArray($ap2Checkout['ap2'] ?? null);
             self::assertIsString($ap2Checkout['ap2']['merchant_authorization'] ?? null);
             self::assertIsString($ap2Checkout['id'] ?? null);
-            self::assertSame('incomplete', $ap2Checkout['status']);
-            self::assertSame([[
-                'type' => 'error',
-                'code' => 'field_required',
-                'path' => '$.buyer.email',
-                'content' => 'Buyer email is required',
-                'severity' => 'recoverable',
-            ]], $ap2Checkout['messages']);
+            self::assertSame('ready_for_complete', $ap2Checkout['status']);
+            self::assertArrayNotHasKey('messages', $ap2Checkout);
 
             $ap2Refused = $this->jsonRequest($kernel, 'POST', 'https://merchant.ucp.test/ucp/v1/checkout-sessions/' . $ap2Checkout['id'] . '/complete', 200, [
                 'payment' => [
