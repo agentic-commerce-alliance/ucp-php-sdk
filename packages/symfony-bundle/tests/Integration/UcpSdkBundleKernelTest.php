@@ -275,7 +275,12 @@ final class UcpSdkBundleKernelTest extends TestCase
         $this->bootstrapAndGenerateKey($kernel);
         $before = time();
 
-        $response = $kernel->handle($this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey, 'nonce-1'));
+        $request = $this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey, 'nonce-1');
+        preg_match('/;created=(\d+)/', (string) $request->headers->get('signature-input'), $match);
+        $created = $match[1] ?? null;
+        self::assertNotNull($created);
+
+        $response = $kernel->handle($request);
 
         self::assertSame(201, $response->getStatusCode(), (string) $response->getContent());
         $connection = $kernel->getContainer()->get('ucp_sdk.storage.connection');
@@ -286,11 +291,12 @@ final class UcpSdkBundleKernelTest extends TestCase
         $expiresAt = $row['expires_at'];
         self::assertIsNumeric($createdAt);
         self::assertIsNumeric($expiresAt);
-        // Seen now; forgettable once the signature, created now, is past the default 300 s
-        // lifetime plus 60 s of clock skew.
+        // Seen now; forgettable once the signature is past the default 300 s lifetime plus 60 s
+        // of clock skew, counted from its own `created`. Signing and handling may straddle a
+        // second, so `created_at` is only bounded, not compared with `created`.
         self::assertGreaterThanOrEqual($before, (int) $createdAt);
         self::assertLessThanOrEqual(time(), (int) $createdAt);
-        self::assertSame(360, (int) $expiresAt - (int) $createdAt);
+        self::assertSame((int) $created + 360, (int) $expiresAt);
     }
 
     #[Test]
