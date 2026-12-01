@@ -27,7 +27,6 @@ final class StorageCleanupService
 
         $this->repositories->oauthStates->purgeExpired($reference);
         $this->repositories->idempotency->purgeExpired($reference);
-        $this->repositories->negotiationSessions->purgeExpired($reference);
         $this->repositories->platformProfiles->purgeExpired($reference);
         $this->repositories->agentKeyDirectories->purgeExpired($reference);
         $this->repositories->signatureNonces->purgeExpired($reference);

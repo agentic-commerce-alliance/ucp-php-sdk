@@ -52,7 +52,6 @@ Examples:
 
 - `ManagedSigningKeyRepositoryInterface`
 - `PlatformProfileCacheRepositoryInterface`
-- `NegotiationSessionRepositoryInterface`
 - `SignatureNonceRepositoryInterface`
 
 The merchant example app shows this boundary by keeping SDK state in SQLite while merchant state stays in JSON files.

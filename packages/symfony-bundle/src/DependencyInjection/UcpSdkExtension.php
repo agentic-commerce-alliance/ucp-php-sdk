@@ -55,6 +55,7 @@ use Ucp\Sdk\Protocol\ProtocolPackRegistry;
 use Ucp\Sdk\Protocol\Version\V20260408\ProtocolPack as ProtocolPack20260408;
 use Ucp\Sdk\Protocol\Version\V20260825\ProtocolPack as ProtocolPack20260825;
 use Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface;
+use Ucp\Sdk\Provider\Extension\CheckoutSplitPaymentsExtension;
 use Ucp\Sdk\Provider\Extension\OrderWebhookEnricherInterface;
 use Ucp\Sdk\Provider\PaymentHandlerCatalog;
 use Ucp\Sdk\Provider\PaymentHandlerInterface;
@@ -62,7 +63,6 @@ use Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface;
 use Ucp\Sdk\Repository\DiscoveryBudgetRepositoryInterface;
 use Ucp\Sdk\Repository\IdempotencyRepositoryInterface;
 use Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface;
-use Ucp\Sdk\Repository\NegotiationSessionRepositoryInterface;
 use Ucp\Sdk\Repository\OAuthStateRepositoryInterface;
 use Ucp\Sdk\Repository\PlatformProfileCacheRepositoryInterface;
 use Ucp\Sdk\Repository\SignatureNonceRepositoryInterface;
@@ -114,7 +114,6 @@ use Ucp\Sdk\Symfony\Storage\DefaultSecretEncryptor;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalAgentKeyDirectoryCacheRepository;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalDiscoveryBudgetRepository;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalIdempotencyRepository;
-use Ucp\Sdk\Symfony\Storage\DoctrineDbalNegotiationSessionRepository;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalOAuthStateRepository;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalPlatformProfileCacheRepository;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalSignatureNonceRepository;
@@ -193,6 +192,9 @@ final class UcpSdkExtension extends Extension
         $container->setAlias(SigningKeyManagerInterface::class, DefaultSigningKeyManager::class);
 
         $container->setDefinition(SdJwtMandateVerifier::class, new Definition(SdJwtMandateVerifier::class, [new Reference(ClockInterface::class)]));
+        // Refuses several instruments unless split_payments was negotiated; an application service
+        // with this id replaces it, for example to pass a SplitPaymentConfig.
+        $container->setDefinition(CheckoutSplitPaymentsExtension::class, (new Definition(CheckoutSplitPaymentsExtension::class))->addTag(RegisterCapabilityModulesPass::TAG_CHECKOUT_EXTENSION));
 
         $container->setDefinition(OpisSchemaValidator::class, new Definition(OpisSchemaValidator::class));
         $container->setAlias(SchemaValidatorInterface::class, OpisSchemaValidator::class);
@@ -257,7 +259,6 @@ final class UcpSdkExtension extends Extension
         $signingKeys = self::section($config, 'signing_keys');
 
         $maxEntries = self::intValue($discovery, 'platform_profile_cache_max_entries', 1000);
-        $negTtl = self::intValue($discovery, 'negotiation_session_ttl', 604800);
         $idemTtl = self::intValue($idempotency, 'ttl_seconds', 86400);
         $oauthTtl = self::intValue($oauth, 'authorization_code_ttl_seconds', 600);
         $retiredRetention = self::stringValue($signingKeys, 'retired_retention', 'P30D');
@@ -277,9 +278,6 @@ final class UcpSdkExtension extends Extension
         $container->setDefinition(DoctrineDbalOAuthStateRepository::class, new Definition(DoctrineDbalOAuthStateRepository::class, [$connRef, new Reference(SecretEncryptorInterface::class), new Reference(ClockInterface::class), $oauthTtl]));
         $container->setAlias(OAuthStateRepositoryInterface::class, DoctrineDbalOAuthStateRepository::class);
 
-        $container->setDefinition(DoctrineDbalNegotiationSessionRepository::class, new Definition(DoctrineDbalNegotiationSessionRepository::class, [$connRef, new Reference(ClockInterface::class), $negTtl]));
-        $container->setAlias(NegotiationSessionRepositoryInterface::class, DoctrineDbalNegotiationSessionRepository::class);
-
         $container->setDefinition(DoctrineDbalIdempotencyRepository::class, new Definition(DoctrineDbalIdempotencyRepository::class, [$connRef, new Reference(SecretEncryptorInterface::class), new Reference(ClockInterface::class), $idemTtl]));
         $container->setAlias(IdempotencyRepositoryInterface::class, DoctrineDbalIdempotencyRepository::class);
 
@@ -289,7 +287,6 @@ final class UcpSdkExtension extends Extension
         $container->setDefinition(StorageRepositories::class, new Definition(StorageRepositories::class, [
             new Reference(OAuthStateRepositoryInterface::class),
             new Reference(IdempotencyRepositoryInterface::class),
-            new Reference(NegotiationSessionRepositoryInterface::class),
             new Reference(PlatformProfileCacheRepositoryInterface::class),
             new Reference(AgentKeyDirectoryCacheRepositoryInterface::class),
             new Reference(SignatureNonceRepositoryInterface::class),

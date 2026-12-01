@@ -36,7 +36,6 @@ final class RuntimeConfigTest extends TestCase
         self::assertSame(PlatformPolicy::Listed, $config->security->platformPolicy);
         self::assertFalse($config->security->responseSigningEnabled);
         self::assertFalse($config->idempotency->required);
-        self::assertFalse($config->signingKeys->autoGenerate);
         self::assertSame(SignatureAlgorithm::Es256, $config->signingKeys->algorithm);
         self::assertNull($config->tenantId);
     }
@@ -50,7 +49,6 @@ final class RuntimeConfigTest extends TestCase
         self::assertSame(262144, $config->security->maxRequestBodyBytes);
         self::assertSame(600, $config->discovery->platformProfileCacheTtl);
         self::assertSame(1000, $config->discovery->platformProfileCacheMaxEntries);
-        self::assertSame(604800, $config->discovery->negotiationSessionTtl);
         self::assertSame(86400, $config->idempotency->ttlSeconds);
         self::assertSame(262144, $config->idempotency->maxStoredResponseBytes);
         self::assertSame(10, $config->webhooks->timeoutSeconds);
@@ -98,13 +96,13 @@ final class RuntimeConfigTest extends TestCase
         $config = RuntimeConfig::builder('https://shop.example')
             ->withIdempotency(new \Ucp\Sdk\Config\IdempotencyConfig(required: true))
             ->withWebhooks(new \Ucp\Sdk\Config\WebhookConfig(timeoutSeconds: 3))
-            ->withSigningKeys(new \Ucp\Sdk\Config\SigningKeyConfig(autoGenerate: true))
+            ->withSigningKeys(new \Ucp\Sdk\Config\SigningKeyConfig(defaultKid: 'rotated'))
             ->withOAuth(new \Ucp\Sdk\Config\OAuthConfig(authorizationCodeTtlSeconds: 30))
             ->build();
 
         self::assertTrue($config->idempotency->required);
         self::assertSame(3, $config->webhooks->timeoutSeconds);
-        self::assertTrue($config->signingKeys->autoGenerate);
+        self::assertSame('rotated', $config->signingKeys->defaultKid);
         self::assertSame(30, $config->oauth->authorizationCodeTtlSeconds);
     }
 

@@ -56,7 +56,7 @@ final readonly class DiscoveryController
             Response::HTTP_OK,
             [
                 'Content-Type' => 'application/json',
-                'Cache-Control' => 'public, max-age=300',
+                'Cache-Control' => 'public, max-age=' . $config->discovery->profileCacheMaxAge,
             ],
         );
     }

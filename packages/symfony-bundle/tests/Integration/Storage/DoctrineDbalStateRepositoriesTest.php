@@ -6,10 +6,8 @@ namespace Ucp\Sdk\Symfony\Tests\Integration\Storage;
 
 use PHPUnit\Framework\Attributes\Test;
 use Ucp\Sdk\Repository\Record\CachedDocument;
-use Ucp\Sdk\Repository\Record\NegotiationSessionRecord;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalAgentKeyDirectoryCacheRepository;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalDiscoveryBudgetRepository;
-use Ucp\Sdk\Symfony\Storage\DoctrineDbalNegotiationSessionRepository;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalPlatformProfileCacheRepository;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalSignatureNonceRepository;
 
@@ -77,40 +75,6 @@ final class DoctrineDbalStateRepositoriesTest extends StorageTestCase
 
         self::assertFalse($nonces->has('s', 'k', 'old'));
         self::assertTrue($nonces->has('s', 'k', 'recent'));
-    }
-
-    #[Test]
-    public function aNegotiationSessionRoundTripsAndIsFoundByProfileUri(): void
-    {
-        $sessions = new DoctrineDbalNegotiationSessionRepository($this->connection, $this->clock, 1000);
-        $sessions->save(new NegotiationSessionRecord('s-1', 'https://p.example/ucp', '2026-08-25', ['dev.ucp.shopping.checkout'], ['h1', 'h2']));
-
-        $byId = $sessions->find('s-1');
-        $byUri = $sessions->findByProfileUri('https://p.example/ucp');
-
-        self::assertNotNull($byId);
-        self::assertSame('2026-08-25', $byId->protocolVersion);
-        self::assertSame(['dev.ucp.shopping.checkout'], $byId->activeCapabilities);
-        self::assertSame(['h1', 'h2'], $byId->paymentHandlerIds);
-        self::assertSame('s-1', $byUri?->id);
-        self::assertNull($sessions->find('s-1', 'tenant-a'));
-        self::assertNull($sessions->findByProfileUri('https://p.example/ucp', 'tenant-a'));
-    }
-
-    #[Test]
-    public function aNegotiationSessionExpiresAfterItsTtlAndIsPurged(): void
-    {
-        $sessions = new DoctrineDbalNegotiationSessionRepository($this->connection, $this->clock, 1000);
-        $sessions->save(new NegotiationSessionRecord('s-1', 'https://p.example/ucp', 'v', []));
-
-        $this->now += 999;
-        self::assertNotNull($sessions->find('s-1'));
-        $this->now += 2;
-        self::assertNull($sessions->find('s-1'));
-        self::assertNull($sessions->findByProfileUri('https://p.example/ucp'));
-
-        $sessions->purgeExpired($this->now);
-        self::assertSame(0, $this->rowCount('ucp_negotiation_sessions'));
     }
 
     #[Test]

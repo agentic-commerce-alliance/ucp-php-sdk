@@ -14,7 +14,6 @@ final readonly class SigningKeyConfig
      * @param string $retiredRetention ISO 8601 duration a retired key stays published so in-flight signatures still verify
      */
     public function __construct(
-        public bool $autoGenerate = false,
         public string $defaultKid = 'default',
         public SignatureAlgorithm $algorithm = SignatureAlgorithm::Es256,
         public string $retireAfter = 'P30D',

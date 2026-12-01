@@ -18,6 +18,8 @@ use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 use Symfony\Component\Routing\RouterInterface;
 use Ucp\Sdk\Config\RuntimeConfig;
+use Ucp\Sdk\Domain\Capability\LoyaltyEnrichmentRequest;
+use Ucp\Sdk\Domain\Capability\LoyaltyMembership;
 use Ucp\Sdk\Domain\Capability\OAuthAuthorizationDecision;
 use Ucp\Sdk\Domain\Capability\OAuthAuthorizationRequest;
 use Ucp\Sdk\Domain\Capability\OAuthGrant;
@@ -30,6 +32,11 @@ use Ucp\Sdk\Domain\Capability\ProtectedResourceMetadata;
 use Ucp\Sdk\Domain\Cart\Cart;
 use Ucp\Sdk\Domain\Cart\CartCreateCommand;
 use Ucp\Sdk\Domain\Cart\CartUpdateCommand;
+use Ucp\Sdk\Domain\Checkout\Checkout;
+use Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand;
+use Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand;
+use Ucp\Sdk\Domain\Checkout\CheckoutStatus;
+use Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand;
 use Ucp\Sdk\Domain\Common\Item;
 use Ucp\Sdk\Domain\Common\LineItem;
 use Ucp\Sdk\Domain\Common\Total;
@@ -48,8 +55,11 @@ use Ucp\Sdk\Protocol\ProfileWireCodecInterface;
 use Ucp\Sdk\Protocol\SchemaDirection;
 use Ucp\Sdk\Protocol\SchemaReference;
 use Ucp\Sdk\Provider\CartProviderInterface;
+use Ucp\Sdk\Provider\CheckoutProviderInterface;
+use Ucp\Sdk\Provider\Extension\CheckoutAp2KeysInterface;
 use Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface;
 use Ucp\Sdk\Provider\IdentityLinkingProviderInterface;
+use Ucp\Sdk\Provider\LoyaltyProviderInterface;
 use Ucp\Sdk\Provider\PermalinkProviderInterface;
 use Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface;
 use Ucp\Sdk\Repository\OAuthStateRepositoryInterface;
@@ -726,6 +736,89 @@ final class UcpSdkBundleKernelTest extends TestCase
     }
 
     #[Test]
+    public function aVersionedPermalinkRedirectsForAServedVersionAndAnswers404ForAnUnservedOne(): void
+    {
+        $kernel = $this->bootKernel(['enabled_versions' => ['2026-08-25']]);
+
+        $router = $kernel->getContainer()->get('router');
+        self::assertInstanceOf(RouterInterface::class, $router);
+        self::assertNotNull($router->getRouteCollection()->get('ucp_permalink_2026_04_08'));
+
+        $served = $kernel->handle(Request::create('https://shop.example/ucp/2026-08-25/v1/permalink/sku-1:2', 'GET'));
+        self::assertSame(303, $served->getStatusCode(), (string) $served->getContent());
+        self::assertSame('https://shop.example/cart/restored', $served->headers->get('Location'));
+
+        $this->assertEndpointNotFound($kernel->handle(Request::create('https://shop.example/ucp/2026-04-08/v1/permalink/sku-1:2', 'GET')));
+    }
+
+    #[Test]
+    public function discoveryLetsPlatformsCacheTheProfileForTheConfiguredMaxAge(): void
+    {
+        $kernel = $this->bootKernel(['profile_cache_max_age' => 900]);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $response = $kernel->handle(Request::create('https://shop.example/.well-known/ucp', 'GET'));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('max-age=900, public', $response->headers->get('Cache-Control'));
+    }
+
+    #[Test]
+    public function aLoyaltyProviderAddsTheLoyaltyMapToACartResponse(): void
+    {
+        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
+        $kernel = $this->bootKernel(['agent_public_jwk' => (new DefaultSigningKeyManager())->toPublicKey($agentKey)->toJwk(), 'loyalty' => true]);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $response = $kernel->handle($this->signedJsonRequest('https://shop.example/ucp/v1/carts', [
+            'line_items' => [['item' => ['id' => 'sku-1'], 'quantity' => 1]],
+            'context' => ['eligibility' => ['com.example.gold']],
+        ], $agentKey));
+
+        self::assertSame(201, $response->getStatusCode(), (string) $response->getContent());
+        $payload = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($payload);
+        self::assertIsArray($payload['loyalty']);
+        self::assertIsArray($payload['loyalty']['com.example.gold']);
+        self::assertSame('Gold Club', $payload['loyalty']['com.example.gold']['name']);
+    }
+
+    #[Test]
+    public function completingACheckoutWithTwoInstrumentsWithoutSplitPaymentsIsRefused(): void
+    {
+        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
+        $kernel = $this->bootKernel(['agent_public_jwk' => (new DefaultSigningKeyManager())->toPublicKey($agentKey)->toJwk(), 'checkout' => true]);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $instrument = static fn (string $id): array => ['id' => $id, 'handler_id' => 'psp', 'type' => 'card', 'credential' => ['type' => 'token', 'token' => 'tok_' . $id]];
+        $response = $kernel->handle($this->signedJsonRequest('https://shop.example/ucp/v1/checkout-sessions/chk_1/complete', [
+            'payment' => ['instruments' => [$instrument('pi_1'), $instrument('pi_2')]],
+        ], $agentKey));
+
+        self::assertSame(422, $response->getStatusCode(), (string) $response->getContent());
+        self::assertStringContainsString('"code":"invalid_request"', (string) $response->getContent());
+        self::assertStringContainsString('split_payments capability to be negotiated', (string) $response->getContent());
+    }
+
+    #[Test]
+    public function ap2IsAdvertisedOnlyWhenEnabledAndAKeysProviderExists(): void
+    {
+        $enabled = $this->bootKernel(['checkout' => true, 'ap2' => true, 'ap2_enabled' => true]);
+        $this->bootstrapAndGenerateKey($enabled);
+        self::assertContains('dev.ucp.common.payment.ap2_mandate', $this->advertisedCapabilities($enabled));
+
+        $disabled = $this->bootKernel(['checkout' => true, 'ap2' => true, 'ap2_enabled' => false]);
+        $this->bootstrapAndGenerateKey($disabled);
+        $advertised = $this->advertisedCapabilities($disabled);
+        self::assertContains('dev.ucp.shopping.checkout', $advertised);
+        self::assertNotContains('dev.ucp.common.payment.ap2_mandate', $advertised);
+
+        $withoutKeys = $this->bootKernel(['checkout' => true, 'ap2_enabled' => true]);
+        $this->bootstrapAndGenerateKey($withoutKeys);
+        self::assertNotContains('dev.ucp.common.payment.ap2_mandate', $this->advertisedCapabilities($withoutKeys));
+    }
+
+    #[Test]
     public function allCliCommandsExecuteCleanly(): void
     {
         $kernel = $this->bootKernel();
@@ -928,6 +1021,47 @@ final class UcpSdkBundleKernelTest extends TestCase
         return Request::create('https://shop.example/ucp/a2a', 'POST', [], [], [], $server, $body);
     }
 
+    /**
+     * @param array<string, mixed> $body
+     */
+    private function signedJsonRequest(string $uri, array $body, ManagedSigningKey $agentKey): Request
+    {
+        $content = json_encode($body, \JSON_THROW_ON_ERROR);
+        $request = new HttpRequest(
+            'POST',
+            $uri,
+            [
+                'content-type' => 'application/json',
+                'ucp-agent' => 'profile="https://agent.example/.well-known/ucp"',
+                'idempotency-key' => bin2hex(random_bytes(8)),
+            ],
+            [],
+            $content,
+        );
+
+        $server = ['CONTENT_TYPE' => 'application/json'];
+        foreach (array_merge($request->headers, (new Rfc9421RequestSigner(new SystemClock()))->sign($request, $agentKey)) as $name => $value) {
+            $server['HTTP_' . strtoupper(str_replace('-', '_', $name))] = $value;
+        }
+
+        return Request::create($uri, 'POST', [], [], [], $server, $content);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function advertisedCapabilities(BundleTestKernel $kernel): array
+    {
+        $response = $kernel->handle(Request::create('https://shop.example/.well-known/ucp', 'GET'));
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+        $profile = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($profile);
+        self::assertIsArray($profile['ucp']);
+        self::assertIsArray($profile['ucp']['capabilities']);
+
+        return array_map('strval', array_keys($profile['ucp']['capabilities']));
+    }
+
     private function bootstrapAndGenerateKey(BundleTestKernel $kernel): void
     {
         $bootstrapper = $kernel->getContainer()->get(SchemaBootstrapper::class);
@@ -1035,6 +1169,10 @@ final class BundleTestKernel extends Kernel
                 'platform_policy' => 'listed',
                 'allowed_profile_hosts' => ['agent.example'],
                 'allowed_agent_domains' => ['agent.example'],
+                'ap2_enabled' => ($this->options['ap2_enabled'] ?? false) === true,
+            ],
+            'discovery' => [
+                'profile_cache_max_age' => is_int($this->options['profile_cache_max_age'] ?? null) ? $this->options['profile_cache_max_age'] : 300,
             ],
             'transport' => [
                 'enabled' => ['rest', 'a2a', 'embedded'],
@@ -1048,6 +1186,18 @@ final class BundleTestKernel extends Kernel
 
         $container->register(CartProviderInterface::class, FakeCartProvider::class)->setPublic(true);
         $container->register(PermalinkProviderInterface::class, FakePermalinkProvider::class)->setPublic(true);
+
+        if (($this->options['loyalty'] ?? false) === true) {
+            $container->register(LoyaltyProviderInterface::class, FakeLoyaltyProvider::class);
+        }
+
+        if (($this->options['checkout'] ?? false) === true) {
+            $container->register(CheckoutProviderInterface::class, FakeCheckoutProvider::class);
+        }
+
+        if (($this->options['ap2'] ?? false) === true) {
+            $container->register(CheckoutAp2KeysInterface::class, FakeAp2Keys::class);
+        }
 
         if (($this->options['identity_linking'] ?? false) === true) {
             $container->register(IdentityLinkingProviderInterface::class, FakeIdentityLinkingProvider::class);
@@ -1127,6 +1277,65 @@ final class FakeCartProvider implements CartProviderInterface
     public function cancel(\Ucp\Sdk\Domain\Cart\CartReference $reference, RequestContext $context): Cart
     {
         return $this->create(new CartCreateCommand([]), $context);
+    }
+}
+
+/** @internal */
+final class FakeCheckoutProvider implements CheckoutProviderInterface
+{
+    public function create(CheckoutCreateCommand $command, RequestContext $context): Checkout
+    {
+        return $this->get('chk_1', $context);
+    }
+
+    public function get(string $id, RequestContext $context): Checkout
+    {
+        $totals = [new Total('subtotal', 1000), new Total('total', 1000)];
+
+        return new Checkout($id, CheckoutStatus::ReadyForComplete, 'USD', [new LineItem('li_1', new Item('sku-1', 'Widget', 1000), 1, $totals)], $totals, []);
+    }
+
+    public function update(CheckoutUpdateCommand $command, RequestContext $context): Checkout
+    {
+        return $this->get('chk_1', $context);
+    }
+
+    public function complete(CheckoutCompleteCommand $command, RequestContext $context): Checkout
+    {
+        return $this->get($command->id, $context);
+    }
+
+    public function cancel(string $id, RequestContext $context): Checkout
+    {
+        return $this->get($id, $context);
+    }
+}
+
+/** @internal */
+final class FakeLoyaltyProvider implements LoyaltyProviderInterface
+{
+    public function memberships(LoyaltyEnrichmentRequest $request, RequestContext $context): array
+    {
+        return ['com.example.gold' => new LoyaltyMembership('gold', 'Gold Club', false)];
+    }
+}
+
+/** @internal */
+final class FakeAp2Keys implements CheckoutAp2KeysInterface
+{
+    public function signingKey(RequestContext $context): ManagedSigningKey
+    {
+        return (new DefaultSigningKeyManager())->generate('ap2-business', SignatureAlgorithm::Es256);
+    }
+
+    public function businessKeys(RequestContext $context): array
+    {
+        return [];
+    }
+
+    public function platformKeys(RequestContext $context): array
+    {
+        return [];
     }
 }
 

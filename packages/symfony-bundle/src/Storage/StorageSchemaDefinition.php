@@ -32,7 +32,6 @@ final class StorageSchemaDefinition
         $this->defineOauthState($schema);
         $this->definePlatformProfileCache($schema);
         $this->defineAgentKeyDirectoryCache($schema);
-        $this->defineNegotiationSessions($schema);
         $this->defineSignatureNonces($schema);
         $this->defineDiscoveryWindows($schema);
         $this->defineDiscoveryBackoff($schema);
@@ -119,22 +118,6 @@ final class StorageSchemaDefinition
         $table = $schema->createTable('ucp_agent_key_directory_cache');
         $this->cachedDocument($table);
         $table->addIndex(['expires_at'], 'idx_ucp_agent_key_directory_cache_expires_at');
-    }
-
-    private function defineNegotiationSessions(Schema $schema): void
-    {
-        $table = $schema->createTable('ucp_negotiation_sessions');
-        $this->tenant($table);
-        $table->addColumn('id', 'string', ['length' => 191]);
-        $table->addColumn('platform_profile_uri', 'string', ['length' => 500]);
-        $table->addColumn('protocol_version', 'string', ['length' => 64]);
-        $table->addColumn('active_capabilities', 'text');
-        $table->addColumn('payment_handler_ids', 'text', ['notnull' => false]);
-        $table->addColumn('last_used_at', 'bigint', ['notnull' => false]);
-        $table->addColumn('expires_at', 'bigint', ['notnull' => false]);
-        $table->setPrimaryKey(['tenant_id', 'id']);
-        $table->addIndex(['tenant_id', 'platform_profile_uri'], 'idx_ucp_negotiation_sessions_profile_uri');
-        $table->addIndex(['expires_at'], 'idx_ucp_negotiation_sessions_expires_at');
     }
 
     private function defineSignatureNonces(Schema $schema): void

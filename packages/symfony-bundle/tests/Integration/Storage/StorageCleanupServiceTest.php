@@ -9,14 +9,12 @@ use Ucp\Sdk\Repository\Record\CachedDocument;
 use Ucp\Sdk\Repository\Record\IdempotencyKey;
 use Ucp\Sdk\Repository\Record\IdempotencyRecord;
 use Ucp\Sdk\Repository\Record\IdempotencyStatus;
-use Ucp\Sdk\Repository\Record\NegotiationSessionRecord;
 use Ucp\Sdk\Repository\Record\OAuthStateRecord;
 use Ucp\Sdk\Repository\Record\SigningKeyRecord;
 use Ucp\Sdk\Repository\Record\SigningKeyStatus;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalAgentKeyDirectoryCacheRepository;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalDiscoveryBudgetRepository;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalIdempotencyRepository;
-use Ucp\Sdk\Symfony\Storage\DoctrineDbalNegotiationSessionRepository;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalOAuthStateRepository;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalPlatformProfileCacheRepository;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalSignatureNonceRepository;
@@ -31,7 +29,6 @@ final class StorageCleanupServiceTest extends StorageTestCase
     {
         $oauth = new DoctrineDbalOAuthStateRepository($this->connection, $this->encryptor, $this->clock);
         $idempotency = new DoctrineDbalIdempotencyRepository($this->connection, $this->encryptor, $this->clock, 100, 10);
-        $sessions = new DoctrineDbalNegotiationSessionRepository($this->connection, $this->clock, 100);
         $profiles = new DoctrineDbalPlatformProfileCacheRepository($this->connection);
         $directories = new DoctrineDbalAgentKeyDirectoryCacheRepository($this->connection);
         $nonces = new DoctrineDbalSignatureNonceRepository($this->connection, $this->clock);
@@ -41,7 +38,6 @@ final class StorageCleanupServiceTest extends StorageTestCase
 
         $oauth->save(new OAuthStateRecord('old', 'c', 's', null, $this->now - 1));
         $idempotency->save(new IdempotencyRecord($key, 'fp', IdempotencyStatus::Completed, 200, '{}'));
-        $sessions->save(new NegotiationSessionRecord('s', 'https://p.example', 'v', []));
         $profiles->save(new CachedDocument('p', 'b', $this->now - 1));
         $directories->save(new CachedDocument('d', 'b', $this->now - 1));
         $nonces->consume('s', 'k', 'expired', new \DateTimeImmutable('@' . ($this->now + 100)));
@@ -53,9 +49,9 @@ final class StorageCleanupServiceTest extends StorageTestCase
         $keys->save(new SigningKeyRecord('retired-lately', 'P', 'S', 'ES256', status: SigningKeyStatus::Retired, retireAt: $this->now - 29 * 86400));
 
         $this->now += 101;
-        (new StorageCleanupService(new StorageRepositories($oauth, $idempotency, $sessions, $profiles, $directories, $nonces, $keys, $budget), $this->clock))->cleanup();
+        (new StorageCleanupService(new StorageRepositories($oauth, $idempotency, $profiles, $directories, $nonces, $keys, $budget), $this->clock))->cleanup();
 
-        foreach (['ucp_oauth_state', 'ucp_idempotency', 'ucp_negotiation_sessions', 'ucp_platform_profile_cache', 'ucp_agent_key_directory_cache'] as $table) {
+        foreach (['ucp_oauth_state', 'ucp_idempotency', 'ucp_platform_profile_cache', 'ucp_agent_key_directory_cache'] as $table) {
             self::assertSame(0, $this->rowCount($table), $table);
         }
         self::assertFalse($nonces->has('s', 'k', 'expired'));

@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Ucp\Sdk\Config\RuntimeConfig;
+use Ucp\Sdk\Config\SecurityConfig;
 use Ucp\Sdk\Domain\Checkout\Ap2Data;
 use Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand;
 use Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand;
@@ -218,6 +219,16 @@ final class Ap2MandateModuleTest extends TestCase
     }
 
     #[Test]
+    public function itLeavesCompletionAloneWhenAp2IsNotEnabledEvenIfNegotiated(): void
+    {
+        $context = $this->contextNegotiating(UcpCapability::PaymentAp2Mandate, ap2Enabled: false);
+
+        $this->module()->guard($this->completeWith(null), $this->session(), $context);
+
+        $this->addToAssertionCount(1);
+    }
+
+    #[Test]
     public function itOnlyGuardsTheCompletionOfAnExistingSession(): void
     {
         $this->module()->guard(new CheckoutCreateCommand(cartId: 'cart_1'), null, $this->context);
@@ -295,6 +306,15 @@ final class Ap2MandateModuleTest extends TestCase
         self::assertSame($body, $this->module()->seal(new OperationDefinition('get_checkout', UcpCapability::Checkout->value, 'GET', '/x'), $body, $context));
     }
 
+    #[Test]
+    public function itDoesNotSealWhenAp2IsNotEnabledEvenIfNegotiated(): void
+    {
+        $body = ['ucp' => ['version' => '2026-08-25'], 'id' => 'x'];
+        $context = $this->contextNegotiating(UcpCapability::PaymentAp2Mandate, ap2Enabled: false);
+
+        self::assertSame($body, $this->module()->seal(new OperationDefinition('get_checkout', UcpCapability::Checkout->value, 'GET', '/x'), $body, $context));
+    }
+
     private function module(?string $audience = null): Ap2MandateModule
     {
         $keys = $this->createMock(CheckoutAp2KeysInterface::class);
@@ -307,7 +327,7 @@ final class Ap2MandateModuleTest extends TestCase
         return new Ap2MandateModule($keys, new SdJwtMandateVerifier($clock), audience: $audience, paymentMandates: $this->paymentMandates);
     }
 
-    private function contextNegotiating(UcpCapability $capability, ?ProtocolPackInterface $pack = null): RequestContext
+    private function contextNegotiating(UcpCapability $capability, ?ProtocolPackInterface $pack = null, bool $ap2Enabled = true): RequestContext
     {
         if ($pack === null) {
             $pack = $this->createMock(ProtocolPackInterface::class);
@@ -318,7 +338,7 @@ final class Ap2MandateModuleTest extends TestCase
         return new RequestContext(
             Transport::Rest,
             new HttpRequest('POST', 'https://shop.example/ucp/v1/checkout-sessions/chk_ap2/complete'),
-            RuntimeConfig::builder('https://shop.example')->build(),
+            RuntimeConfig::builder('https://shop.example')->withSecurity(new SecurityConfig(ap2Enabled: $ap2Enabled))->build(),
             'req-1',
             null,
             $pack,

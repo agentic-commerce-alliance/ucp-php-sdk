@@ -403,7 +403,7 @@ final readonly class RuntimeConfig
 | `DiscoveryConfig` | `profileCacheMaxAge: int` (floor ≥ 60), `platformProfileCacheTtl: int`, `platformProfileCacheMaxEntries: int`, `negotiationSessionTtl: int`, `budget: DiscoveryBudget`, `developmentMode: bool` |
 | `IdempotencyConfig` | `required: bool`, `ttlSeconds: int`, `maxStoredResponseBytes: int` |
 | `WebhookConfig` | `timeoutSeconds: int`, `maxResponseBodyBytes: int`, `maxRetries: int` |
-| `SigningKeyConfig` | `autoGenerate: bool`, `defaultKid: string`, `algorithm: SignatureAlgorithm`, `retireAfter: string`, `retiredRetention: string` |
+| `SigningKeyConfig` | `defaultKid: string`, `algorithm: SignatureAlgorithm`, `retireAfter: string`, `retiredRetention: string` |
 | `OAuthConfig` | `authorizationCodeTtlSeconds: int`, `issuer: ?string` |
 
 Symfony's YAML tree maps **1:1** to these sub-configs — zero positional parameter drift forever.

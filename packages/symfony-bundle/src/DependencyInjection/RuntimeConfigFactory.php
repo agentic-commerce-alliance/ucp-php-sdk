@@ -137,7 +137,6 @@ final class RuntimeConfigFactory
             self::int($discovery, 'profile_cache_max_age', 300),
             self::int($discovery, 'platform_profile_cache_ttl', 600),
             self::int($discovery, 'platform_profile_cache_max_entries', 1000),
-            self::int($discovery, 'negotiation_session_ttl', 604800),
             new DiscoveryBudget(
                 self::int($budget, 'max_fetches_per_window', 60),
                 self::int($budget, 'window_seconds', 60),
@@ -178,7 +177,6 @@ final class RuntimeConfigFactory
     private static function buildSigningKeyConfig(array $signingKeys): SigningKeyConfig
     {
         return new SigningKeyConfig(
-            self::bool($signingKeys, 'auto_generate', false),
             self::string($signingKeys, 'default_kid', 'default'),
             SignatureAlgorithm::from(self::string($signingKeys, 'algorithm', SignatureAlgorithm::Es256->value)),
             self::string($signingKeys, 'retire_after', 'P30D'),

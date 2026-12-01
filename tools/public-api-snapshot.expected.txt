@@ -1,7 +1,7 @@
 class Ucp\Sdk\Config\DiscoveryBudget
   - __construct(int $maxFetchesPerWindow = 60, int $windowSeconds = 60, int $backoffBaseSeconds = 30, int $backoffMaxSeconds = 3600)
 class Ucp\Sdk\Config\DiscoveryConfig
-  - __construct(int $profileCacheMaxAge = 300, int $platformProfileCacheTtl = 600, int $platformProfileCacheMaxEntries = 1000, int $negotiationSessionTtl = 604800, Ucp\Sdk\Config\DiscoveryBudget $budget = \Ucp\Sdk\Config\DiscoveryBudget::__set_state(array(
+  - __construct(int $profileCacheMaxAge = 300, int $platformProfileCacheTtl = 600, int $platformProfileCacheMaxEntries = 1000, Ucp\Sdk\Config\DiscoveryBudget $budget = \Ucp\Sdk\Config\DiscoveryBudget::__set_state(array(
    'maxFetchesPerWindow' => 60,
    'windowSeconds' => 60,
    'backoffBaseSeconds' => 30,
@@ -19,7 +19,6 @@ class Ucp\Sdk\Config\RuntimeConfig
    'profileCacheMaxAge' => 300,
    'platformProfileCacheTtl' => 600,
    'platformProfileCacheMaxEntries' => 1000,
-   'negotiationSessionTtl' => 604800,
    'budget' => 
   \Ucp\Sdk\Config\DiscoveryBudget::__set_state(array(
      'maxFetchesPerWindow' => 60,
@@ -37,7 +36,6 @@ class Ucp\Sdk\Config\RuntimeConfig
    'maxResponseBodyBytes' => 262144,
    'maxRetries' => 3,
 )), Ucp\Sdk\Config\SigningKeyConfig $signingKeys = \Ucp\Sdk\Config\SigningKeyConfig::__set_state(array(
-   'autoGenerate' => false,
    'defaultKid' => 'default',
    'algorithm' => 
   \Ucp\Sdk\Enum\SignatureAlgorithm::Es256,
@@ -63,7 +61,7 @@ class Ucp\Sdk\Config\RuntimeConfigBuilder
 class Ucp\Sdk\Config\SecurityConfig
   - __construct(Ucp\Sdk\Enum\SignaturePolicy $signaturePolicy = Ucp\Sdk\Enum\SignaturePolicy::Log, bool $responseSigningEnabled = false, int $signatureMaxLifetimeSeconds = 300, Ucp\Sdk\Enum\PlatformPolicy $platformPolicy = Ucp\Sdk\Enum\PlatformPolicy::Listed, array $allowedProfileHosts = [], array $allowedAgentDomains = [], int $maxRequestBodyBytes = 262144, bool $ap2Enabled = false)
 class Ucp\Sdk\Config\SigningKeyConfig
-  - __construct(bool $autoGenerate = false, string $defaultKid = 'default', Ucp\Sdk\Enum\SignatureAlgorithm $algorithm = Ucp\Sdk\Enum\SignatureAlgorithm::Es256, string $retireAfter = 'P30D', string $retiredRetention = 'P30D')
+  - __construct(string $defaultKid = 'default', Ucp\Sdk\Enum\SignatureAlgorithm $algorithm = Ucp\Sdk\Enum\SignatureAlgorithm::Es256, string $retireAfter = 'P30D', string $retiredRetention = 'P30D')
 class Ucp\Sdk\Config\TransportConfig
   - __construct(array $enabled = [], array $endpoints = [], array $allowedEmbeddedOrigins = [], array $versionEndpoints = [])
   - endpointFor(Ucp\Sdk\Enum\Transport $transport, Ucp\Sdk\Enum\UcpProtocolVersion $version): ?string
@@ -595,11 +593,6 @@ interface Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface
   - find(string $kid, ?string $tenantId = null): ?Ucp\Sdk\Repository\Record\SigningKeyRecord
   - purgeRetired(int $olderThanUnixTimestamp): void
   - save(Ucp\Sdk\Repository\Record\SigningKeyRecord $key, ?string $tenantId = null): void
-interface Ucp\Sdk\Repository\NegotiationSessionRepositoryInterface
-  - find(string $id, ?string $tenantId = null): ?Ucp\Sdk\Repository\Record\NegotiationSessionRecord
-  - findByProfileUri(string $platformProfileUri, ?string $tenantId = null): ?Ucp\Sdk\Repository\Record\NegotiationSessionRecord
-  - purgeExpired(int $olderThanUnixTimestamp): void
-  - save(Ucp\Sdk\Repository\Record\NegotiationSessionRecord $session, ?string $tenantId = null): void
 interface Ucp\Sdk\Repository\OAuthStateRepositoryInterface
   - consume(string $code, ?string $tenantId = null): ?Ucp\Sdk\Repository\Record\OAuthStateRecord
   - purgeExpired(int $olderThanUnixTimestamp): void
@@ -621,8 +614,6 @@ enum Ucp\Sdk\Repository\Record\IdempotencyStatus
   - static cases(): array
   - static from(string|int $value): static
   - static tryFrom(string|int $value): ?static
-class Ucp\Sdk\Repository\Record\NegotiationSessionRecord
-  - __construct(string $id, string $platformProfileUri, string $protocolVersion, array $activeCapabilities, array $paymentHandlerIds = [], ?int $lastUsedAt = null)
 class Ucp\Sdk\Repository\Record\OAuthStateRecord
   - __construct(string $code, string $clientId, string $subject, ?string $refreshToken = null, ?int $expiresAt = null)
 class Ucp\Sdk\Repository\Record\SigningKeyRecord

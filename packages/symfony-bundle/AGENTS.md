@@ -58,18 +58,19 @@ Groups under `ucp_sdk` (see `DependencyInjection/Configuration.php`):
   `ap2_enabled`
 - `transport`: `enabled`, `endpoints`, `version_endpoints`, `allowed_embedded_origins`
 - `discovery`: `profile_cache_max_age`, `platform_profile_cache_ttl`,
-  `platform_profile_cache_max_entries`, `negotiation_session_ttl`, `development_mode`, `budget.*`
+  `platform_profile_cache_max_entries`, `development_mode`, `budget.*`
 - `idempotency`: `required`, `ttl_seconds`, `max_stored_response_bytes`
 - `webhooks`: `timeout_seconds`, `max_response_body_bytes`, `max_retries`
-- `signing_keys`: `auto_generate`, `default_kid`, `algorithm`, `retire_after`, `retired_retention`
+- `signing_keys`: `default_kid`, `algorithm`, `retire_after`, `retired_retention`
 - `oauth`: `authorization_code_ttl_seconds`, `issuer`
 - `storage`: `dsn`, `connection_service`, `encryption_secret`
 - `agent_card`: `name`, `description`
 
 `security.signature_policy` takes the `SignaturePolicy` values (`strict`, `log`, `off`).
 `transport.enabled` takes the `Transport` values (`rest`, `mcp`, `a2a`, `embedded`).
-`security.ap2_enabled` is accepted but nothing reads it; AP2 is on when a
-`CheckoutAp2KeysInterface` service exists.
+`security.ap2_enabled` defaults to `false`. AP2 is advertised and active only when it is `true`
+and a `CheckoutAp2KeysInterface` service exists. Signing keys are never generated on demand;
+provision them with `ucp:signing-keys:generate`.
 
 ## Transport Runtime Rules
 
@@ -93,7 +94,6 @@ Groups under `ucp_sdk` (see `DependencyInjection/Configuration.php`):
 - idempotency records
 - OAuth state
 - platform-profile and agent-key-directory caches
-- negotiation sessions
 - signature replay nonces
 - discovery fetch budgets
 
