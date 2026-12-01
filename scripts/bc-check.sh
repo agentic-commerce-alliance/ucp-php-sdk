@@ -64,22 +64,26 @@ else
     : > "${waived_file}"
 fi
 
-# The version the root composer.json forces on the path repositories, read rather than
+# The version a ref's root composer.json forces on the path repositories, read rather than
 # repeated: it moves with every release, and a copy here would be one more place for this
 # repository to disagree with itself. A hardcoded literal is exactly what broke when 0.0.5
-# raised the bundle's floor on core.
-# shellcheck disable=SC2016
-core_version="$(php -r '
-    $root = json_decode(file_get_contents($argv[1] . "/composer.json"), true, 512, JSON_THROW_ON_ERROR);
-    foreach ($root["repositories"] ?? [] as $repository) {
-        if (isset($repository["options"]["versions"]["ucp-php-sdk/core"])) {
-            echo $repository["options"]["versions"]["ucp-php-sdk/core"];
-            return;
+# raised the bundle's floor on core. It is read per ref, because the baseline's bundle carries
+# the baseline's constraint on core: a 0.0.x bundle requires `<0.1.0` and cannot be installed
+# next to a core labelled with the current ref's 1.0.0.
+core_version_at() {
+    # shellcheck disable=SC2016
+    git -C "${repo}" show "$1:composer.json" | php -r '
+        $root = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR);
+        foreach ($root["repositories"] ?? [] as $repository) {
+            if (isset($repository["options"]["versions"]["ucp-php-sdk/core"])) {
+                echo $repository["options"]["versions"]["ucp-php-sdk/core"];
+                return;
+            }
         }
-    }
-    fwrite(STDERR, "the root composer.json forces no ucp-php-sdk/core version\n");
-    exit(1);
-' "${repo}")"
+        fwrite(STDERR, "the root composer.json forces no ucp-php-sdk/core version\n");
+        exit(1);
+    '
+}
 
 for package in core symfony-bundle; do
     printf '\n=== %s: %s -> %s ===\n' "${package}" "${baseline}" "${current}"
@@ -126,6 +130,7 @@ for package in core symfony-bundle; do
         # this script reported "no backwards-incompatible changes" for a comparison it never
         # made.
         if [ "${package}" != "core" ]; then
+            core_version="$(core_version_at "${ref}")"
             composer --working-dir="${work}" --quiet config repositories.core \
                 "{\"type\": \"path\", \"url\": \"${repo}/packages/core\", \"options\": {\"symlink\": false, \"versions\": {\"ucp-php-sdk/core\": \"${core_version}\"}}}"
         fi
