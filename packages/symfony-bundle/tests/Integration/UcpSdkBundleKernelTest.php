@@ -276,7 +276,9 @@ final class UcpSdkBundleKernelTest extends TestCase
         $before = time();
 
         $request = $this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey, 'nonce-1');
-        self::assertSame(1, preg_match('/;created=(\d+)/', (string) $request->headers->get('signature-input'), $created));
+        preg_match('/;created=(\d+)/', (string) $request->headers->get('signature-input'), $match);
+        $created = $match[1] ?? null;
+        self::assertNotNull($created);
 
         $response = $kernel->handle($request);
 
@@ -294,7 +296,7 @@ final class UcpSdkBundleKernelTest extends TestCase
         // second, so `created_at` is only bounded, not compared with `created`.
         self::assertGreaterThanOrEqual($before, (int) $createdAt);
         self::assertLessThanOrEqual(time(), (int) $createdAt);
-        self::assertSame((int) $created[1] + 360, (int) $expiresAt);
+        self::assertSame((int) $created + 360, (int) $expiresAt);
     }
 
     #[Test]
