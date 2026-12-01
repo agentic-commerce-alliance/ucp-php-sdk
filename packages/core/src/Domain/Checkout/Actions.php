@@ -7,12 +7,12 @@ namespace Ucp\Sdk\Domain\Checkout;
 /**
  * The `actions` map of a checkout: reverse-DNS action type to its outstanding instances.
  */
-final readonly class Actions
+final class Actions
 {
     /**
      * @param list<Action> $actions
      */
-    public function __construct(public array $actions = [])
+    public function __construct(public readonly array $actions = [])
     {
     }
 

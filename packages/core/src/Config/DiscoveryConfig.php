@@ -6,7 +6,7 @@ namespace Ucp\Sdk\Config;
 
 use Ucp\Sdk\Internal\Config\ConfigAssert;
 
-final readonly class DiscoveryConfig
+final class DiscoveryConfig
 {
     /**
      * The floor the specification sets for how long a profile may be cached.
@@ -19,11 +19,11 @@ final readonly class DiscoveryConfig
      * @param int $platformProfileCacheMaxEntries how many platform profiles are kept at once
      */
     public function __construct(
-        public int $profileCacheMaxAge = 300,
-        public int $platformProfileCacheTtl = 600,
-        public int $platformProfileCacheMaxEntries = 1000,
-        public DiscoveryBudget $budget = new DiscoveryBudget(),
-        public bool $developmentMode = false,
+        public readonly int $profileCacheMaxAge = 300,
+        public readonly int $platformProfileCacheTtl = 600,
+        public readonly int $platformProfileCacheMaxEntries = 1000,
+        public readonly DiscoveryBudget $budget = new DiscoveryBudget(),
+        public readonly bool $developmentMode = false,
     ) {
         ConfigAssert::atLeast($profileCacheMaxAge, self::MIN_PROFILE_CACHE_MAX_AGE, 'DiscoveryConfig::$profileCacheMaxAge');
         ConfigAssert::atLeast($platformProfileCacheTtl, self::MIN_PROFILE_CACHE_MAX_AGE, 'DiscoveryConfig::$platformProfileCacheTtl');

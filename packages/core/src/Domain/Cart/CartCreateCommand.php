@@ -14,19 +14,19 @@ use Ucp\Sdk\Domain\Common\Signals;
  * `create_cart`: line items plus the optional buyer, context, signals, attribution and discount
  * codes a platform may send.
  */
-final readonly class CartCreateCommand
+final class CartCreateCommand
 {
     /**
      * @param list<LineItem> $lineItems
      * @param list<string> $discountCodes
      */
     public function __construct(
-        public array $lineItems,
-        public ?Buyer $buyer = null,
-        public ?Context $context = null,
-        public ?Signals $signals = null,
-        public ?Attribution $attribution = null,
-        public array $discountCodes = [],
+        public readonly array $lineItems,
+        public readonly ?Buyer $buyer = null,
+        public readonly ?Context $context = null,
+        public readonly ?Signals $signals = null,
+        public readonly ?Attribution $attribution = null,
+        public readonly array $discountCodes = [],
     ) {
         if ($lineItems === []) {
             throw new \InvalidArgumentException('A cart needs at least one line item.');

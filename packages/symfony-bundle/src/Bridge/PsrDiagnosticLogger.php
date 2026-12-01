@@ -10,9 +10,9 @@ use Ucp\Sdk\Service\DiagnosticLoggerInterface;
 /**
  * Adapts a PSR-3 logger to the SDK's {@see DiagnosticLoggerInterface}.
  */
-final readonly class PsrDiagnosticLogger implements DiagnosticLoggerInterface
+final class PsrDiagnosticLogger implements DiagnosticLoggerInterface
 {
-    public function __construct(private ?LoggerInterface $logger = null)
+    public function __construct(private readonly ?LoggerInterface $logger = null)
     {
     }
 

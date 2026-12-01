@@ -7,7 +7,7 @@ namespace Ucp\Sdk\Domain\Webhook;
 /**
  * What became of one order webhook publish.
  */
-final readonly class WebhookDispatchResult
+final class WebhookDispatchResult
 {
     /**
      * @param string   $webhookId   the `Webhook-Id` every attempt of this publish carried
@@ -16,12 +16,12 @@ final readonly class WebhookDispatchResult
      * @param string   $failure     why the last attempt failed; empty when delivered
      */
     public function __construct(
-        public string $webhookId,
-        public string $endpoint,
-        public bool $delivered,
-        public int $attempts,
-        public ?int $statusCode = null,
-        public string $failure = '',
+        public readonly string $webhookId,
+        public readonly string $endpoint,
+        public readonly bool $delivered,
+        public readonly int $attempts,
+        public readonly ?int $statusCode = null,
+        public readonly string $failure = '',
     ) {
     }
 }

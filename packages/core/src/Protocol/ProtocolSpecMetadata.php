@@ -12,7 +12,7 @@ use Ucp\Sdk\Enum\UcpProtocolVersion;
  * Each field names a place where 2026-04-08 and 2026-08-25 disagree on the wire, so a stage never
  * has to ask "which version is this?" and hard-code the answer.
  */
-final readonly class ProtocolSpecMetadata
+final class ProtocolSpecMetadata
 {
     /**
      * @param string       $profileKeysField       the profile member that lists signing keys (`signing_keys` or `keys`)
@@ -21,13 +21,13 @@ final readonly class ProtocolSpecMetadata
      * @param string       $paymentExtensionPrefix prefix of payment-extension capability ids
      */
     public function __construct(
-        public UcpProtocolVersion $version,
-        public string $specUrl,
-        public string $profileKeysField,
-        public bool $cartUpdateIncludesId,
-        public string $wbaSignatureShape,
-        public array $optionalAlgorithms,
-        public string $paymentExtensionPrefix,
+        public readonly UcpProtocolVersion $version,
+        public readonly string $specUrl,
+        public readonly string $profileKeysField,
+        public readonly bool $cartUpdateIncludesId,
+        public readonly string $wbaSignatureShape,
+        public readonly array $optionalAlgorithms,
+        public readonly string $paymentExtensionPrefix,
     ) {
     }
 }

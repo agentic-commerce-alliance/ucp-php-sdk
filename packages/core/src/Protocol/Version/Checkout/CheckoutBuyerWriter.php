@@ -9,9 +9,9 @@ use Ucp\Sdk\Domain\Common\BuyerConsent;
 use Ucp\Sdk\Domain\Common\JsonObject;
 use Ucp\Sdk\Domain\Common\Link;
 
-final readonly class CheckoutBuyerWriter
+final class CheckoutBuyerWriter
 {
-    public function __construct(private CheckoutWireStyle $style)
+    public function __construct(private readonly CheckoutWireStyle $style)
     {
     }
 

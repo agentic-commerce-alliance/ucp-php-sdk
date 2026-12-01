@@ -8,12 +8,12 @@ namespace Ucp\Sdk\Domain\Common;
  * A unit of measure: a UN/CEFACT code (`C62` for pieces, `KGM` for kilograms), the number of
  * decimal places a value in this unit carries and the text a buyer sees.
  */
-final readonly class Unit
+final class Unit
 {
     public function __construct(
-        public string $code,
-        public string $displayText,
-        public int $scale = 0,
+        public readonly string $code,
+        public readonly string $displayText,
+        public readonly int $scale = 0,
     ) {
         if (trim($code) === '') {
             throw new \InvalidArgumentException('A unit needs a code.');

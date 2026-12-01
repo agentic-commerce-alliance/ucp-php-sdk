@@ -9,16 +9,16 @@ namespace Ucp\Sdk\Domain\Common;
  * `fulfillment`, `tax`, `fee`, `total` or a business-specific value (which then needs
  * `$displayText`). `$amount` is signed minor units: discounts are negative.
  */
-final readonly class Total
+final class Total
 {
     /**
      * @param list<TotalLine> $lines
      */
     public function __construct(
-        public string $type,
-        public int $amount,
-        public ?string $displayText = null,
-        public array $lines = [],
+        public readonly string $type,
+        public readonly int $amount,
+        public readonly ?string $displayText = null,
+        public readonly array $lines = [],
     ) {
         if (trim($type) === '') {
             throw new \InvalidArgumentException('A total needs a type.');

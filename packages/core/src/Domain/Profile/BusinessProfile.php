@@ -12,7 +12,7 @@ use Ucp\Sdk\Domain\Security\AgentKeyDirectory;
  * Each registry maps a reverse-domain name to the list of entries advertised under it. A leaf
  * profile, which describes exactly one protocol version, has an empty `$supportedVersions`.
  */
-final readonly class BusinessProfile
+final class BusinessProfile
 {
     /**
      * @param array<string, list<ProfileEntity>> $services
@@ -21,12 +21,12 @@ final readonly class BusinessProfile
      * @param array<string, string>              $supportedVersions version date to the URI of that version's leaf profile
      */
     public function __construct(
-        public string $version,
-        public array $services = [],
-        public array $capabilities = [],
-        public array $paymentHandlers = [],
-        public array $supportedVersions = [],
-        public AgentKeyDirectory $keys = new AgentKeyDirectory(''),
+        public readonly string $version,
+        public readonly array $services = [],
+        public readonly array $capabilities = [],
+        public readonly array $paymentHandlers = [],
+        public readonly array $supportedVersions = [],
+        public readonly AgentKeyDirectory $keys = new AgentKeyDirectory(''),
     ) {
     }
 }

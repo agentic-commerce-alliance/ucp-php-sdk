@@ -9,7 +9,7 @@ namespace Ucp\Sdk\Repository\Record;
  * information the fetcher needs. Stored as received so a cache hit does not depend on how the
  * current model classes serialize.
  */
-final readonly class CachedDocument
+final class CachedDocument
 {
     /**
      * @param string $payload the document's JSON text
@@ -17,10 +17,10 @@ final readonly class CachedDocument
      * @param string|null $etag the origin's validator, for `If-None-Match` revalidation
      */
     public function __construct(
-        public string $uri,
-        public string $payload,
-        public int $expiresAt,
-        public ?string $etag = null,
+        public readonly string $uri,
+        public readonly string $payload,
+        public readonly int $expiresAt,
+        public readonly ?string $etag = null,
     ) {
     }
 

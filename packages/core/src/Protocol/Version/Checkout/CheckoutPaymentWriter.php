@@ -14,9 +14,9 @@ use Ucp\Sdk\Domain\Common\Description;
  * Writes the response `payment` object. A credential is never echoed back: it is the platform's
  * secret to the business, not state the business reports.
  */
-final readonly class CheckoutPaymentWriter
+final class CheckoutPaymentWriter
 {
-    public function __construct(private CheckoutWireStyle $style)
+    public function __construct(private readonly CheckoutWireStyle $style)
     {
     }
 

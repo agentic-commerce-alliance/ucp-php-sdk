@@ -10,17 +10,17 @@ namespace Ucp\Sdk\Domain\Security;
  * `$failureCode` is one of the AP2 error codes the UCP extension defines, for example
  * `mandate_invalid_signature` or `merchant_authorization_invalid`.
  */
-final readonly class MandateVerificationResult
+final class MandateVerificationResult
 {
     /**
      * @param array<string, mixed> $claims disclosed claims, empty when verification failed
      */
     public function __construct(
-        public bool $verified,
-        public array $claims = [],
-        public ?string $issuerKid = null,
-        public ?string $failureCode = null,
-        public ?string $failureReason = null,
+        public readonly bool $verified,
+        public readonly array $claims = [],
+        public readonly ?string $issuerKid = null,
+        public readonly ?string $failureCode = null,
+        public readonly ?string $failureReason = null,
     ) {
     }
 

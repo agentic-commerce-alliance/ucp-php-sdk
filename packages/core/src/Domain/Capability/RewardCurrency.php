@@ -7,12 +7,12 @@ namespace Ucp\Sdk\Domain\Capability;
 /**
  * The unit of value a loyalty program awards (`loyalty.json#/$defs/reward_currency`).
  */
-final readonly class RewardCurrency
+final class RewardCurrency
 {
     public function __construct(
-        public string $name,
-        public string $code,
-        public int $decimalPlaces = 0,
+        public readonly string $name,
+        public readonly string $code,
+        public readonly int $decimalPlaces = 0,
     ) {
         if (trim($name) === '' || trim($code) === '') {
             throw new \InvalidArgumentException('A reward currency needs a name and a code.');

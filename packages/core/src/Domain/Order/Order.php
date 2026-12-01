@@ -13,7 +13,7 @@ use Ucp\Sdk\Domain\Common\Total;
  * A protocol pack's order codec turns it into the version's `shopping/order.json` document; the
  * `ucp` envelope is added by the kernel and never lives here.
  */
-final readonly class Order
+final class Order
 {
     /**
      * @param list<OrderLineItem>        $lineItems
@@ -25,19 +25,19 @@ final readonly class Order
      * @param list<JsonObject>           $messages     business outcome messages
      */
     public function __construct(
-        public string $id,
-        public string $checkoutId,
-        public string $permalinkUrl,
-        public string $currency,
-        public array $lineItems,
-        public array $totals,
-        public array $expectations = [],
-        public array $events = [],
-        public array $adjustments = [],
-        public ?string $label = null,
-        public array $policies = [],
-        public array $messages = [],
-        public ?JsonObject $attribution = null,
+        public readonly string $id,
+        public readonly string $checkoutId,
+        public readonly string $permalinkUrl,
+        public readonly string $currency,
+        public readonly array $lineItems,
+        public readonly array $totals,
+        public readonly array $expectations = [],
+        public readonly array $events = [],
+        public readonly array $adjustments = [],
+        public readonly ?string $label = null,
+        public readonly array $policies = [],
+        public readonly array $messages = [],
+        public readonly ?JsonObject $attribution = null,
     ) {
         foreach (['id' => $id, 'checkout id' => $checkoutId, 'permalink url' => $permalinkUrl, 'currency' => $currency] as $name => $value) {
             if (trim($value) === '') {

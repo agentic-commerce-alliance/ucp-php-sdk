@@ -30,15 +30,15 @@ use Ucp\Sdk\Service\DiagnosticLoggerInterface;
  * signature bytes, rejected legitimate retries of a request (#220). A nonce seen before is
  * {@see SignatureNonceReplayedException}, answered with 429 so the agent re-signs.
  */
-final readonly class SignatureVerificationService
+final class SignatureVerificationService
 {
     public function __construct(
-        private Rfc9421RequestVerifier $verifier,
-        private SecurityConfig $config,
-        private ClockInterface $clock,
-        private DiagnosticLoggerInterface $logger,
-        private ?SignatureNonceRepositoryInterface $nonces = null,
-        private ?string $tenantId = null,
+        private readonly Rfc9421RequestVerifier $verifier,
+        private readonly SecurityConfig $config,
+        private readonly ClockInterface $clock,
+        private readonly DiagnosticLoggerInterface $logger,
+        private readonly ?SignatureNonceRepositoryInterface $nonces = null,
+        private readonly ?string $tenantId = null,
     ) {
     }
 

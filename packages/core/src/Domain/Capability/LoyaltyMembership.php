@@ -8,7 +8,7 @@ namespace Ucp\Sdk\Domain\Capability;
  * A loyalty membership the Business accepted for one eligibility claim
  * (`loyalty.json#/$defs/loyalty_membership`).
  */
-final readonly class LoyaltyMembership
+final class LoyaltyMembership
 {
     /**
      * @param bool                    $provisional true when the membership still needs verification
@@ -17,12 +17,12 @@ final readonly class LoyaltyMembership
      * @param list<MembershipReward>  $rewards
      */
     public function __construct(
-        public string $id,
-        public string $name,
-        public bool $provisional,
-        public ?string $displayId = null,
-        public array $tiers = [],
-        public array $rewards = [],
+        public readonly string $id,
+        public readonly string $name,
+        public readonly bool $provisional,
+        public readonly ?string $displayId = null,
+        public readonly array $tiers = [],
+        public readonly array $rewards = [],
     ) {
         if (trim($id) === '' || trim($name) === '') {
             throw new \InvalidArgumentException('A loyalty membership needs an id and a name.');

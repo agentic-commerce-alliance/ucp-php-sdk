@@ -27,13 +27,13 @@ use Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge;
  *   so every refusal (auth, profile, body size, JSON parse, operation error) renders via
  *   {@see \Ucp\Sdk\Error\JsonRpcErrorRenderer}.
  */
-final readonly class A2aController
+final class A2aController
 {
     public function __construct(
-        private UcpKernel $kernel,
-        private RuntimeConfigResolverInterface $configs,
-        private A2aAgentCardBuilder $cardBuilder,
-        private RestErrorRenderer $restErrors,
+        private readonly UcpKernel $kernel,
+        private readonly RuntimeConfigResolverInterface $configs,
+        private readonly A2aAgentCardBuilder $cardBuilder,
+        private readonly RestErrorRenderer $restErrors,
     ) {
     }
 

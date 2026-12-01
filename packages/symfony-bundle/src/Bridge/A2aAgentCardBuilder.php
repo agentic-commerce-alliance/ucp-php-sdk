@@ -17,7 +17,7 @@ use Ucp\Sdk\Service\ProfileBuilderInterface;
  *
  * @internal
  */
-final readonly class A2aAgentCardBuilder
+final class A2aAgentCardBuilder
 {
     /**
      * The A2A protocol release this card and the `message/send` binding follow. `protocolVersion`
@@ -26,11 +26,11 @@ final readonly class A2aAgentCardBuilder
     private const A2A_PROTOCOL_VERSION = '0.3.0';
 
     public function __construct(
-        private ProtocolPackRegistry $packs,
-        private ProfileBuilderInterface $profiles,
-        private OperationRegistry $operations,
-        private string $agentName = 'Universal Commerce Protocol Merchant',
-        private string $agentDescription = 'Commerce agent supporting UCP capabilities.',
+        private readonly ProtocolPackRegistry $packs,
+        private readonly ProfileBuilderInterface $profiles,
+        private readonly OperationRegistry $operations,
+        private readonly string $agentName = 'Universal Commerce Protocol Merchant',
+        private readonly string $agentDescription = 'Commerce agent supporting UCP capabilities.',
     ) {
     }
 

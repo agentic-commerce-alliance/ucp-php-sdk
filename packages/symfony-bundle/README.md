@@ -87,9 +87,9 @@ lifecycle before handling UCP traffic:
 ```php
 use Ucp\Sdk\Symfony\Storage\SchemaBootstrapper;
 
-final readonly class InstallUcpStorage
+final class InstallUcpStorage
 {
-    public function __construct(private SchemaBootstrapper $bootstrapper)
+    public function __construct(private readonly SchemaBootstrapper $bootstrapper)
     {
     }
 

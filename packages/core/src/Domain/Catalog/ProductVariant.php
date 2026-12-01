@@ -17,7 +17,7 @@ use Ucp\Sdk\Domain\Common\UnitPrice;
  * without a variant text repeats the product's. `$inputs` is only set on lookup results, where
  * the spec requires it. `$quantityUnit` is 2026-08-25 only.
  */
-final readonly class ProductVariant
+final class ProductVariant
 {
     /**
      * @param list<Barcode>          $barcodes
@@ -29,26 +29,26 @@ final readonly class ProductVariant
      * @param list<InputCorrelation> $inputs
      */
     public function __construct(
-        public string $id,
-        public string $title,
-        public Description $description,
-        public Money $price,
-        public ?string $sku = null,
-        public array $barcodes = [],
-        public ?string $handle = null,
-        public ?string $url = null,
-        public array $categories = [],
-        public ?Money $listPrice = null,
-        public ?QuantityUnit $quantityUnit = null,
-        public ?UnitPrice $unitPrice = null,
-        public ?Availability $availability = null,
-        public array $options = [],
-        public array $media = [],
-        public ?Rating $rating = null,
-        public array $tags = [],
-        public array $metadata = [],
-        public ?Seller $seller = null,
-        public array $inputs = [],
+        public readonly string $id,
+        public readonly string $title,
+        public readonly Description $description,
+        public readonly Money $price,
+        public readonly ?string $sku = null,
+        public readonly array $barcodes = [],
+        public readonly ?string $handle = null,
+        public readonly ?string $url = null,
+        public readonly array $categories = [],
+        public readonly ?Money $listPrice = null,
+        public readonly ?QuantityUnit $quantityUnit = null,
+        public readonly ?UnitPrice $unitPrice = null,
+        public readonly ?Availability $availability = null,
+        public readonly array $options = [],
+        public readonly array $media = [],
+        public readonly ?Rating $rating = null,
+        public readonly array $tags = [],
+        public readonly array $metadata = [],
+        public readonly ?Seller $seller = null,
+        public readonly array $inputs = [],
     ) {
         if (trim($id) === '') {
             throw new \InvalidArgumentException('A variant needs an id.');

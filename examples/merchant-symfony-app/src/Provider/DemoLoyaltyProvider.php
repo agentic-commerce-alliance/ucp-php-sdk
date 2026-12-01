@@ -14,7 +14,7 @@ use Ucp\Sdk\Domain\Capability\RewardCurrency;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\LoyaltyProviderInterface;
 
-final readonly class DemoLoyaltyProvider implements LoyaltyProviderInterface
+final class DemoLoyaltyProvider implements LoyaltyProviderInterface
 {
     public function memberships(LoyaltyEnrichmentRequest $request, RequestContext $context): array
     {

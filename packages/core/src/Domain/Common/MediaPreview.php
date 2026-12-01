@@ -7,12 +7,12 @@ namespace Ucp\Sdk\Domain\Common;
 /**
  * A still preview of a media item, such as the poster frame of a video.
  */
-final readonly class MediaPreview
+final class MediaPreview
 {
     public function __construct(
-        public string $url,
-        public ?int $width = null,
-        public ?int $height = null,
+        public readonly string $url,
+        public readonly ?int $width = null,
+        public readonly ?int $height = null,
     ) {
     }
 }

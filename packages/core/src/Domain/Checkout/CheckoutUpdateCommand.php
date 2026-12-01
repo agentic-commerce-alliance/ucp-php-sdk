@@ -11,7 +11,7 @@ use Ucp\Sdk\Domain\Common\LineItem;
  * `update_checkout`: a full replacement of the mutable parts of the session, as the spec's `PUT`
  * defines. `id` comes from the path on 2026-08-25 and from the body or path on 2026-04-08.
  */
-final readonly class CheckoutUpdateCommand
+final class CheckoutUpdateCommand
 {
     /**
      * @param list<LineItem>            $lineItems
@@ -21,14 +21,14 @@ final readonly class CheckoutUpdateCommand
      * @param array<string, mixed>      $extensions
      */
     public function __construct(
-        public string $id,
-        public array $lineItems,
-        public ?Buyer $buyer = null,
-        public ?array $context = null,
-        public ?array $signals = null,
-        public ?array $attribution = null,
-        public ?Payment $payment = null,
-        public array $extensions = [],
+        public readonly string $id,
+        public readonly array $lineItems,
+        public readonly ?Buyer $buyer = null,
+        public readonly ?array $context = null,
+        public readonly ?array $signals = null,
+        public readonly ?array $attribution = null,
+        public readonly ?Payment $payment = null,
+        public readonly array $extensions = [],
     ) {
     }
 

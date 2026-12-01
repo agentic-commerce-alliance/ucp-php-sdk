@@ -8,11 +8,11 @@ namespace Ucp\Sdk\Domain\Capability;
  * One `item_id_token:quantity` pair of a permalink's compact item path, with the identifier
  * already decoded.
  */
-final readonly class PermalinkItem
+final class PermalinkItem
 {
     public function __construct(
-        public string $id,
-        public int $quantity,
+        public readonly string $id,
+        public readonly int $quantity,
     ) {
         if ($id === '') {
             throw new \InvalidArgumentException('A permalink item needs an id.');

@@ -18,7 +18,7 @@ use Ucp\Sdk\Provider\DiscountProviderInterface;
  * - `TEST2`  -> 15% off subtotal
  * Any unknown code is left out of `$applied` (the cart provider attaches a warning message).
  */
-final readonly class DemoDiscountProvider implements DiscountProviderInterface
+final class DemoDiscountProvider implements DiscountProviderInterface
 {
     public function apply(Cart $cart, array $codes, RequestContext $context): Discounts
     {

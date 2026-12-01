@@ -7,12 +7,12 @@ namespace Ucp\Sdk\Domain\Catalog;
 /**
  * Describes the page that came back. A next page needs a cursor to ask for it.
  */
-final readonly class PaginationResponse
+final class PaginationResponse
 {
     public function __construct(
-        public bool $hasNextPage,
-        public ?string $cursor = null,
-        public ?int $totalCount = null,
+        public readonly bool $hasNextPage,
+        public readonly ?string $cursor = null,
+        public readonly ?int $totalCount = null,
     ) {
         if ($hasNextPage && ($cursor === null || $cursor === '')) {
             throw new \InvalidArgumentException('A response with a next page needs a cursor.');

@@ -23,13 +23,13 @@ use Ucp\Sdk\Protocol\ProfileWireCodecInterface;
  * belong to its namespace, is left out and the rest of the profile is kept: the spec has the
  * receiver exclude such an entity, not reject the document.
  */
-final readonly class ProfileDocumentCodec implements ProfileWireCodecInterface
+final class ProfileDocumentCodec implements ProfileWireCodecInterface
 {
     public function __construct(
-        private string $keysField,
-        private bool $bindSchemaAuthority,
-        private bool $bindSpecAuthority = false,
-        private bool $bindCapabilitiesOnly = false,
+        private readonly string $keysField,
+        private readonly bool $bindSchemaAuthority,
+        private readonly bool $bindSpecAuthority = false,
+        private readonly bool $bindCapabilitiesOnly = false,
     ) {
     }
 

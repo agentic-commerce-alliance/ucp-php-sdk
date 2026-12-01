@@ -10,7 +10,7 @@ use Ucp\Sdk\Domain\Common\Buyer;
  * `complete_checkout`. `payment` is required; `ap2` carries the checkout mandate when AP2 was
  * negotiated. A `cart_id` sent here is ignored by the codec, as the spec requires.
  */
-final readonly class CheckoutCompleteCommand
+final class CheckoutCompleteCommand
 {
     /**
      * @param array<string, mixed>|null $signals
@@ -18,13 +18,13 @@ final readonly class CheckoutCompleteCommand
      * @param array<string, mixed>      $extensions
      */
     public function __construct(
-        public string $id,
-        public Payment $payment,
-        public ?Ap2Data $ap2 = null,
-        public ?Buyer $buyer = null,
-        public ?array $signals = null,
-        public ?array $attribution = null,
-        public array $extensions = [],
+        public readonly string $id,
+        public readonly Payment $payment,
+        public readonly ?Ap2Data $ap2 = null,
+        public readonly ?Buyer $buyer = null,
+        public readonly ?array $signals = null,
+        public readonly ?array $attribution = null,
+        public readonly array $extensions = [],
     ) {
     }
 

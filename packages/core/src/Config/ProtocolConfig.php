@@ -10,12 +10,12 @@ use Ucp\Sdk\Internal\Config\ConfigAssert;
 /**
  * Which protocol versions and capabilities this business serves, and where.
  */
-final readonly class ProtocolConfig
+final class ProtocolConfig
 {
     /**
      * @var list<UcpProtocolVersion>
      */
-    public array $enabledVersions;
+    public readonly array $enabledVersions;
 
     /**
      * @param list<UcpProtocolVersion>|null $enabledVersions         the versions mounted side by side; null serves only the primary one
@@ -23,11 +23,11 @@ final readonly class ProtocolConfig
      * @param array<string, string>         $externalSupportedVersions older versions served by another deployment, keyed by `YYYY-MM-DD`, valued with that deployment's profile URI; advertised only
      */
     public function __construct(
-        public string $baseUri,
-        public UcpProtocolVersion $primaryVersion = UcpProtocolVersion::V20260825,
+        public readonly string $baseUri,
+        public readonly UcpProtocolVersion $primaryVersion = UcpProtocolVersion::V20260825,
         ?array $enabledVersions = null,
-        public array $enabledCapabilities = [],
-        public array $externalSupportedVersions = [],
+        public readonly array $enabledCapabilities = [],
+        public readonly array $externalSupportedVersions = [],
     ) {
         ConfigAssert::baseUri($baseUri, 'ProtocolConfig::$baseUri');
 

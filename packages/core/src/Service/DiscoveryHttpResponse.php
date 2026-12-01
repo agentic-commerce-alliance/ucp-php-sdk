@@ -7,15 +7,15 @@ namespace Ucp\Sdk\Service;
 /**
  * Response of a {@see DiscoveryHttpClientInterface} call.
  */
-final readonly class DiscoveryHttpResponse
+final class DiscoveryHttpResponse
 {
     /** @var array<string, string> */
-    public array $headers;
+    public readonly array $headers;
 
     /**
      * @param array<string, string> $headers header name to value (normalized to lower-case keys)
      */
-    public function __construct(public int $statusCode, array $headers, public string $body)
+    public function __construct(public readonly int $statusCode, array $headers, public readonly string $body)
     {
         $this->headers = array_change_key_case($headers, \CASE_LOWER);
     }

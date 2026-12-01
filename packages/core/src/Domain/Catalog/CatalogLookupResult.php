@@ -12,7 +12,7 @@ use Ucp\Sdk\Domain\Common\Policy;
  * The answer to `lookup_catalog`. Every variant of every product must carry `$inputs`. Products
  * for ids the business does not know are left out; a message may say why.
  */
-final readonly class CatalogLookupResult
+final class CatalogLookupResult
 {
     /**
      * @param list<Product> $products
@@ -20,10 +20,10 @@ final readonly class CatalogLookupResult
      * @param list<Policy>  $policies
      */
     public function __construct(
-        public array $products,
-        public array $messages = [],
-        public array $policies = [],
-        public ?Actions $actions = null,
+        public readonly array $products,
+        public readonly array $messages = [],
+        public readonly array $policies = [],
+        public readonly ?Actions $actions = null,
     ) {
     }
 }

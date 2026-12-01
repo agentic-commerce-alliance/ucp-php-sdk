@@ -9,16 +9,16 @@ use Ucp\Sdk\Domain\Profile\ProfileEntity;
 /**
  * The outcome of intersecting a platform profile with this business's profile.
  */
-final readonly class NegotiationResult
+final class NegotiationResult
 {
     /**
      * @param array<string, NegotiatedCapability> $capabilities    keyed by capability name
      * @param array<string, list<ProfileEntity>>  $paymentHandlers the business's own advertised entries, for each handler name the platform can also use
      */
     public function __construct(
-        public string $protocolVersion,
-        public array $capabilities = [],
-        public array $paymentHandlers = [],
+        public readonly string $protocolVersion,
+        public readonly array $capabilities = [],
+        public readonly array $paymentHandlers = [],
     ) {
     }
 

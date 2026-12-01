@@ -8,7 +8,7 @@ namespace Ucp\Sdk\Domain\Capability;
  * `lookup_request` of `location_lookup.json`. The Business resolves and deduplicates `$ids`
  * before applying `distance`, `serves` and `filters`, which combine with AND.
  */
-final readonly class LocationLookupRequest
+final class LocationLookupRequest
 {
     /**
      * @param list<string>              $ids     canonical `Location.id` values, optionally aliases
@@ -18,12 +18,12 @@ final readonly class LocationLookupRequest
      * @param array<string, mixed>      $filters
      */
     public function __construct(
-        public array $ids,
-        public array $context = [],
-        public array $signals = [],
-        public ?LocationDistance $distance = null,
-        public ?array $serves = null,
-        public array $filters = [],
+        public readonly array $ids,
+        public readonly array $context = [],
+        public readonly array $signals = [],
+        public readonly ?LocationDistance $distance = null,
+        public readonly ?array $serves = null,
+        public readonly array $filters = [],
     ) {
         if ($ids === []) {
             throw new \InvalidArgumentException('A lookup needs at least one id.');

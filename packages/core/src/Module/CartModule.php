@@ -26,11 +26,11 @@ use Ucp\Sdk\Provider\DiscountProviderInterface;
  * provider is optional: when the host configured one, the discount capability is enabled and the
  * request carried codes, the cart the provider returned is completed with the resolved discounts.
  */
-final readonly class CartModule implements CapabilityModuleInterface
+final class CartModule implements CapabilityModuleInterface
 {
     public function __construct(
-        private CartProviderInterface $provider,
-        private ?DiscountProviderInterface $discounts = null,
+        private readonly CartProviderInterface $provider,
+        private readonly ?DiscountProviderInterface $discounts = null,
     ) {
     }
 

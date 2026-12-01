@@ -15,7 +15,7 @@ use Ucp\Sdk\Kernel\RequestContext;
  * operation of its own, so this module registers none: the cart module resolves codes through
  * `DiscountProviderInterface` when a host provides one.
  */
-final readonly class DiscountModule implements CapabilityModuleInterface
+final class DiscountModule implements CapabilityModuleInterface
 {
     public function capabilities(): array
     {

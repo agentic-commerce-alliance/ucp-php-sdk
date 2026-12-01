@@ -23,14 +23,14 @@ use Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge;
  *
  * Discovery is a raw profile document — never wrapped in a normal API response envelope.
  */
-final readonly class DiscoveryController
+final class DiscoveryController
 {
     public function __construct(
-        private RuntimeConfigResolverInterface $configs,
-        private ProtocolPackRegistry $packs,
-        private ProfileBuilderInterface $profiles,
-        private PublishedSigningKeysResolver $publishedKeys,
-        private RestErrorRenderer $restErrors,
+        private readonly RuntimeConfigResolverInterface $configs,
+        private readonly ProtocolPackRegistry $packs,
+        private readonly ProfileBuilderInterface $profiles,
+        private readonly PublishedSigningKeysResolver $publishedKeys,
+        private readonly RestErrorRenderer $restErrors,
     ) {
     }
 

@@ -7,12 +7,12 @@ namespace Ucp\Sdk\Domain\Checkout;
 /**
  * `detokenize`: redeem a token for its credential. The binding must match the one it was issued for.
  */
-final readonly class DetokenizeCommand
+final class DetokenizeCommand
 {
     public function __construct(
-        public string $token,
-        public TokenBinding $binding,
-        public ?string $accessToken = null,
+        public readonly string $token,
+        public readonly TokenBinding $binding,
+        public readonly ?string $accessToken = null,
     ) {
     }
 }

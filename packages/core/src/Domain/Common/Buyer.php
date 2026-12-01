@@ -12,18 +12,18 @@ namespace Ucp\Sdk\Domain\Common;
  * `$consent` is `buyer.consent` of the `dev.ucp.shopping.buyer_consent` capability. The checkout
  * codec reads and writes it; the cart codec leaves `buyer.consent` in `$extensions` as sent.
  */
-final readonly class Buyer
+final class Buyer
 {
     /**
      * @param array<string, mixed> $extensions
      */
     public function __construct(
-        public ?string $firstName = null,
-        public ?string $lastName = null,
-        public ?string $email = null,
-        public ?string $phoneNumber = null,
-        public array $extensions = [],
-        public ?BuyerConsent $consent = null,
+        public readonly ?string $firstName = null,
+        public readonly ?string $lastName = null,
+        public readonly ?string $email = null,
+        public readonly ?string $phoneNumber = null,
+        public readonly array $extensions = [],
+        public readonly ?BuyerConsent $consent = null,
     ) {
     }
 }

@@ -22,9 +22,9 @@ use Ucp\Sdk\Kernel\RequestContext;
  * stored session is known) and, if the business publishes `allowed_combinations`, the instrument
  * types fit one of them.
  */
-final readonly class CheckoutSplitPaymentsExtension implements CheckoutExtensionInterface
+final class CheckoutSplitPaymentsExtension implements CheckoutExtensionInterface
 {
-    public function __construct(private ?SplitPaymentConfig $config = null)
+    public function __construct(private readonly ?SplitPaymentConfig $config = null)
     {
     }
 

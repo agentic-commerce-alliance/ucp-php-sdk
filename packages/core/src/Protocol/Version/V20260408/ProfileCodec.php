@@ -12,9 +12,9 @@ use Ucp\Sdk\Protocol\ProfileWireCodecInterface;
  * still read), and the origin of both `spec` and `schema` of every capability bound to its namespace
  * (overview, "Spec URL Binding").
  */
-final readonly class ProfileCodec implements ProfileWireCodecInterface
+final class ProfileCodec implements ProfileWireCodecInterface
 {
-    private ProfileDocumentCodec $codec;
+    private readonly ProfileDocumentCodec $codec;
 
     public function __construct()
     {

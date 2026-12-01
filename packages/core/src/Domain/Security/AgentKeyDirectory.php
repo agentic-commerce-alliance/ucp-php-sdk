@@ -11,16 +11,16 @@ namespace Ucp\Sdk\Domain\Security;
  * `$unsupportedKeyIds`, so a signature that names it is reported as `algorithm_unsupported`
  * instead of `key_not_found`, which is the distinction the spec's identity algorithm draws.
  */
-final readonly class AgentKeyDirectory
+final class AgentKeyDirectory
 {
     /**
      * @param list<PublicSigningKey> $keys
      * @param list<string>           $unsupportedKeyIds
      */
     public function __construct(
-        public string $uri,
-        public array $keys = [],
-        public array $unsupportedKeyIds = [],
+        public readonly string $uri,
+        public readonly array $keys = [],
+        public readonly array $unsupportedKeyIds = [],
     ) {
     }
 

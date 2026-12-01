@@ -14,17 +14,17 @@ use Ucp\Sdk\Enum\OrderLineStatus;
  * The status is derived from the quantity, so a line can never claim `fulfilled` while its
  * quantity says nothing shipped (#273).
  */
-final readonly class OrderLineItem
+final class OrderLineItem
 {
     /**
      * @param list<Total> $totals
      */
     public function __construct(
-        public string $id,
-        public Item $item,
-        public OrderQuantity $quantity,
-        public array $totals = [],
-        public ?string $parentId = null,
+        public readonly string $id,
+        public readonly Item $item,
+        public readonly OrderQuantity $quantity,
+        public readonly array $totals = [],
+        public readonly ?string $parentId = null,
     ) {
         if (trim($id) === '') {
             throw new \InvalidArgumentException('An order line needs an id.');

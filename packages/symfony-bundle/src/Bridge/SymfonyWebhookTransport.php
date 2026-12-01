@@ -17,9 +17,9 @@ use Ucp\Sdk\Service\WebhookTransportInterface;
  * Connects to the SSRF-validated IP via `resolve`, never follows redirects, and caps stored
  * response bytes to `WebhookConfig::$maxResponseBodyBytes`.
  */
-final readonly class SymfonyWebhookTransport implements WebhookTransportInterface
+final class SymfonyWebhookTransport implements WebhookTransportInterface
 {
-    private HttpClientInterface $client;
+    private readonly HttpClientInterface $client;
 
     public function __construct(?HttpClientInterface $client = null)
     {

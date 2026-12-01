@@ -16,9 +16,9 @@ use Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge;
  * Single REST front controller delegating 100% of `/ucp[/<version>]/v1/*` requests to {@see UcpKernel}
  * through the bundle's {@see \Ucp\Sdk\Service\PublicRequestUriResolverInterface} (#213, #242).
  */
-final readonly class RestFrontController
+final class RestFrontController
 {
-    public function __construct(private UcpKernel $kernel)
+    public function __construct(private readonly UcpKernel $kernel)
     {
     }
 

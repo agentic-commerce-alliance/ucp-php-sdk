@@ -12,20 +12,20 @@ use Ucp\Sdk\Domain\Common\Signals;
  * `get_product`: one product with option availability for the options already selected.
  * `$preferences` names options in the order the buyer cares about them.
  */
-final readonly class ProductQuery
+final class ProductQuery
 {
     /**
      * @param list<SelectedOption> $selected
      * @param list<string>         $preferences
      */
     public function __construct(
-        public string $id,
-        public array $selected = [],
-        public array $preferences = [],
-        public ?SearchFilters $filters = null,
-        public ?Context $context = null,
-        public ?Signals $signals = null,
-        public ?Attribution $attribution = null,
+        public readonly string $id,
+        public readonly array $selected = [],
+        public readonly array $preferences = [],
+        public readonly ?SearchFilters $filters = null,
+        public readonly ?Context $context = null,
+        public readonly ?Signals $signals = null,
+        public readonly ?Attribution $attribution = null,
     ) {
         if (trim($id) === '') {
             throw new \InvalidArgumentException('A product query needs an id.');

@@ -1475,12 +1475,12 @@ final class FakeIdentityLinkingAuthorization implements IdentityLinkingAuthoriza
 }
 
 /** @internal */
-final readonly class FakeAgentProfileFetcher implements AgentProfileFetcherInterface
+final class FakeAgentProfileFetcher implements AgentProfileFetcherInterface
 {
     /**
      * @param array<string, mixed>|null $jwk
      */
-    public function __construct(private ?array $jwk = null)
+    public function __construct(private readonly ?array $jwk = null)
     {
     }
 
@@ -1507,12 +1507,12 @@ final readonly class FakeAgentProfileFetcher implements AgentProfileFetcherInter
 }
 
 /** @internal */
-final readonly class FakeAgentKeyDirectoryFetcher implements AgentKeyDirectoryFetcherInterface
+final class FakeAgentKeyDirectoryFetcher implements AgentKeyDirectoryFetcherInterface
 {
     /**
      * @param array<array-key, mixed> $directories key directory URL to the JWKs published there
      */
-    public function __construct(private array $directories = [])
+    public function __construct(private readonly array $directories = [])
     {
     }
 

@@ -9,12 +9,12 @@ use Ucp\Sdk\Kernel\Operation\OperationDefinition;
 /**
  * Delegates wire decoding to the first version codec that supports the operation.
  */
-final readonly class CompositeWireDecoder implements WireDecoderInterface
+final class CompositeWireDecoder implements WireDecoderInterface
 {
     /**
      * @var list<WireDecoderInterface>
      */
-    private array $decoders;
+    private readonly array $decoders;
 
     /**
      * @param iterable<WireDecoderInterface> $decoders

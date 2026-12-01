@@ -31,7 +31,7 @@ use Ucp\Sdk\Service\ClockInterface;
  * Fetching the key set is not done here. {@see self::signatures()} and
  * {@see SignatureAgentHeader::parse()} let a caller discover which URL to fetch first.
  */
-final readonly class Rfc9421RequestVerifier
+final class Rfc9421RequestVerifier
 {
     public const WEB_BOT_AUTH_TAG = 'web-bot-auth';
 
@@ -41,14 +41,14 @@ final readonly class Rfc9421RequestVerifier
      *                                 covered lists predate UCP
      */
     public function __construct(
-        private ClockInterface $clock,
-        private int $maxLifetimeSeconds = 300,
-        public int $clockSkewSeconds = 60,
-        private bool $enforceUcpCoverage = true,
-        private SignatureHeaderParser $parser = new SignatureHeaderParser(),
-        private SignatureComponentResolver $resolver = new SignatureComponentResolver(),
-        private HttpMessageSigner $signer = new HttpMessageSigner(),
-        private ContentDigestService $digests = new ContentDigestService(),
+        private readonly ClockInterface $clock,
+        private readonly int $maxLifetimeSeconds = 300,
+        public readonly int $clockSkewSeconds = 60,
+        private readonly bool $enforceUcpCoverage = true,
+        private readonly SignatureHeaderParser $parser = new SignatureHeaderParser(),
+        private readonly SignatureComponentResolver $resolver = new SignatureComponentResolver(),
+        private readonly HttpMessageSigner $signer = new HttpMessageSigner(),
+        private readonly ContentDigestService $digests = new ContentDigestService(),
     ) {
     }
 

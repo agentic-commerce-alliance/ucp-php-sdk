@@ -7,11 +7,11 @@ namespace Ucp\Sdk\Domain\Common;
 /**
  * How a line item is counted: its unit and the step a buyer can add or remove at a time.
  */
-final readonly class QuantityUnit
+final class QuantityUnit
 {
     public function __construct(
-        public Unit $unit,
-        public int $increment = 1,
+        public readonly Unit $unit,
+        public readonly int $increment = 1,
     ) {
         if ($increment < 1) {
             throw new \InvalidArgumentException('A quantity increment is at least 1.');

@@ -9,7 +9,7 @@ namespace Ucp\Sdk\Domain\Capability;
  * (`daily_hour`, `exception_hour`) because they are open for extension; `$timezone` is required
  * whenever either list is present.
  */
-final readonly class Location
+final class Location
 {
     /**
      * @param array<string, mixed>               $address       a `postal_address`
@@ -19,15 +19,15 @@ final readonly class Location
      * @param array<string, mixed>               $extensions    additional members, passed through verbatim
      */
     public function __construct(
-        public string $id,
-        public string $name,
-        public array $address = [],
-        public ?GeoPoint $geo = null,
-        public array $amenities = [],
-        public array $hours = [],
-        public array $exceptionHours = [],
-        public ?string $timezone = null,
-        public array $extensions = [],
+        public readonly string $id,
+        public readonly string $name,
+        public readonly array $address = [],
+        public readonly ?GeoPoint $geo = null,
+        public readonly array $amenities = [],
+        public readonly array $hours = [],
+        public readonly array $exceptionHours = [],
+        public readonly ?string $timezone = null,
+        public readonly array $extensions = [],
     ) {
         if (trim($id) === '' || trim($name) === '') {
             throw new \InvalidArgumentException('A location needs an id and a name.');

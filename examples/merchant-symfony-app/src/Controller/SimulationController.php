@@ -17,12 +17,12 @@ use Ucp\Sdk\Service\OrderWebhookPublisherInterface;
  * Conformance helper endpoint (`POST /simulation/orders/{id}/advance`) to advance an order's
  * fulfillment status and optionally publish a live signed RFC 9421 order webhook.
  */
-final readonly class SimulationController
+final class SimulationController
 {
     public function __construct(
-        private DemoOrderProvider $orders,
-        private OrderWebhookPublisherInterface $webhookPublisher,
-        private RuntimeConfig $config,
+        private readonly DemoOrderProvider $orders,
+        private readonly OrderWebhookPublisherInterface $webhookPublisher,
+        private readonly RuntimeConfig $config,
     ) {
     }
 

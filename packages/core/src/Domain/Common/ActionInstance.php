@@ -9,14 +9,14 @@ namespace Ucp\Sdk\Domain\Common;
  *
  * @see Actions
  */
-final readonly class ActionInstance
+final class ActionInstance
 {
     /**
      * @param array<string, mixed> $config
      */
     public function __construct(
-        public string $id,
-        public array $config = [],
+        public readonly string $id,
+        public readonly array $config = [],
     ) {
         if ($id === '') {
             throw new \InvalidArgumentException('An action instance needs an id.');

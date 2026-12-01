@@ -10,17 +10,17 @@ namespace Ucp\Sdk\Domain\Common;
  * A request leaves `$id` empty on create (the business assigns it) and may send it on update;
  * a response always has `$id`, `$item->title`, `$item->price` and `$totals`.
  */
-final readonly class LineItem
+final class LineItem
 {
     /**
      * @param list<Total> $totals
      */
     public function __construct(
-        public ?string $id,
-        public Item $item,
-        public int $quantity,
-        public array $totals = [],
-        public ?string $parentId = null,
+        public readonly ?string $id,
+        public readonly Item $item,
+        public readonly int $quantity,
+        public readonly array $totals = [],
+        public readonly ?string $parentId = null,
     ) {
         if ($quantity < 1) {
             throw new \InvalidArgumentException('A line item quantity is at least 1.');

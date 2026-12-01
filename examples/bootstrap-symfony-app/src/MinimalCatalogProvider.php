@@ -19,7 +19,7 @@ use Ucp\Sdk\Error\ResourceNotFoundException;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\CatalogProviderInterface;
 
-final readonly class MinimalCatalogProvider implements CatalogProviderInterface
+final class MinimalCatalogProvider implements CatalogProviderInterface
 {
     public function search(CatalogSearchQuery $query, RequestContext $context): CatalogSearchResult
     {

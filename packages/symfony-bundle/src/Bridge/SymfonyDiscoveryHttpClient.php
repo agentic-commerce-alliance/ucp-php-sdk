@@ -17,9 +17,9 @@ use Ucp\Sdk\Service\DiscoveryHttpResponse;
  * Never follows redirects, pins DNS resolution via `resolve`, and stops reading once `$maxBytes`
  * is exceeded.
  */
-final readonly class SymfonyDiscoveryHttpClient implements DiscoveryHttpClientInterface
+final class SymfonyDiscoveryHttpClient implements DiscoveryHttpClientInterface
 {
-    private HttpClientInterface $client;
+    private readonly HttpClientInterface $client;
 
     public function __construct(?HttpClientInterface $client = null)
     {

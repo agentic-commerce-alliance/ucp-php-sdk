@@ -18,7 +18,7 @@ use Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface;
  * real shop returns {@see OAuthAuthorizationDecision::interactionRequired()} until the buyer has
  * signed in and agreed.
  */
-final readonly class DemoIdentityLinkingAuthorization implements IdentityLinkingAuthorizationInterface
+final class DemoIdentityLinkingAuthorization implements IdentityLinkingAuthorizationInterface
 {
     private const DEMO_BUYER = 'demo-buyer';
 

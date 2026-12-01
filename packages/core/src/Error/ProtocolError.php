@@ -10,17 +10,17 @@ namespace Ucp\Sdk\Error;
  * `$path` is the RFC 9535 JSONPath of the offending component for business messages. `$details`
  * lists further messages (schema violations) as `path`/`content` pairs.
  */
-final readonly class ProtocolError
+final class ProtocolError
 {
     /**
      * @param list<array{path: string|null, content: string}> $details
      */
     public function __construct(
-        public ProtocolErrorDescriptor $descriptor,
-        public string $content,
-        public ?string $continueUrl = null,
-        public ?string $path = null,
-        public array $details = [],
+        public readonly ProtocolErrorDescriptor $descriptor,
+        public readonly string $content,
+        public readonly ?string $continueUrl = null,
+        public readonly ?string $path = null,
+        public readonly array $details = [],
     ) {
     }
 }

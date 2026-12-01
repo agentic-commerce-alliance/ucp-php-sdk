@@ -21,13 +21,13 @@ use Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge;
 /**
  * Browser `GET` endpoint for `dev.ucp.shopping.permalink`, returning `303 See Other`.
  */
-final readonly class PermalinkController
+final class PermalinkController
 {
     public function __construct(
-        private RuntimeConfigResolverInterface $configs,
-        private ProtocolPackRegistry $packs,
-        private RestErrorRenderer $restErrors,
-        private ?PermalinkModule $permalinks = null,
+        private readonly RuntimeConfigResolverInterface $configs,
+        private readonly ProtocolPackRegistry $packs,
+        private readonly RestErrorRenderer $restErrors,
+        private readonly ?PermalinkModule $permalinks = null,
     ) {
     }
 

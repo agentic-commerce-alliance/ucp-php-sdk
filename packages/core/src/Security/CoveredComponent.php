@@ -12,15 +12,15 @@ namespace Ucp\Sdk\Security;
  *
  * @internal
  */
-final readonly class CoveredComponent
+final class CoveredComponent
 {
     /**
      * @param array<string, string|true> $parameters
      */
     public function __construct(
-        public string $name,
-        public array $parameters,
-        public string $identifier,
+        public readonly string $name,
+        public readonly array $parameters,
+        public readonly string $identifier,
     ) {
     }
 

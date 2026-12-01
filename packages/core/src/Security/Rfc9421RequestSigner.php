@@ -17,13 +17,13 @@ use Ucp\Sdk\Service\SystemClock;
  * key by `keyid` gains nothing from a second statement of it while a mismatched or unfamiliar
  * name only gives it a reason to reject.
  */
-final readonly class Rfc9421RequestSigner
+final class Rfc9421RequestSigner
 {
     public function __construct(
-        private ClockInterface $clock = new SystemClock(),
-        private HttpMessageSigner $signer = new HttpMessageSigner(),
-        private ContentDigestService $digests = new ContentDigestService(),
-        private SignatureComponentResolver $resolver = new SignatureComponentResolver(),
+        private readonly ClockInterface $clock = new SystemClock(),
+        private readonly HttpMessageSigner $signer = new HttpMessageSigner(),
+        private readonly ContentDigestService $digests = new ContentDigestService(),
+        private readonly SignatureComponentResolver $resolver = new SignatureComponentResolver(),
     ) {
     }
 

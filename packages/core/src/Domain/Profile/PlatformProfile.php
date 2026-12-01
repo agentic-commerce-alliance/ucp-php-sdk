@@ -9,7 +9,7 @@ use Ucp\Sdk\Domain\Security\AgentKeyDirectory;
 /**
  * The profile a calling platform advertises in its `UCP-Agent` header, fetched and decoded.
  */
-final readonly class PlatformProfile
+final class PlatformProfile
 {
     /**
      * @param array<string, list<ProfileEntity>> $services
@@ -17,12 +17,12 @@ final readonly class PlatformProfile
      * @param array<string, list<ProfileEntity>> $paymentHandlers
      */
     public function __construct(
-        public string $uri,
-        public string $version,
-        public array $services = [],
-        public array $capabilities = [],
-        public array $paymentHandlers = [],
-        public AgentKeyDirectory $keys = new AgentKeyDirectory(''),
+        public readonly string $uri,
+        public readonly string $version,
+        public readonly array $services = [],
+        public readonly array $capabilities = [],
+        public readonly array $paymentHandlers = [],
+        public readonly AgentKeyDirectory $keys = new AgentKeyDirectory(''),
     ) {
     }
 

@@ -18,7 +18,7 @@ use Ucp\Sdk\Security\Exception\UnsafeUrlException;
  * the allow list. Under {@see PlatformPolicy::All} the allow list is waived, the address checks
  * are not.
  */
-final readonly class UrlSafetyValidator
+final class UrlSafetyValidator
 {
     private const REMOTE_ALLOWED_PORTS = [443, 8443];
 
@@ -32,9 +32,9 @@ final readonly class UrlSafetyValidator
      * @param \Closure(string): list<string>|null $dnsResolver replaces real DNS, for tests
      */
     public function __construct(
-        private SecurityConfig $config,
-        private bool $developmentMode = false,
-        private ?\Closure $dnsResolver = null,
+        private readonly SecurityConfig $config,
+        private readonly bool $developmentMode = false,
+        private readonly ?\Closure $dnsResolver = null,
     ) {
     }
 

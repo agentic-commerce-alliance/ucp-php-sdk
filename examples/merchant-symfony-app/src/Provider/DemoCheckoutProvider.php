@@ -38,16 +38,16 @@ use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\CheckoutProviderInterface;
 use Ucp\Sdk\Provider\PaymentHandlerInterface;
 
-final readonly class DemoCheckoutProvider implements CheckoutProviderInterface
+final class DemoCheckoutProvider implements CheckoutProviderInterface
 {
     /**
      * @param iterable<PaymentHandlerInterface> $paymentHandlers
      */
     public function __construct(
-        private MerchantStateStore $store,
-        private DemoCatalogFixture $catalog,
-        private DemoDiscountProvider $discounts,
-        private iterable $paymentHandlers,
+        private readonly MerchantStateStore $store,
+        private readonly DemoCatalogFixture $catalog,
+        private readonly DemoDiscountProvider $discounts,
+        private readonly iterable $paymentHandlers,
     ) {
     }
 

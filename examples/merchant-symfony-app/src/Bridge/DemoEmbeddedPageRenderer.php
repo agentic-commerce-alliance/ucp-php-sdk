@@ -8,7 +8,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Ucp\Sdk\Symfony\Bridge\EmbeddedPageRendererInterface;
 
-final readonly class DemoEmbeddedPageRenderer implements EmbeddedPageRendererInterface
+final class DemoEmbeddedPageRenderer implements EmbeddedPageRendererInterface
 {
     public function render(string $type, string $id, Request $request): ?Response
     {

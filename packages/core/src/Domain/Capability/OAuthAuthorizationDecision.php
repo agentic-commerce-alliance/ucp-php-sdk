@@ -8,14 +8,14 @@ namespace Ucp\Sdk\Domain\Capability;
  * What the host answers to an authorization request: the buyer granted it, the buyer has to log in
  * or consent first, or the request is denied.
  */
-final readonly class OAuthAuthorizationDecision
+final class OAuthAuthorizationDecision
 {
     private function __construct(
-        public ?string $subject,
-        public ?string $scope,
-        public ?string $interactionUri,
-        public ?string $error,
-        public ?string $errorDescription,
+        public readonly ?string $subject,
+        public readonly ?string $scope,
+        public readonly ?string $interactionUri,
+        public readonly ?string $error,
+        public readonly ?string $errorDescription,
     ) {
     }
 

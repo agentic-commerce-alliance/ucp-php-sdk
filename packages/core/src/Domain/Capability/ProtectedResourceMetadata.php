@@ -9,16 +9,16 @@ namespace Ucp\Sdk\Domain\Capability;
  * `/.well-known/oauth-protected-resource`, pointing a client at the authorization server that
  * issues tokens for the UCP API.
  */
-final readonly class ProtectedResourceMetadata
+final class ProtectedResourceMetadata
 {
     /**
      * @param list<string> $authorizationServers issuer identifiers
      * @param list<string> $scopesSupported
      */
     public function __construct(
-        public string $resource,
-        public array $authorizationServers,
-        public array $scopesSupported = [],
+        public readonly string $resource,
+        public readonly array $authorizationServers,
+        public readonly array $scopesSupported = [],
     ) {
         if (preg_match('#^https://[^/?\#\s]+(?:/[^?\#\s]*)?$#', $resource) !== 1) {
             throw new \InvalidArgumentException('The resource identifier must be an https URL without query or fragment (RFC 9728 section 2).');

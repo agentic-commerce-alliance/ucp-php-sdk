@@ -11,14 +11,14 @@ namespace Ucp\Sdk\Security;
  * than resolve the name a second time, or a DNS answer that changes between the check and the
  * connection defeats the check.
  */
-final readonly class ValidatedProfileUri
+final class ValidatedProfileUri
 {
     public function __construct(
-        public string $uri,
-        public string $host,
-        public int $port,
-        public ?string $resolvedIp = null,
-        public bool $usesDnsResolution = false,
+        public readonly string $uri,
+        public readonly string $host,
+        public readonly int $port,
+        public readonly ?string $resolvedIp = null,
+        public readonly bool $usesDnsResolution = false,
     ) {
     }
 

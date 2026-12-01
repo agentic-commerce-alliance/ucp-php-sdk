@@ -13,12 +13,12 @@ use Ucp\Sdk\Enum\UcpProtocolVersion;
  * `$routeVersion` is the protocol version the route prefix binds the request to (`/ucp/v1/*` is
  * the primary version, `/ucp/2026-04-08/v1/*` the older one), or null where the route names none.
  */
-final readonly class TransportRequest
+final class TransportRequest
 {
     public function __construct(
-        public Transport $transport,
-        public HttpRequest $request,
-        public ?UcpProtocolVersion $routeVersion = null,
+        public readonly Transport $transport,
+        public readonly HttpRequest $request,
+        public readonly ?UcpProtocolVersion $routeVersion = null,
     ) {
     }
 }

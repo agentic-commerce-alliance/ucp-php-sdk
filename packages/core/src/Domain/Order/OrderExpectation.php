@@ -9,7 +9,7 @@ use Ucp\Sdk\Domain\Common\JsonObject;
 /**
  * A buyer-facing delivery promise: which lines arrive together, how and where (`expectation.json`).
  */
-final readonly class OrderExpectation
+final class OrderExpectation
 {
     /**
      * @param list<OrderLineQuantity> $lineItems
@@ -17,11 +17,11 @@ final readonly class OrderExpectation
      * @param JsonObject              $destination a postal address as the wire carries it
      */
     public function __construct(
-        public string $id,
-        public array $lineItems,
-        public string $methodType,
-        public JsonObject $destination,
-        public ?string $fulfillableOn = null,
+        public readonly string $id,
+        public readonly array $lineItems,
+        public readonly string $methodType,
+        public readonly JsonObject $destination,
+        public readonly ?string $fulfillableOn = null,
     ) {
     }
 }

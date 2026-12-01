@@ -18,11 +18,11 @@ use Ucp\Sdk\Service\SystemClock;
  * openssl cannot generate Ed25519 keys through the API this SDK targets, so those come from
  * libsodium and are wrapped in the fixed PKCS #8 and SPKI prefixes of RFC 8410.
  */
-final readonly class DefaultSigningKeyManager implements SigningKeyManagerInterface
+final class DefaultSigningKeyManager implements SigningKeyManagerInterface
 {
     public function __construct(
-        private Ed25519KeyCodec $ed25519 = new Ed25519KeyCodec(),
-        private ClockInterface $clock = new SystemClock(),
+        private readonly Ed25519KeyCodec $ed25519 = new Ed25519KeyCodec(),
+        private readonly ClockInterface $clock = new SystemClock(),
     ) {
     }
 

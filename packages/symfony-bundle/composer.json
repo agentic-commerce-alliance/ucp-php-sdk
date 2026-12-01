@@ -4,7 +4,7 @@
     "type": "library",
     "license": "MIT",
     "require": {
-        "php": "^8.2",
+        "php": "^8.1",
         "ext-ctype": "*",
         "ext-openssl": "*",
         "doctrine/dbal": "^3.7 || ^4.0",

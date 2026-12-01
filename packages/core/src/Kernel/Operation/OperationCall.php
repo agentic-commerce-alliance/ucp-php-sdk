@@ -8,7 +8,7 @@ namespace Ucp\Sdk\Kernel\Operation;
  * An operation invocation after a transport binding has parsed the wire request: which operation,
  * with which payload and resource id. Transport-neutral.
  */
-final readonly class OperationCall
+final class OperationCall
 {
     /**
      * @param array<array-key, mixed> $payload     the payload as associative arrays, for wire decoders
@@ -18,11 +18,11 @@ final readonly class OperationCall
      *                                             empty `{}` member stays an object
      */
     public function __construct(
-        public string $operation,
-        public array $payload = [],
-        public ?string $resourceId = null,
-        public array $pathParams = [],
-        public ?\stdClass $wirePayload = null,
+        public readonly string $operation,
+        public readonly array $payload = [],
+        public readonly ?string $resourceId = null,
+        public readonly array $pathParams = [],
+        public readonly ?\stdClass $wirePayload = null,
     ) {
     }
 }

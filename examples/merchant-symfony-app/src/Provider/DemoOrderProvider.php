@@ -18,10 +18,10 @@ use Ucp\Sdk\Domain\Profile\PlatformProfile;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\OrderProviderInterface;
 
-final readonly class DemoOrderProvider implements OrderProviderInterface
+final class DemoOrderProvider implements OrderProviderInterface
 {
     public function __construct(
-        private MerchantStateStore $store,
+        private readonly MerchantStateStore $store,
     ) {
     }
 

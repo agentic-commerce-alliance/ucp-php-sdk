@@ -12,7 +12,7 @@ use Ucp\Sdk\Domain\Common\Policy;
  * The answer to `search_catalog`. `$policies` and `$actions` are 2026-08-25 only; the 2026-04-08
  * codec leaves them out.
  */
-final readonly class CatalogSearchResult
+final class CatalogSearchResult
 {
     /**
      * @param list<Product> $products
@@ -20,11 +20,11 @@ final readonly class CatalogSearchResult
      * @param list<Policy>  $policies
      */
     public function __construct(
-        public array $products,
-        public ?PaginationResponse $pagination = null,
-        public array $messages = [],
-        public array $policies = [],
-        public ?Actions $actions = null,
+        public readonly array $products,
+        public readonly ?PaginationResponse $pagination = null,
+        public readonly array $messages = [],
+        public readonly array $policies = [],
+        public readonly ?Actions $actions = null,
     ) {
     }
 }

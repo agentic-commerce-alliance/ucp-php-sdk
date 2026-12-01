@@ -28,7 +28,7 @@ use Ucp\Sdk\Service\WebhookTransportInterface;
  * deduplicating on the id sees one event. Each attempt is signed afresh, because `created` is the
  * moment of signing and a verifier rejects a stale one.
  */
-final readonly class WebhookDeliverer
+final class WebhookDeliverer
 {
     private const RETRY_AFTER_CAP_SECONDS = 10;
 
@@ -37,11 +37,11 @@ final readonly class WebhookDeliverer
      * @param \Closure(string): list<string>|null     $dnsResolver replaces real DNS in the SSRF check, for tests
      */
     public function __construct(
-        private WebhookTransportInterface $transport,
-        private ManagedSigningKeyRepositoryInterface $keys,
-        private ClockInterface $clock = new SystemClock(),
-        private ?\Closure $sleeper = null,
-        private ?\Closure $dnsResolver = null,
+        private readonly WebhookTransportInterface $transport,
+        private readonly ManagedSigningKeyRepositoryInterface $keys,
+        private readonly ClockInterface $clock = new SystemClock(),
+        private readonly ?\Closure $sleeper = null,
+        private readonly ?\Closure $dnsResolver = null,
     ) {
     }
 

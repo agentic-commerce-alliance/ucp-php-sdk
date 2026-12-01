@@ -11,19 +11,19 @@ namespace Ucp\Sdk\Repository\Record;
  * re-encoded copy: `{}` and `[]` are the same PHP value, and a replay has to be the response that
  * was sent.
  */
-final readonly class IdempotencyRecord
+final class IdempotencyRecord
 {
     /**
      * @param string|null $responseBody raw response bytes; null while in flight, or when the response
      *                                  was too large to keep (then `$replayable` is false)
      */
     public function __construct(
-        public IdempotencyKey $key,
-        public string $fingerprint,
-        public IdempotencyStatus $status,
-        public ?int $statusCode = null,
-        public ?string $responseBody = null,
-        public bool $replayable = true,
+        public readonly IdempotencyKey $key,
+        public readonly string $fingerprint,
+        public readonly IdempotencyStatus $status,
+        public readonly ?int $statusCode = null,
+        public readonly ?string $responseBody = null,
+        public readonly bool $replayable = true,
     ) {
     }
 

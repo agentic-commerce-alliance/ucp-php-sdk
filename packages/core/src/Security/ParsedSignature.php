@@ -14,22 +14,22 @@ namespace Ucp\Sdk\Security;
  *
  * @internal
  */
-final readonly class ParsedSignature
+final class ParsedSignature
 {
     /**
      * @param list<CoveredComponent> $components
      */
     public function __construct(
-        public string $label,
-        public array $components,
-        public string $signatureParams,
-        public ?string $signature,
-        public ?int $created,
-        public ?int $expires,
-        public ?string $keyId,
-        public ?string $algorithm,
-        public ?string $nonce,
-        public ?string $tag,
+        public readonly string $label,
+        public readonly array $components,
+        public readonly string $signatureParams,
+        public readonly ?string $signature,
+        public readonly ?int $created,
+        public readonly ?int $expires,
+        public readonly ?string $keyId,
+        public readonly ?string $algorithm,
+        public readonly ?string $nonce,
+        public readonly ?string $tag,
     ) {
     }
 

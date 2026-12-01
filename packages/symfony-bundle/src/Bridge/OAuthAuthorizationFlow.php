@@ -24,14 +24,14 @@ use Ucp\Sdk\Service\ClockInterface;
  *
  * @internal
  */
-final readonly class OAuthAuthorizationFlow
+final class OAuthAuthorizationFlow
 {
     private const INVALID_CODE = 'Authorization code is invalid, expired, or already used.';
 
     public function __construct(
-        private IdentityLinkingAuthorizationInterface $authorization,
-        private OAuthStateRepositoryInterface $oauthStates,
-        private ClockInterface $clock,
+        private readonly IdentityLinkingAuthorizationInterface $authorization,
+        private readonly OAuthStateRepositoryInterface $oauthStates,
+        private readonly ClockInterface $clock,
     ) {
     }
 

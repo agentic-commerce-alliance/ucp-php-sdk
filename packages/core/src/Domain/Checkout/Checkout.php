@@ -18,7 +18,7 @@ use Ucp\Sdk\Domain\Common\Total;
  * `$extensions`, keyed by their wire name, and are written through unchanged: this type models
  * what checkout and its payment extensions define and stays out of the other capabilities' shapes.
  */
-final readonly class Checkout
+final class Checkout
 {
     /**
      * @param list<LineItem>            $lineItems
@@ -33,25 +33,25 @@ final readonly class Checkout
      * @param array<string, mixed>      $extensions other capabilities' members, by wire name
      */
     public function __construct(
-        public string $id,
-        public CheckoutStatus $status,
-        public string $currency,
-        public array $lineItems,
-        public array $totals,
-        public array $links,
-        public ?Buyer $buyer = null,
-        public ?array $context = null,
-        public ?array $signals = null,
-        public ?array $attribution = null,
-        public ?Actions $actions = null,
-        public array $messages = [],
-        public array $policies = [],
-        public ?string $expiresAt = null,
-        public ?string $continueUrl = null,
-        public ?Payment $payment = null,
-        public ?array $order = null,
-        public ?Ap2Data $ap2 = null,
-        public array $extensions = [],
+        public readonly string $id,
+        public readonly CheckoutStatus $status,
+        public readonly string $currency,
+        public readonly array $lineItems,
+        public readonly array $totals,
+        public readonly array $links,
+        public readonly ?Buyer $buyer = null,
+        public readonly ?array $context = null,
+        public readonly ?array $signals = null,
+        public readonly ?array $attribution = null,
+        public readonly ?Actions $actions = null,
+        public readonly array $messages = [],
+        public readonly array $policies = [],
+        public readonly ?string $expiresAt = null,
+        public readonly ?string $continueUrl = null,
+        public readonly ?Payment $payment = null,
+        public readonly ?array $order = null,
+        public readonly ?Ap2Data $ap2 = null,
+        public readonly array $extensions = [],
     ) {
         if (trim($id) === '' || trim($currency) === '') {
             throw new \InvalidArgumentException('A checkout needs an id and a currency.');

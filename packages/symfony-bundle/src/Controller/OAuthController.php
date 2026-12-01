@@ -33,14 +33,14 @@ use Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge;
  * `Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface`, which knows the clients and the buyer and
  * mints the tokens. Anything not served answers `404`.
  */
-final readonly class OAuthController
+final class OAuthController
 {
     public function __construct(
-        private RuntimeConfigResolverInterface $configs,
-        private ProtocolPackRegistry $packs,
-        private RestErrorRenderer $restErrors,
-        private ?IdentityLinkingModule $identityLinking = null,
-        private ?OAuthAuthorizationFlow $flow = null,
+        private readonly RuntimeConfigResolverInterface $configs,
+        private readonly ProtocolPackRegistry $packs,
+        private readonly RestErrorRenderer $restErrors,
+        private readonly ?IdentityLinkingModule $identityLinking = null,
+        private readonly ?OAuthAuthorizationFlow $flow = null,
     ) {
     }
 
