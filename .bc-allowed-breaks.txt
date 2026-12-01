@@ -65,3 +65,8 @@
 # Ed25519 is what the spec recommends and what web-bot-auth builds on, so the alternative is not
 # supporting it. See CHANGELOG.md, "Added" under Unreleased: Ed25519 signing keys.
 [BC] ADDED: Case Ucp\Sdk\Enum\SignatureAlgorithm::Ed25519 was added
+
+# DynamicVersionRouteLoader mounts every shipped protocol version (v1 decision E1, RB4 in
+# docs/v1-decisions-log.md). See CHANGELOG.md, "Changed (breaking)" under Unreleased.
+[BC] CHANGED: Ucp\Sdk\Symfony\Routing\DynamicVersionRouteLoader was marked "@internal"
+[BC] CHANGED: The parameter $config of Ucp\Sdk\Symfony\Routing\DynamicVersionRouteLoader#__construct() changed from Ucp\Sdk\Config\RuntimeConfig to a non-contravariant Ucp\Sdk\Protocol\ProtocolPackRegistry

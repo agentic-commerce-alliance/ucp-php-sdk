@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed (breaking)
+
+- `Ucp\Sdk\Symfony\Routing\DynamicVersionRouteLoader` takes `Ucp\Sdk\Protocol\ProtocolPackRegistry` instead of `RuntimeConfig` and is now `@internal`. It mounts the versioned routes for every protocol version the SDK ships a pack for, not only `protocol.enabled_versions`; whether a request may use a version is decided from the resolved `RuntimeConfig`, and a version it does not serve answers `404 endpoint_not_found`. The bundle wires the loader itself, so only code that constructed it by hand is affected.
+
 ## 0.0.10 - 2026-11-26
 
 ### Added
