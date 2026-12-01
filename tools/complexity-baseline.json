@@ -1,5 +1,22 @@
 {
     "cognitive": [],
+    "cyclomatic": {
+        "Ucp\\Sdk\\Internal\\Discovery\\StreamDiscoveryHttpClient::get": 12,
+        "Ucp\\Sdk\\Internal\\Profile\\ProfileDocumentCodec::decodeEntity": 17,
+        "Ucp\\Sdk\\Internal\\Profile\\ProfileDocumentCodec::schemaBelongsToNamespace": 11,
+        "Ucp\\Sdk\\Kernel\\Operation\\McpTransportBinding::resolve": 13,
+        "Ucp\\Sdk\\Kernel\\Pipeline\\IdempotencyStage::process": 13,
+        "Ucp\\Sdk\\Kernel\\Pipeline\\JsonRpcEnvelopeStage::process": 14,
+        "Ucp\\Sdk\\Protocol\\Version\\Shared\\AbstractCartCodec::encodeCart": 12,
+        "Ucp\\Sdk\\Protocol\\Version\\V20260825\\LocationCodec::decode": 12,
+        "Ucp\\Sdk\\Security\\DetachedJwsSigner::parseHeader": 14,
+        "Ucp\\Sdk\\Security\\JcsCanonicalizer::canonicalize": 13,
+        "Ucp\\Sdk\\Security\\JcsCanonicalizer::number": 15,
+        "Ucp\\Sdk\\Security\\SdJwtMandateVerifier::assertKeyBinding": 11,
+        "Ucp\\Sdk\\Security\\SignatureComponentResolver::normaliseParameters": 12,
+        "Ucp\\Sdk\\Symfony\\Controller\\EmbeddedController::handle": 15,
+        "Ucp\\Sdk\\Symfony\\Controller\\OAuthController::token": 16
+    },
     "parameters": {
         "Ucp\\Sdk\\Config\\DiscoveryConfig::__construct": 6,
         "Ucp\\Sdk\\Config\\RuntimeConfig::__construct": 9,
