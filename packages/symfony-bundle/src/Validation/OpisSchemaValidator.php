@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace Ucp\Sdk\Symfony\Validation;
 
 use Opis\JsonSchema\Errors\ErrorFormatter;
-use Opis\JsonSchema\Uri;
 use Opis\JsonSchema\Validator;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
-use Ucp\Sdk\Protocol\SchemaDirection;
 use Ucp\Sdk\Protocol\SchemaReference;
 use Ucp\Sdk\Service\SchemaValidatorInterface;
 use Ucp\Sdk\Service\SchemaViolation;
@@ -16,32 +14,46 @@ use Ucp\Sdk\Service\SchemaViolation;
 /**
  * Draft 2020-12 JSON Schema validator backed by `opis/json-schema`.
  *
- * Loads the pinned upstream UCP schema tree shipped with `ucp-php-sdk/core` once per protocol
- * version and caches the compiled Opis validator in memory for the worker's lifetime.
+ * Validates against the schemas `ucp-php-sdk/core` ships under `resources/schema/compiled`, which
+ * upstream's `ucp-schema generate-types` produced from the pinned tree
+ * (`scripts/compile-ucp-schemas.sh`). Each compiled document holds one type per direction and
+ * operation with the `ucp_request` annotations already applied and every `$ref` local, so this
+ * class applies no protocol rules of its own: it only looks the type up in the version's
+ * `index.json`.
  *
- * For UCP request schemas annotated with `ucp_request` (`shopping/cart.json`,
- * `shopping/checkout.json`), projects `required`/`properties` on demand for the operation's
- * lifecycle action (`create`, `update`, `complete`) so every nested `$ref` is projected cleanly.
+ * The index is keyed by "<direction> <op> <path>[#<def>]", where `<def>` is the `#/$defs/<def>`
+ * fragment and `<op>` is the upstream operation for the SDK operation name: `create`, `update`,
+ * `complete`, the container shapes `search`, `lookup` and `get_product`, and `read` for
+ * everything else (reads, cancels and profiles).
  */
 final class OpisSchemaValidator implements SchemaValidatorInterface
 {
     private const MAX_ERRORS = 20;
 
+    private const UPSTREAM_PREFIX = 'https://ucp.dev/schemas/';
+
+    private const COMPILED_BASE_URI = 'https://compiled.ucp-php-sdk.invalid/';
+
+    private const NAMED_OPERATIONS = ['create', 'update', 'complete', 'search', 'lookup', 'get_product'];
+
     private readonly string $schemaRoot;
 
-    /** @var array<string, Validator> */
-    private array $validators = [];
+    private readonly Validator $validator;
+
+    /** @var array<string, array<string, array{file: string, type: string}>> */
+    private array $indexes = [];
 
     public function __construct(?string $schemaRoot = null)
     {
         $this->schemaRoot = rtrim($schemaRoot ?? self::defaultSchemaRoot(), '/');
+        $this->validator = new Validator();
+        $this->validator->setMaxErrors(self::MAX_ERRORS);
+        $this->validator->parser()->setDefaultDraftVersion('2020-12');
     }
 
     public function validate(UcpProtocolVersion $version, SchemaReference $schema, mixed $payload): array
     {
-        $data = $this->normalizePayload($payload);
-        $result = $this->validatorFor($version)->validate($data, $this->schemaUri($schema));
-        $error = $result->error();
+        $error = $this->validator->uriValidation($this->normalizePayload($payload), $this->compiledUri($version, $schema));
 
         if ($error === null) {
             return [];
@@ -60,110 +72,58 @@ final class OpisSchemaValidator implements SchemaValidatorInterface
         return $violations;
     }
 
-    private function validatorFor(UcpProtocolVersion $version): Validator
+    private function compiledUri(UcpProtocolVersion $version, SchemaReference $schema): string
     {
-        $key = $version->value;
+        $reference = ltrim(str_starts_with($schema->path, self::UPSTREAM_PREFIX) ? substr($schema->path, \strlen(self::UPSTREAM_PREFIX)) : $schema->path, '/');
+        [$path, $fragment] = array_pad(explode('#', $reference, 2), 2, '');
+        $def = str_starts_with($fragment, '/$defs/') ? substr($fragment, \strlen('/$defs/')) : $fragment;
+        $key = sprintf('%s %s %s%s', $schema->direction->value, $this->upstreamOperation($schema->operation), $path, $def === '' ? '' : '#' . $def);
+        $entry = $this->index($version)[$key] ?? throw new \InvalidArgumentException(sprintf(
+            'No compiled UCP %s schema for "%s" (operation "%s") exists for version "%s"; add it to scripts/compile-ucp-schemas.sh.',
+            $schema->direction->value,
+            $schema->path,
+            $schema->operation ?? 'none',
+            $version->value,
+        ));
 
-        if (! isset($this->validators[$key])) {
-            $versionDir = $this->schemaRoot . '/' . $key;
-            $schemasDir = $versionDir . '/schemas/';
-
-            if (! is_dir($schemasDir)) {
-                throw new \InvalidArgumentException(sprintf('No pinned UCP schemas exist for version "%s" under "%s".', $key, $this->schemaRoot));
-            }
-
-            $validator = new Validator();
-            $validator->setMaxErrors(self::MAX_ERRORS);
-            $validator->parser()->setDefaultDraftVersion('2020-12');
-            $validator->resolver()?->registerPrefix('https://ucp.dev/schemas/', $schemasDir);
-            $this->registerRequestProjection($validator, $schemasDir);
-            $this->registerLegacyDiscoveryProfile($validator, $versionDir);
-
-            $this->validators[$key] = $validator;
-        }
-
-        return $this->validators[$key];
+        return sprintf('%s%s/%s#/$defs/%s', self::COMPILED_BASE_URI, $version->value, $entry['file'], $entry['type']);
     }
 
-    private function registerRequestProjection(Validator $validator, string $schemasDir): void
+    /**
+     * @return array<string, array{file: string, type: string}>
+     */
+    private function index(UcpProtocolVersion $version): array
     {
-        $validator->resolver()?->registerProtocol('ucp-request', static function (Uri $uri) use ($schemasDir): ?object {
-            $action = (string) $uri->host();
-            $relative = ltrim((string) $uri->path(), '/');
-            $file = $schemasDir . $relative;
+        if (isset($this->indexes[$version->value])) {
+            return $this->indexes[$version->value];
+        }
 
-            if ($relative === '' || str_contains($relative, '..') || ! is_file($file)) {
-                return null;
-            }
+        $versionDir = $this->schemaRoot . '/' . $version->value;
+        $indexFile = $versionDir . '/index.json';
 
-            $decoded = json_decode((string) file_get_contents($file), false, 512, \JSON_THROW_ON_ERROR);
+        if (! is_file($indexFile)) {
+            throw new \InvalidArgumentException(sprintf('No compiled UCP schemas exist for version "%s" under "%s".', $version->value, $this->schemaRoot));
+        }
 
-            if (! $decoded instanceof \stdClass) {
-                return null;
-            }
+        /** @var array<string, array{file: string, type: string}> $index */
+        $index = json_decode((string) file_get_contents($indexFile), true, 512, \JSON_THROW_ON_ERROR);
 
-            $projected = UcpRequestSchemaProjector::project($decoded, $action);
-            \assert($projected instanceof \stdClass);
-            $projected->{'$id'} = sprintf('ucp-request://%s/%s', $action, $relative);
+        foreach (array_unique(array_column($index, 'file')) as $file) {
+            $this->validator->resolver()?->registerFile(self::COMPILED_BASE_URI . $version->value . '/' . $file, $versionDir . '/' . $file);
+        }
 
-            return $projected;
-        });
+        return $this->indexes[$version->value] = $index;
     }
 
-    private function registerLegacyDiscoveryProfile(Validator $validator, string $versionDir): void
+    private function upstreamOperation(?string $operation): string
     {
-        $discovery = $versionDir . '/discovery/profile_schema.json';
-
-        if (! is_file($discovery)) {
-            return;
-        }
-
-        $decoded = json_decode((string) file_get_contents($discovery), true, 512, \JSON_THROW_ON_ERROR);
-
-        if (! is_array($decoded)) {
-            return;
-        }
-
-        $decoded['$id'] = 'https://ucp.dev/discovery/profile.json';
-        $validator->resolver()?->registerRaw(json_encode($decoded, \JSON_THROW_ON_ERROR), 'https://ucp.dev/discovery/profile.json');
-    }
-
-    private function schemaUri(SchemaReference $schema): string
-    {
-        $path = ltrim($schema->path, '/');
-
-        if (str_starts_with($path, 'https://') || str_starts_with($path, 'http://')) {
-            return $path;
-        }
-
-        if (str_starts_with($path, 'discovery/')) {
-            return 'https://ucp.dev/' . $path;
-        }
-
-        if ($schema->direction === SchemaDirection::Request && ! str_contains($path, '#')) {
-            $action = $this->requestAction($schema->operation);
-
-            if ($action !== null) {
-                return sprintf('ucp-request://%s/%s', $action, $path);
+        foreach (self::NAMED_OPERATIONS as $named) {
+            if ($operation === $named || str_starts_with((string) $operation, $named . '_')) {
+                return $named;
             }
         }
 
-        return 'https://ucp.dev/schemas/' . $path;
-    }
-
-    private function requestAction(?string $operation): ?string
-    {
-        if ($operation === null) {
-            return null;
-        }
-
-        foreach (['create', 'update', 'complete'] as $action) {
-            if (str_starts_with($operation, $action . '_')) {
-                return $action;
-            }
-        }
-
-        return null;
+        return 'read';
     }
 
     private function normalizePayload(mixed $payload): mixed
@@ -193,6 +153,6 @@ final class OpisSchemaValidator implements SchemaValidatorInterface
             throw new \RuntimeException('Could not locate the ucp-php-sdk/core schema directory.');
         }
 
-        return \dirname($file, 3) . '/resources/schema/pinned';
+        return \dirname($file, 3) . '/resources/schema/compiled';
     }
 }

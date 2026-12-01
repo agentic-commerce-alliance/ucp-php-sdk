@@ -227,3 +227,16 @@ jobs:
       - uses: actions/checkout@v7
       - name: Validate golden fixtures with the pinned ucp-schema CLI
         run: bash scripts/validate-golden-fixtures.sh
+
+  # The runtime validates against packages/core/resources/schema/compiled/, generated from the
+  # pinned tree by upstream's `ucp-schema generate-types`. This recompiles it with the CLI pinned
+  # in .ucp-schema-version and fails on any modified, deleted or untracked file, so the compiled
+  # set and ucp-lock.json cannot drift from the pinned schemas or the pinned CLI.
+  compiled-schemas:
+    name: compiled schemas are fresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Recompile the schemas and compare with the committed set
+        run: bash scripts/verify-compiled-schemas.sh

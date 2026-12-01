@@ -9,7 +9,7 @@ It contains:
 - bundle registration and configuration
 - routes and controllers for discovery, the REST front controller, OAuth, permalinks, A2A, and embedded surfaces
 - automatic wiring of a capability module for every `Ucp\Sdk\Provider\*ProviderInterface` service the host registers
-- JSON Schema validation (`OpisSchemaValidator`)
+- JSON Schema validation (`OpisSchemaValidator`) against the per-operation schemas compiled from the pinned UCP releases with upstream's `ucp-schema generate-types`
 - default storage adapters based on Doctrine DBAL
 - signing key and storage cleanup console commands
 

@@ -88,6 +88,7 @@
             "@dead-code:internal-refs"
         ],
         "unused-deps": "vendor/bin/composer-unused --configuration=composer-unused.php",
+        "sync:verify": "bash scripts/verify-compiled-schemas.sh",
         "mutation": [
             "@reports:prepare",
             "Composer\\Config::disableProcessTimeout",
@@ -155,6 +156,7 @@
     "minimum-stability": "stable",
     "prefer-stable": true,
     "scripts-descriptions": {
-        "spec-drift": "Check whether upstream published a version we do not know, or moved a tag we pinned."
+        "spec-drift": "Check whether upstream published a version we do not know, or moved a tag we pinned.",
+        "sync:verify": "Recompile the schemas with the pinned ucp-schema CLI and fail when the committed compiled set or ucp-lock.json differs (host only: needs bash, curl, jq and git)."
     }
 }

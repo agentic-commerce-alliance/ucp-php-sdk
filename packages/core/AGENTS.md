@@ -63,7 +63,10 @@ QA note:
 - `src/Internal`
   default implementations: discovery, negotiation, profile building, webhook delivery, wire helpers
 - `resources/schema/pinned/<version>`
-  the upstream schemas the runtime validates against
+  the upstream schemas, byte for byte; protocol packs point their schema references into it
+- `resources/schema/compiled/<version>` and `resources/schema/ucp-lock.json`
+  per-operation types generated from `pinned/` by `ucp-schema generate-types`; what the runtime
+  validates against. Regenerate with `scripts/compile-ucp-schemas.sh`, never by hand
 
 ## Provider Model
 

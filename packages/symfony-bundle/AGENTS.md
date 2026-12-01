@@ -11,7 +11,9 @@ This package is the Symfony transport and default storage layer for the SDK.
 - mount routes for every shipped protocol version (`Routing\DynamicVersionRouteLoader`); whether a
   version is served is decided per request from the resolved `RuntimeConfig`
 - bridge Symfony requests and responses to the core kernel (`Bridge\SymfonyHttpBridge`)
-- validate against the pinned schemas (`Validation\OpisSchemaValidator`)
+- validate against the compiled schemas in `packages/core/resources/schema/compiled/<version>`
+  (`Validation\OpisSchemaValidator`, which reads `index.json` and throws for a schema reference
+  with no compiled entry)
 - provide default DBAL storage for SDK state and the console commands
 
 ## Tagged Extension Points

@@ -288,7 +288,41 @@ final class DiscoveryFetcherTest extends TestCase
             self::fail('Expected profile_malformed.');
         } catch (UcpProtocolException $exception) {
             self::assertSame(ProtocolErrorCode::ProfileMalformed, $exception->errorCode);
-            self::assertSame('$.ucp', $exception->details[0]['path'] ?? null);
+            self::assertSame([['path' => '$.ucp', 'content' => 'Missing required property']], $exception->details);
+        }
+    }
+
+    #[Test]
+    public function defaultAgentProfileFetcherValidatesAProfileNestedToTheDepthLimit(): void
+    {
+        // 62 arrays under a top-level key make a document exactly 64 levels deep.
+        $deepest = '{"ucp":{"version":"2026-08-25","services":{},"capabilities":{},"payment_handlers":{}},"x":' . str_repeat('[', 62) . str_repeat(']', 62) . '}';
+        $this->cache->method('find')->willReturn(null);
+        $this->http->method('get')->willReturn(new DiscoveryHttpResponse(200, [], $deepest));
+
+        $validator = $this->createMock(SchemaValidatorInterface::class);
+        $validator->expects(self::once())->method('validate')->willReturn([]);
+
+        $profile = (new DefaultAgentProfileFetcher($this->fetcher, $validator))->fetch(self::PROFILE_URI, $this->config(), new ProfileCodec());
+
+        self::assertSame('2026-08-25', $profile->version);
+    }
+
+    #[Test]
+    public function defaultAgentProfileFetcherRejectsAProfileNestedPastTheDepthLimit(): void
+    {
+        $tooDeep = '{"ucp":{"version":"2026-08-25","services":{},"capabilities":{},"payment_handlers":{}},"x":' . str_repeat('[', 63) . str_repeat(']', 63) . '}';
+        $this->cache->method('find')->willReturn(null);
+        $this->http->method('get')->willReturn(new DiscoveryHttpResponse(200, [], $tooDeep));
+
+        $validator = $this->createMock(SchemaValidatorInterface::class);
+        $validator->expects(self::never())->method('validate');
+
+        try {
+            (new DefaultAgentProfileFetcher($this->fetcher, $validator))->fetch(self::PROFILE_URI, $this->config(), new ProfileCodec());
+            self::fail('Expected profile_malformed.');
+        } catch (UcpProtocolException $exception) {
+            self::assertSame(ProtocolErrorCode::ProfileMalformed, $exception->errorCode);
         }
     }
 

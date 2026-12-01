@@ -29,6 +29,7 @@
 
 - Checkout and order `totals` write a total's itemised `lines`, and checkout and order items write a `unit_price` and, on 2026-08-25, a typed `quantity_unit`, through the version's common codec as the cart already did. An order item's `quantity_unit` now carries `increment`; an order item without a title or price is refused with a `LogicException` when encoded, since `item.json` requires both.
 - The reference merchant no longer requires a buyer email: its checkouts are `ready_for_complete` once priced. A platform that needs the email keeps that rule in its own checkout provider.
+- Request and response validation uses schemas compiled by upstream's `ucp-schema generate-types` (v2.0.0, pinned in `ucp-lock.json`) into `packages/core/resources/schema/compiled/<version>/`, one type per capability, direction and operation with the `ucp_request` rules applied by upstream, instead of the SDK's own projection of the pinned tree. A 2026-08-25 location search or lookup with an `hours.open_at` without a UTC offset is now accepted, because the generated type does not carry that `pattern`.
 
 ### Fixed
 
