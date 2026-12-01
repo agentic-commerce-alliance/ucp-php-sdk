@@ -124,6 +124,7 @@ Mutation runs use a fixed local default of `7` Infection workers. Override that 
 - `transport.enabled` defaults to `rest`; valid values are `rest`, `mcp`, `a2a`, and `embedded`.
 - `protocol.enabled_capabilities` defaults to an empty list, which means every registered capability is enabled. Configure capability names to expose and dispatch only that allowlist.
 - `transport.endpoints` can override generated profile endpoints per transport.
+- `transport.version_endpoints` overrides them for one protocol version (`'2026-04-08' => ['mcp' => '...']`), for a host that serves another endpoint per version.
 - `mcp` is metadata-only in the shared SDK and must provide `transport.endpoints.mcp`; the SDK does not generate or handle a default `/ucp/mcp` runtime endpoint.
 - Webhook publishing requires an existing active signing key. Generate one before sending live webhooks.
 - The default DBAL storage schema is not created from repository constructors. Run `bin/console ucp:storage:bootstrap`, or call `SchemaBootstrapper::ensureSchema()` from your install, update, deployment, or startup lifecycle, before using the default repositories.

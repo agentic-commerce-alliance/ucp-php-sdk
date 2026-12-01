@@ -7,8 +7,12 @@ namespace Ucp\Sdk\Tests\Unit\Kernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Ucp\Sdk\Config\RuntimeConfig;
+use Ucp\Sdk\Domain\Http\HttpRequest;
+use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
 use Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface;
+use Ucp\Sdk\Kernel\Operation\ConfiguredCapabilityModuleInterface;
 use Ucp\Sdk\Kernel\Operation\OperationCall;
 use Ucp\Sdk\Kernel\Operation\OperationDefinition;
 use Ucp\Sdk\Kernel\Operation\OperationRegistry;
@@ -243,6 +247,26 @@ final class OperationRegistryTest extends TestCase
 
         self::assertSame(['cap.first', 'cap.scoped', 'cap.late'], $registry->servedCapabilityIds(UcpProtocolVersion::V20260408));
         self::assertSame(['cap.first', 'cap.scoped', 'cap.late', 'cap.only'], $registry->servedCapabilityIds(UcpProtocolVersion::V20260825));
+    }
+
+    #[Test]
+    public function theFirstModuleThatConfiguresACapabilityAnswersForItsConfig(): void
+    {
+        $context = new RequestContext(Transport::Rest, new HttpRequest('GET', 'https://shop.example/.well-known/ucp'), RuntimeConfig::builder('https://shop.example')->build(), 'profile');
+        $first = $this->createMock(ConfiguredCapabilityModuleInterface::class);
+        $first->method('capabilities')->willReturn(['cap.configured']);
+        $first->method('operations')->willReturn([]);
+        $first->method('capabilityConfig')->with($context)->willReturn(['endpoint' => 'https://shop.example/first']);
+        $second = $this->createMock(ConfiguredCapabilityModuleInterface::class);
+        $second->method('capabilities')->willReturn(['cap.configured']);
+        $second->method('operations')->willReturn([]);
+        $second->expects(self::never())->method('capabilityConfig');
+
+        $registry = new OperationRegistry([$this->module([], ['cap.configured', 'cap.plain']), $first, $second]);
+
+        self::assertSame(['endpoint' => 'https://shop.example/first'], $registry->capabilityConfig('cap.configured', $context));
+        self::assertNull($registry->capabilityConfig('cap.plain', $context));
+        self::assertNull($registry->capabilityConfig('cap.unknown', $context));
     }
 
     #[Test]

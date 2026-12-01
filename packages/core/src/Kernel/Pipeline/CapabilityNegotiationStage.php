@@ -10,6 +10,7 @@ use Ucp\Sdk\Domain\Profile\PlatformProfile;
 use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
+use Ucp\Sdk\Internal\Profile\DefaultProfileBuilder;
 use Ucp\Sdk\Kernel\Operation\OperationRegistry;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Service\CapabilityNegotiatorInterface;
@@ -60,7 +61,11 @@ final class CapabilityNegotiationStage implements PipelineStageInterface
         }
 
         $pack = $context->requirePack();
-        $result = $this->negotiator->negotiate($this->profiles->build($context->config, $pack), $platform);
+        // The default builder hands out the capabilities alone; a host's own builder is asked for its whole profile.
+        $business = $this->profiles instanceof DefaultProfileBuilder
+            ? $this->profiles->negotiationProfile($context->config, $pack)
+            : $this->profiles->build($context->config, $pack);
+        $result = $this->negotiator->negotiate($business, $platform);
 
         $known = UcpCapability::tryFrom($definition->capability);
         $root = $known !== null ? $pack->mapCapabilityName($known) : $definition->capability;

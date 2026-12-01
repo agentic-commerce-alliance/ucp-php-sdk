@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ucp\Sdk\Kernel\Operation;
 
 use Ucp\Sdk\Enum\UcpProtocolVersion;
+use Ucp\Sdk\Kernel\RequestContext;
 
 /**
  * Every operation the installed capability modules offer, indexed for each transport.
@@ -47,6 +48,13 @@ final class OperationRegistry
      * @var array<string, list<UcpProtocolVersion>|null>
      */
     private array $capabilities = [];
+
+    /**
+     * Capability id => the first module that publishes a `config` object for it.
+     *
+     * @var array<string, ConfiguredCapabilityModuleInterface>
+     */
+    private array $configured = [];
 
     /**
      * @param iterable<CapabilityModuleInterface> $modules
@@ -186,6 +194,16 @@ final class OperationRegistry
         return $ids;
     }
 
+    /**
+     * The `config` object the Business declares for a capability, or null when no module publishes one.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function capabilityConfig(string $capability, RequestContext $context): ?array
+    {
+        return isset($this->configured[$capability]) ? $this->configured[$capability]->capabilityConfig($context) : null;
+    }
+
     private function register(CapabilityModuleInterface $module, OperationDefinition $definition): void
     {
         if (isset($this->byName[$definition->name])) {
@@ -206,6 +224,10 @@ final class OperationRegistry
 
     private function addCapability(CapabilityModuleInterface $module, string $capability): void
     {
+        if ($module instanceof ConfiguredCapabilityModuleInterface && ! isset($this->configured[$capability])) {
+            $this->configured[$capability] = $module;
+        }
+
         $versions = $module instanceof VersionScopedModuleInterface ? $module->availableIn() : null;
 
         if (! array_key_exists($capability, $this->capabilities)) {

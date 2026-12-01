@@ -10,7 +10,7 @@ use Ucp\Sdk\Domain\Capability\PermalinkRedirect;
 use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
-use Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface;
+use Ucp\Sdk\Kernel\Operation\ConfiguredCapabilityModuleInterface;
 use Ucp\Sdk\Kernel\Operation\OperationCall;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Protocol\Version\V20260408\PermalinkCodec as PermalinkCodec20260408;
@@ -23,7 +23,7 @@ use Ucp\Sdk\Provider\PermalinkProviderInterface;
  * the module offers none. The registry still learns the capability from it, which is what puts it
  * in the profile; the HTTP edge calls `redirect()` for the permalink route.
  */
-final class PermalinkModule implements CapabilityModuleInterface
+final class PermalinkModule implements ConfiguredCapabilityModuleInterface
 {
     /**
      * @var array<string, AbstractPermalinkCodec>

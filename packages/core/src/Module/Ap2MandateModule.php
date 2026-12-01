@@ -23,8 +23,9 @@ use Ucp\Sdk\Security\JcsCanonicalizer;
 use Ucp\Sdk\Security\SdJwtMandateVerifier;
 
 /**
- * AP2 mandates on checkout (`dev.ucp.common.payment.ap2_mandate`, `dev.ucp.shopping.ap2_mandate` on
- * 2026-04-08; the wire shape is the same).
+ * AP2 mandates on checkout (`dev.ucp.common.payment.ap2_mandate`). The module declares that id only;
+ * the 2026-04-08 pack maps it to `dev.ucp.shopping.ap2_mandate` wherever an id meets the wire, so each
+ * profile carries exactly one of the two. The wire shape is the same in both releases.
  *
  * It has no operations of its own. It signs every checkout response (`ap2.merchant_authorization`)
  * as a response sealer, and vets `complete_checkout` as a checkout guard: a checkout mandate must
@@ -56,7 +57,7 @@ final class Ap2MandateModule implements CapabilityModuleInterface, CheckoutExten
 
     public function capabilities(): array
     {
-        return [UcpCapability::PaymentAp2Mandate->value, UcpCapability::Ap2MandateLegacy->value];
+        return [UcpCapability::PaymentAp2Mandate->value];
     }
 
     public function operations(): array
@@ -97,8 +98,7 @@ final class Ap2MandateModule implements CapabilityModuleInterface, CheckoutExten
 
     private function negotiated(RequestContext $context): bool
     {
-        return CheckoutNegotiation::isNegotiated($context, UcpCapability::PaymentAp2Mandate)
-            || CheckoutNegotiation::isNegotiated($context, UcpCapability::Ap2MandateLegacy);
+        return CheckoutNegotiation::isNegotiated($context, UcpCapability::PaymentAp2Mandate);
     }
 
     /**

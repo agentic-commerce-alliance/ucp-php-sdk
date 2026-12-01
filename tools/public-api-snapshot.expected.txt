@@ -65,7 +65,8 @@ class Ucp\Sdk\Config\SecurityConfig
 class Ucp\Sdk\Config\SigningKeyConfig
   - __construct(bool $autoGenerate = false, string $defaultKid = 'default', Ucp\Sdk\Enum\SignatureAlgorithm $algorithm = Ucp\Sdk\Enum\SignatureAlgorithm::Es256, string $retireAfter = 'P30D', string $retiredRetention = 'P30D')
 class Ucp\Sdk\Config\TransportConfig
-  - __construct(array $enabled = [], array $endpoints = [], array $allowedEmbeddedOrigins = [])
+  - __construct(array $enabled = [], array $endpoints = [], array $allowedEmbeddedOrigins = [], array $versionEndpoints = [])
+  - endpointFor(Ucp\Sdk\Enum\Transport $transport, Ucp\Sdk\Enum\UcpProtocolVersion $version): ?string
   - isEnabled(Ucp\Sdk\Enum\Transport $transport): bool
 class Ucp\Sdk\Config\WebhookConfig
   - __construct(int $timeoutSeconds = 10, int $maxResponseBodyBytes = 262144, int $maxRetries = 3)

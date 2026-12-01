@@ -166,6 +166,53 @@ final class ReferenceMerchantAppTest extends TestCase
             self::assertIsArray($legacy['signing_keys']);
             self::assertCount(3, $legacy['signing_keys']);
 
+            // Each release advertises AP2 under its own id, once.
+            $primaryCapabilities = $primary['ucp']['capabilities'];
+            $legacyCapabilities = $legacy['ucp']['capabilities'];
+            self::assertIsArray($primaryCapabilities);
+            self::assertIsArray($legacyCapabilities);
+            self::assertIsArray($primaryCapabilities['dev.ucp.common.payment.ap2_mandate'] ?? null);
+            self::assertCount(1, $primaryCapabilities['dev.ucp.common.payment.ap2_mandate']);
+            self::assertArrayNotHasKey('dev.ucp.shopping.ap2_mandate', $primaryCapabilities);
+            self::assertIsArray($legacyCapabilities['dev.ucp.shopping.ap2_mandate'] ?? null);
+            self::assertCount(1, $legacyCapabilities['dev.ucp.shopping.ap2_mandate']);
+            self::assertArrayNotHasKey('dev.ucp.common.payment.ap2_mandate', $legacyCapabilities);
+
+            // Each release advertises the MCP endpoint that serves it.
+            $mcpEndpoints = [];
+            foreach (['2026-08-25' => $primary, '2026-04-08' => $legacy] as $version => $profile) {
+                self::assertIsArray($profile['ucp']['services']);
+                $services = $profile['ucp']['services']['dev.ucp.shopping'] ?? null;
+                self::assertIsArray($services);
+                foreach ($services as $service) {
+                    self::assertIsArray($service);
+                    if (($service['transport'] ?? null) === 'mcp') {
+                        $mcpEndpoints[$version] = $service['endpoint'] ?? null;
+                    }
+                }
+            }
+
+            self::assertSame([
+                '2026-08-25' => 'https://merchant.ucp.test/ucp/mcp',
+                '2026-04-08' => 'https://merchant.ucp.test/ucp/2026-04-08/mcp',
+            ], $mcpEndpoints);
+
+            // Capability config reaches the Business declaration in both releases.
+            foreach ([$primaryCapabilities, $legacyCapabilities] as $capabilities) {
+                $config = [];
+                foreach (['dev.ucp.shopping.permalink', 'dev.ucp.common.identity_linking'] as $name) {
+                    $declarations = $capabilities[$name] ?? null;
+                    self::assertIsArray($declarations);
+                    self::assertIsArray($declarations[0] ?? null);
+                    $config[$name] = $declarations[0]['config'] ?? null;
+                }
+
+                self::assertSame([
+                    'dev.ucp.shopping.permalink' => ['endpoint' => 'https://merchant.ucp.test/ucp/v1/permalink'],
+                    'dev.ucp.common.identity_linking' => ['scopes' => ['dev.ucp.shopping.order:read' => []]],
+                ], $config);
+            }
+
             // 2. Catalog on BOTH 2026-08-25 and 2026-04-08 (zero version branches in provider)
             $search25 = $this->jsonRequest($kernel, 'POST', 'https://merchant.ucp.test/ucp/v1/catalog/search', 200, ['query' => 'jacket']);
             self::assertIsArray($search25['products']);

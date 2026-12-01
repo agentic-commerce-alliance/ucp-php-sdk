@@ -64,30 +64,40 @@ final readonly class DefaultProfileBuilder implements ProfileBuilderInterface
             ksort($supported);
         }
 
+        $context = $this->profileContext($config, $pack, $base);
+
         return new BusinessProfile(
             $version->value,
             [self::SERVICE => $this->services($config, $pack, $base)],
-            $this->capabilities($config, $pack),
-            $this->paymentHandlers($config, $pack, $base),
+            $this->capabilities($config, $pack, $context),
+            $this->paymentHandlers($context),
             $supported,
             $keys,
         );
     }
 
     /**
-     * Asks every handler for the descriptor it publishes in discovery.
-     *
-     * A profile is not built for a request, so the handlers see a context for a `GET` of the
-     * profile itself: no cart, no buyer, no platform. A handler that filters on checkout context
-     * does that on the checkout response, where the envelope assembler asks it again.
-     *
-     * @return array<string, list<ProfileEntity>>
+     * The part of this version's profile that capability negotiation reads: the version and the
+     * capabilities with their `extends`. It asks no payment handler and no configured module, so a
+     * request pays for neither; {@see build()} is the document discovery serves.
      */
-    private function paymentHandlers(RuntimeConfig $config, ProtocolPackInterface $pack, string $base): array
+    public function negotiationProfile(RuntimeConfig $config, ProtocolPackInterface $pack): BusinessProfile
+    {
+        return new BusinessProfile($pack->version()->value, [], $this->capabilities($config, $pack, null));
+    }
+
+    /**
+     * A profile is not built for a request, so payment handlers and configured capability modules
+     * see a context for a `GET` of the profile itself: no cart, no buyer, no platform. A handler
+     * that filters on checkout context does that on the checkout response, where the envelope
+     * assembler asks it again.
+     */
+    private function profileContext(RuntimeConfig $config, ProtocolPackInterface $pack, string $base): RequestContext
     {
         $version = $pack->version();
         $path = $version === $config->protocol->primaryVersion ? '/.well-known/ucp' : '/.well-known/ucp/' . $version->value;
-        $context = new RequestContext(
+
+        return new RequestContext(
             Transport::Rest,
             new HttpRequest('GET', $base . $path),
             $config,
@@ -95,7 +105,15 @@ final readonly class DefaultProfileBuilder implements ProfileBuilderInterface
             $version,
             $pack,
         );
+    }
 
+    /**
+     * Asks every handler for the descriptor it publishes in discovery.
+     *
+     * @return array<string, list<ProfileEntity>>
+     */
+    private function paymentHandlers(RequestContext $context): array
+    {
         $entries = [];
 
         foreach ($this->paymentHandlers as $handler) {
@@ -129,7 +147,7 @@ final readonly class DefaultProfileBuilder implements ProfileBuilderInterface
         $services = [];
 
         foreach ($config->transport->enabled as $transport) {
-            $endpoint = $config->transport->endpoints[$transport->value] ?? $this->defaultEndpoint($transport, $base, $config, $pack);
+            $endpoint = $config->transport->endpointFor($transport, $version) ?? $this->defaultEndpoint($transport, $base, $config, $pack);
             $schema = isset(self::SERVICE_SCHEMAS[$transport->value])
                 ? sprintf('https://ucp.dev/%s/services/shopping/%s', $version->value, self::SERVICE_SCHEMAS[$transport->value])
                 : null;
@@ -165,7 +183,7 @@ final readonly class DefaultProfileBuilder implements ProfileBuilderInterface
     /**
      * @return array<string, list<ProfileEntity>>
      */
-    private function capabilities(RuntimeConfig $config, ProtocolPackInterface $pack): array
+    private function capabilities(RuntimeConfig $config, ProtocolPackInterface $pack, ?RequestContext $context): array
     {
         $version = $pack->version();
         $capabilities = [];
@@ -174,8 +192,17 @@ final readonly class DefaultProfileBuilder implements ProfileBuilderInterface
             $known = UcpCapability::tryFrom($id);
             $name = $known !== null ? $pack->mapCapabilityName($known) : $id;
             $facts = CapabilityCatalog::describe($name, $version);
+            $capabilityConfig = $context !== null ? $this->operations->capabilityConfig($id, $context) : null;
 
-            $capabilities[$name][] = new ProfileEntity($name, $version->value, null, $facts['spec'], $facts['schema'], null, $facts['extends']);
+            $capabilities[$name][] = new ProfileEntity(
+                $name,
+                $version->value,
+                null,
+                $facts['spec'],
+                $facts['schema'],
+                $capabilityConfig !== null ? new JsonObject($capabilityConfig) : null,
+                $facts['extends'],
+            );
         }
 
         ksort($capabilities);

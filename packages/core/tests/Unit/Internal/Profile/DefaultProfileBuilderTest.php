@@ -18,6 +18,7 @@ use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
 use Ucp\Sdk\Internal\Profile\DefaultProfileBuilder;
 use Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface;
+use Ucp\Sdk\Kernel\Operation\ConfiguredCapabilityModuleInterface;
 use Ucp\Sdk\Kernel\Operation\OperationRegistry;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Protocol\ProtocolPackInterface;
@@ -87,6 +88,25 @@ final class DefaultProfileBuilderTest extends TestCase
     }
 
     #[Test]
+    public function eachVersionAdvertisesItsOwnConfiguredEndpoint(): void
+    {
+        $config = RuntimeConfig::builder('https://shop.example')
+            ->withProtocol(new ProtocolConfig('https://shop.example', UcpProtocolVersion::V20260825, [UcpProtocolVersion::V20260825, UcpProtocolVersion::V20260408]))
+            ->withTransport(new TransportConfig(
+                [Transport::Mcp],
+                ['mcp' => 'https://shop.example/ucp/mcp'],
+                versionEndpoints: ['2026-04-08' => ['mcp' => 'https://shop.example/ucp/2026-04-08/mcp']],
+            ))
+            ->build();
+
+        $primary = $this->builder->build($config, $this->pack(UcpProtocolVersion::V20260825));
+        $older = $this->builder->build($config, $this->pack(UcpProtocolVersion::V20260408));
+
+        self::assertSame(['transport' => 'mcp', 'endpoint' => 'https://shop.example/ucp/mcp'], $primary->services['dev.ucp.shopping'][0]->members);
+        self::assertSame(['transport' => 'mcp', 'endpoint' => 'https://shop.example/ucp/2026-04-08/mcp'], $older->services['dev.ucp.shopping'][0]->members);
+    }
+
+    #[Test]
     public function onlyTheEmbeddedServiceCarriesAnEmptyConfigObject(): void
     {
         $profile = $this->builder->build($this->config(), $this->pack(UcpProtocolVersion::V20260825));
@@ -136,6 +156,55 @@ final class DefaultProfileBuilderTest extends TestCase
         $profile = $this->builder->build($this->config(), $this->pack(UcpProtocolVersion::V20260825));
 
         self::assertSame(['dev.ucp.shopping.checkout', 'dev.ucp.shopping.fulfillment'], array_keys($profile->capabilities));
+    }
+
+    #[Test]
+    public function aConfiguredModulePublishesItsConfigForTheProfileItIsAskedFor(): void
+    {
+        $asked = [];
+        $module = $this->createMock(ConfiguredCapabilityModuleInterface::class);
+        $module->method('capabilities')->willReturn(['dev.ucp.shopping.permalink']);
+        $module->method('operations')->willReturn([]);
+        $module->method('capabilityConfig')->willReturnCallback(static function (RequestContext $context) use (&$asked): array {
+            $asked[] = $context->request->absoluteUri;
+
+            return ['endpoint' => 'https://shop.example/permalink/' . $context->version()->value];
+        });
+        $builder = new DefaultProfileBuilder(new OperationRegistry([$module]));
+
+        $primary = $builder->build($this->config(), $this->pack(UcpProtocolVersion::V20260825));
+        $older = $builder->build($this->config(), $this->pack(UcpProtocolVersion::V20260408));
+
+        self::assertEquals(new JsonObject(['endpoint' => 'https://shop.example/permalink/2026-08-25']), $primary->capabilities['dev.ucp.shopping.permalink'][0]->config);
+        self::assertEquals(new JsonObject(['endpoint' => 'https://shop.example/permalink/2026-04-08']), $older->capabilities['dev.ucp.shopping.permalink'][0]->config);
+        self::assertSame(['https://shop.example/.well-known/ucp', 'https://shop.example/.well-known/ucp/2026-04-08'], $asked);
+    }
+
+    #[Test]
+    public function aModuleWithoutConfigPublishesNone(): void
+    {
+        $profile = $this->builder->build($this->config(), $this->pack(UcpProtocolVersion::V20260825));
+
+        self::assertNull($profile->capabilities['dev.ucp.shopping.checkout'][0]->config);
+    }
+
+    #[Test]
+    public function theNegotiationProfileCarriesTheCapabilitiesWithoutAskingHandlersOrConfiguredModules(): void
+    {
+        $module = $this->createMock(ConfiguredCapabilityModuleInterface::class);
+        $module->method('capabilities')->willReturn(['dev.ucp.shopping.permalink']);
+        $module->method('operations')->willReturn([]);
+        $module->expects(self::never())->method('capabilityConfig');
+        $handler = $this->createMock(PaymentHandlerInterface::class);
+        $handler->expects(self::never())->method('descriptor');
+        $builder = new DefaultProfileBuilder(new OperationRegistry([$module]), [$handler]);
+
+        $profile = $builder->negotiationProfile($this->config(), $this->pack(UcpProtocolVersion::V20260408));
+
+        self::assertSame('2026-04-08', $profile->version);
+        self::assertEquals(['dev.ucp.shopping.permalink' => [new ProfileEntity('dev.ucp.shopping.permalink', '2026-04-08', null, 'https://ucp.dev/2026-04-08/specification/permalink', 'https://ucp.dev/2026-04-08/schemas/shopping/permalink.json')]], $profile->capabilities);
+        self::assertSame([], $profile->services);
+        self::assertSame([], $profile->paymentHandlers);
     }
 
     /**
