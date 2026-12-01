@@ -35,13 +35,35 @@ final class StreamDiscoveryHttpClient implements DiscoveryHttpClientInterface
         $ssl = ['verify_peer' => true, 'verify_peer_name' => true];
 
         if (isset($resolve[$host])) {
-            $address = str_contains($resolve[$host], ':') ? '[' . $resolve[$host] . ']' : $resolve[$host];
             $port = isset($parts['port']) ? ':' . $parts['port'] : '';
-            $target = sprintf('%s://%s%s%s%s', $parts['scheme'] ?? 'https', $address, $port, $parts['path'] ?? '/', isset($parts['query']) ? '?' . $parts['query'] : '');
+            $target = $this->pinnedTarget($parts, $resolve[$host], $port);
             $headers['Host'] = $host . $port;
             $ssl += ['peer_name' => $host, 'SNI_enabled' => true, 'SNI_server_name' => $host];
         }
 
+        return $this->read($this->open($target, $headers, $ssl, $timeoutSeconds), $maxBytes);
+    }
+
+    /**
+     * The URI with its host replaced by the pinned address, so the connection cannot be re-resolved.
+     *
+     * @param array{scheme?: string, path?: string, query?: string} $parts
+     */
+    private function pinnedTarget(array $parts, string $address, string $port): string
+    {
+        $address = str_contains($address, ':') ? '[' . $address . ']' : $address;
+
+        return sprintf('%s://%s%s%s%s', $parts['scheme'] ?? 'https', $address, $port, $parts['path'] ?? '/', isset($parts['query']) ? '?' . $parts['query'] : '');
+    }
+
+    /**
+     * @param array<string, string> $headers
+     * @param array<string, mixed>  $ssl
+     *
+     * @return resource
+     */
+    private function open(string $target, array $headers, array $ssl, int $timeoutSeconds)
+    {
         $lines = [];
 
         foreach ($headers as $name => $value) {
@@ -59,6 +81,14 @@ final class StreamDiscoveryHttpClient implements DiscoveryHttpClientInterface
             throw new UcpProtocolException(ProtocolErrorCode::ProfileUnreachable, 'The profile could not be fetched.');
         }
 
+        return $handle;
+    }
+
+    /**
+     * @param resource $handle
+     */
+    private function read($handle, int $maxBytes): DiscoveryHttpResponse
+    {
         try {
             $body = stream_get_contents($handle, $maxBytes + 1);
             $wrapper = stream_get_meta_data($handle)['wrapper_data'] ?? [];

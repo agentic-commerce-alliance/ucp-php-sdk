@@ -244,6 +244,12 @@ Spec paths below are relative to `packages/core/resources/schema/pinned/<version
 | OA5 | The bundle no longer stores a refresh token with the code; `OAuthTokenResponse` carries whatever the host issues. | The stored refresh token was random and nothing could redeem it. Refresh grants are the host's, like access tokens. |
 | OA6 | The flow lives in `@internal` `Bridge\OAuthAuthorizationFlow`, registered by `RegisterCapabilityModulesPass` only when a hook service exists. | Keeps the controller within the complexity gate and lets the controller stay wired with a nullable flow. |
 
+## Complexity step 2
+
+| # | Decision | Reason |
+|---|---|---|
+| CX1 | `EmbeddedController::handle` (15), `ProfileDocumentCodec::decodeEntity` (17) and `StreamDiscoveryHttpClient::get` (12) are split into private helpers and leave `tools/complexity-baseline.json`; no hotspot remains in any of the three classes except `ProfileDocumentCodec::schemaBelongsToNamespace` (11). Responses, error codes and messages are unchanged. | They were the remaining cyclomatic hotspots outside the kernel stages (extracted inside R1-f/g/i), `LocationCodec::decode` (R3-a) and group A, which stays baselined. |
+
 ## Repository cleanup: one schema source, one conformance oracle
 
 | # | Decision | Reason |

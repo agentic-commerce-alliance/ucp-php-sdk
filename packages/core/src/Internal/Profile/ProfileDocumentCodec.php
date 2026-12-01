@@ -170,25 +170,13 @@ final readonly class ProfileDocumentCodec implements ProfileWireCodecInterface
         }
 
         $schema = $this->optionalString($entry, 'schema');
-
         $spec = $this->optionalString($entry, 'spec');
 
-        if ($bind && $this->bindSchemaAuthority && $schema !== null && ! self::schemaBelongsToNamespace($name, $schema)) {
-            return null;
-        }
-
-        // 2026-04-08 binds the origin of `spec` as well as `schema`; 2026-08-25 binds `schema` only.
-        if ($bind && $this->bindSpecAuthority && $spec !== null && ! self::schemaBelongsToNamespace($name, $spec)) {
+        if ($bind && ! $this->withinAuthority($name, $schema, $spec)) {
             return null;
         }
 
         $config = $entry['config'] ?? null;
-        $extends = $entry['extends'] ?? [];
-
-        if (is_string($extends)) {
-            $extends = [$extends];
-        }
-
         $known = ['version', 'id', 'spec', 'schema', 'config', 'extends'];
 
         return new ProfileEntity(
@@ -198,9 +186,34 @@ final readonly class ProfileDocumentCodec implements ProfileWireCodecInterface
             $spec,
             $schema,
             is_array($config) ? new JsonObject($config === [] || ! array_is_list($config) ? $config : []) : null,
-            array_values(array_filter(is_array($extends) ? $extends : [], 'is_string')),
+            $this->extendsList($entry['extends'] ?? []),
             array_diff_key($entry, array_flip($known)),
         );
+    }
+
+    /**
+     * Whether `schema`, and on versions that bind it `spec`, sit under the entity's namespace.
+     * 2026-04-08 binds the origin of `spec` as well as `schema`; 2026-08-25 binds `schema` only.
+     */
+    private function withinAuthority(string $name, ?string $schema, ?string $spec): bool
+    {
+        if ($this->bindSchemaAuthority && $schema !== null && ! self::schemaBelongsToNamespace($name, $schema)) {
+            return false;
+        }
+
+        return ! $this->bindSpecAuthority || $spec === null || self::schemaBelongsToNamespace($name, $spec);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function extendsList(mixed $extends): array
+    {
+        if (is_string($extends)) {
+            return [$extends];
+        }
+
+        return array_values(array_filter(is_array($extends) ? $extends : [], 'is_string'));
     }
 
     /**

@@ -44,9 +44,9 @@ final readonly class EmbeddedController
     {
         $http = SymfonyHttpBridge::toSdkRequest($request, false);
         $config = $this->configs->resolve($http);
-        $version = $_ucp_version !== null ? UcpProtocolVersion::tryFrom($_ucp_version) : $config->protocol->primaryVersion;
+        $version = $this->servedVersion($config, $_ucp_version);
 
-        if (! $config->transport->isEnabled(Transport::Embedded) || $version === null || ! $config->protocol->serves($version)) {
+        if ($version === null) {
             $error = ProtocolErrorCatalog::resolve(new UcpProtocolException(ProtocolErrorCode::EndpointNotFound));
 
             return SymfonyHttpBridge::toSymfonyResponse($this->restErrors->render($error));
@@ -54,63 +54,82 @@ final readonly class EmbeddedController
 
         $allowedOrigins = $this->allowedOrigins($config);
         $origin = $request->headers->get('Origin');
+        $verifiedOrigin = $origin !== null && trim($origin) !== '' ? trim($origin) : null;
 
-        if ($origin !== null && trim($origin) !== '' && ! OriginMatcher::matches($origin, $allowedOrigins)) {
-            $denied = new Response(
+        if ($verifiedOrigin !== null && ! OriginMatcher::matches($origin, $allowedOrigins)) {
+            return $this->applySecurityHeaders($this->originDenied(), $allowedOrigins, null);
+        }
+
+        $response = strtoupper($request->getMethod()) === 'OPTIONS'
+            ? new Response('', Response::HTTP_NO_CONTENT)
+            : $this->customPage($type, $id, $request) ?? new Response(
                 Json::encode([
-                    'code' => 'origin_not_allowed',
-                    'content' => 'Origin is not allowlisted for embedded access.',
+                    'type' => $type,
+                    'id' => $id,
+                    'mode' => 'embedded',
+                    'version' => $version->value,
+                    'handshake' => [
+                        'postMessage' => true,
+                        'channel' => 'ucp.embedded',
+                        'targetOrigin' => $verifiedOrigin ?? rtrim($config->protocol->baseUri, '/'),
+                    ],
+                    'links' => [
+                        'self' => $this->uris->resolve($http),
+                        'rest' => $this->restLink($config, $version, $type, $id),
+                    ],
                 ]),
-                Response::HTTP_FORBIDDEN,
+                Response::HTTP_OK,
                 ['Content-Type' => 'application/json'],
             );
 
-            return $this->applySecurityHeaders($denied, $allowedOrigins, null);
+        return $this->applySecurityHeaders($response, $allowedOrigins, $verifiedOrigin);
+    }
+
+    /**
+     * The version the request addresses, or null when embedded transport or that version is not served.
+     */
+    private function servedVersion(RuntimeConfig $config, ?string $requested): ?UcpProtocolVersion
+    {
+        if (! $config->transport->isEnabled(Transport::Embedded)) {
+            return null;
         }
 
-        $verifiedOrigin = ($origin !== null && trim($origin) !== '') ? trim($origin) : null;
+        $version = $requested !== null ? UcpProtocolVersion::tryFrom($requested) : $config->protocol->primaryVersion;
 
-        if (strtoupper($request->getMethod()) === 'OPTIONS') {
-            return $this->applySecurityHeaders(new Response('', Response::HTTP_NO_CONTENT), $allowedOrigins, $verifiedOrigin);
-        }
+        return $version !== null && $config->protocol->serves($version) ? $version : null;
+    }
 
+    private function originDenied(): Response
+    {
+        return new Response(
+            Json::encode([
+                'code' => 'origin_not_allowed',
+                'content' => 'Origin is not allowlisted for embedded access.',
+            ]),
+            Response::HTTP_FORBIDDEN,
+            ['Content-Type' => 'application/json'],
+        );
+    }
+
+    private function customPage(string $type, string $id, Request $request): ?Response
+    {
         foreach ($this->renderers as $renderer) {
             $custom = $renderer->render($type, $id, $request);
 
             if ($custom instanceof Response) {
-                return $this->applySecurityHeaders($custom, $allowedOrigins, $verifiedOrigin);
+                return $custom;
             }
         }
 
-        $publicUri = $this->uris->resolve($http);
-        $base = rtrim($config->protocol->baseUri, '/');
+        return null;
+    }
+
+    private function restLink(RuntimeConfig $config, UcpProtocolVersion $version, string $type, string $id): string
+    {
         $versionPrefix = $version === $config->protocol->primaryVersion ? '' : '/' . $version->value;
-        $restLink = match ($type) {
-            'cart' => $base . '/ucp' . $versionPrefix . '/v1/carts/' . rawurlencode($id),
-            default => $base . '/ucp' . $versionPrefix . '/v1/checkout-sessions/' . rawurlencode($id),
-        };
+        $resource = $type === 'cart' ? 'carts' : 'checkout-sessions';
 
-        $response = new Response(
-            Json::encode([
-                'type' => $type,
-                'id' => $id,
-                'mode' => 'embedded',
-                'version' => $version->value,
-                'handshake' => [
-                    'postMessage' => true,
-                    'channel' => 'ucp.embedded',
-                    'targetOrigin' => $verifiedOrigin ?? $base,
-                ],
-                'links' => [
-                    'self' => $publicUri,
-                    'rest' => $restLink,
-                ],
-            ]),
-            Response::HTTP_OK,
-            ['Content-Type' => 'application/json'],
-        );
-
-        return $this->applySecurityHeaders($response, $allowedOrigins, $verifiedOrigin);
+        return rtrim($config->protocol->baseUri, '/') . '/ucp' . $versionPrefix . '/v1/' . $resource . '/' . rawurlencode($id);
     }
 
     /**
