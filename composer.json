@@ -15,6 +15,7 @@
         "maglnet/composer-require-checker": "^4.18",
         "nikic/php-parser": "^5.3",
         "pdepend/pdepend": "^3.0",
+        "phpat/phpat": "^0.12.5",
         "phpstan/phpstan": "^2.1",
         "phpunit/phpunit": "^11.5",
         "roave/backward-compatibility-check": "^8.12",
@@ -52,7 +53,8 @@
             "Ucp\\Sdk\\Tests\\": "packages/core/tests/",
             "Ucp\\Sdk\\Symfony\\Tests\\": "packages/symfony-bundle/tests/",
             "Ucp\\Example\\Merchant\\": "examples/merchant-symfony-app/src/",
-            "Ucp\\Example\\Bootstrap\\": "examples/bootstrap-symfony-app/src/"
+            "Ucp\\Example\\Bootstrap\\": "examples/bootstrap-symfony-app/src/",
+            "Ucp\\Tests\\Architecture\\": "tests/Architecture/"
         },
         "files": [
             "tools/InternalClassReferenceScanner.php",

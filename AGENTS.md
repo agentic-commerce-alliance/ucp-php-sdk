@@ -366,6 +366,9 @@ checked out on the host is what the lane runs, and the SDK is never edited insid
 - Main QA entrypoint: `docker compose run --rm php composer qa`
 - Tests: `docker compose run --rm php composer test`
 - Static analysis: `docker compose run --rm php composer phpstan`
+- Architecture rules: phpat rules in `tests/Architecture/` (registered as `phpat.test` services in
+  `phpstan.neon.dist`) run inside `composer phpstan`; their exceptions are recorded as AR entries in
+  [docs/v1-decisions-log.md](docs/v1-decisions-log.md).
 - Style: `docker compose run --rm php composer cs:check`
 - Metrics: `docker compose run --rm php composer metrics:pdepend`
 - Public API snapshot: `docker compose run --rm php composer public-api:check`
