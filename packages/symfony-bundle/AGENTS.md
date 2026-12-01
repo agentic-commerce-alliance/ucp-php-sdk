@@ -56,7 +56,7 @@ Groups under `ucp_sdk` (see `DependencyInjection/Configuration.php`):
 - `security`: `signature_policy`, `response_signing_enabled`, `signature_max_lifetime_seconds`,
   `platform_policy`, `allowed_profile_hosts`, `allowed_agent_domains`, `max_request_body_bytes`,
   `ap2_enabled`
-- `transport`: `enabled`, `endpoints`, `allowed_embedded_origins`
+- `transport`: `enabled`, `endpoints`, `version_endpoints`, `allowed_embedded_origins`
 - `discovery`: `profile_cache_max_age`, `platform_profile_cache_ttl`,
   `platform_profile_cache_max_entries`, `negotiation_session_ttl`, `development_mode`, `budget.*`
 - `idempotency`: `required`, `ttl_seconds`, `max_stored_response_bytes`

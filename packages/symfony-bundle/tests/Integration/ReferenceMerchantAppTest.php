@@ -178,6 +178,25 @@ final class ReferenceMerchantAppTest extends TestCase
             self::assertCount(1, $legacyCapabilities['dev.ucp.shopping.ap2_mandate']);
             self::assertArrayNotHasKey('dev.ucp.common.payment.ap2_mandate', $legacyCapabilities);
 
+            // Each release advertises the MCP endpoint that serves it.
+            $mcpEndpoints = [];
+            foreach (['2026-08-25' => $primary, '2026-04-08' => $legacy] as $version => $profile) {
+                self::assertIsArray($profile['ucp']['services']);
+                $services = $profile['ucp']['services']['dev.ucp.shopping'] ?? null;
+                self::assertIsArray($services);
+                foreach ($services as $service) {
+                    self::assertIsArray($service);
+                    if (($service['transport'] ?? null) === 'mcp') {
+                        $mcpEndpoints[$version] = $service['endpoint'] ?? null;
+                    }
+                }
+            }
+
+            self::assertSame([
+                '2026-08-25' => 'https://merchant.ucp.test/ucp/mcp',
+                '2026-04-08' => 'https://merchant.ucp.test/ucp/2026-04-08/mcp',
+            ], $mcpEndpoints);
+
             // Capability config reaches the Business declaration in both releases.
             foreach ([$primaryCapabilities, $legacyCapabilities] as $capabilities) {
                 $config = [];

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ucp\Sdk\Config;
 
 use Ucp\Sdk\Enum\Transport;
+use Ucp\Sdk\Enum\UcpProtocolVersion;
 use Ucp\Sdk\Internal\Config\ConfigAssert;
 
 /**
@@ -18,14 +19,17 @@ final readonly class TransportConfig
     public array $enabled;
 
     /**
-     * @param list<Transport>       $enabled
-     * @param array<string, string> $endpoints             explicit endpoint per transport value, for transports this SDK does not host itself (MCP)
-     * @param list<string>          $allowedEmbeddedOrigins origins allowed to frame the embedded pages
+     * @param list<Transport>                       $enabled
+     * @param array<string, string>                 $endpoints              explicit endpoint per transport value, for transports this SDK does not host itself (MCP)
+     * @param list<string>                          $allowedEmbeddedOrigins origins allowed to frame the embedded pages
+     * @param array<string, array<string, string>>  $versionEndpoints       protocol version value => transport value => endpoint, for a version
+     *                                                                       whose profile must advertise another endpoint than `$endpoints`
      */
     public function __construct(
         array $enabled = [Transport::Rest],
         public array $endpoints = [],
         public array $allowedEmbeddedOrigins = [],
+        public array $versionEndpoints = [],
     ) {
         if ($enabled === []) {
             throw new \InvalidArgumentException('TransportConfig::$enabled must enable at least one transport.');
@@ -46,6 +50,29 @@ final readonly class TransportConfig
         }
 
         ConfigAssert::listOfNonEmptyStrings($allowedEmbeddedOrigins, 'TransportConfig::$allowedEmbeddedOrigins');
+
+        foreach ($versionEndpoints as $version => $byTransport) {
+            if (UcpProtocolVersion::tryFrom((string) $version) === null) {
+                throw new \InvalidArgumentException(sprintf('TransportConfig::$versionEndpoints names unknown protocol version "%s".', $version));
+            }
+
+            foreach ($byTransport as $transport => $endpoint) {
+                if (Transport::tryFrom((string) $transport) === null) {
+                    throw new \InvalidArgumentException(sprintf('TransportConfig::$versionEndpoints["%s"] names unknown transport "%s".', $version, $transport));
+                }
+
+                ConfigAssert::nonEmpty($endpoint, sprintf('TransportConfig::$versionEndpoints["%s"]["%s"]', $version, $transport));
+            }
+        }
+    }
+
+    /**
+     * The explicit endpoint a version's profile advertises for a transport: the version's own entry,
+     * else the shared one, else null for the SDK's default.
+     */
+    public function endpointFor(Transport $transport, UcpProtocolVersion $version): ?string
+    {
+        return $this->versionEndpoints[$version->value][$transport->value] ?? $this->endpoints[$transport->value] ?? null;
     }
 
     public function isEnabled(Transport $transport): bool

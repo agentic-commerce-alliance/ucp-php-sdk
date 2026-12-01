@@ -13,7 +13,7 @@
 
 - `Transport` supports `rest`, `mcp`, `a2a`, and `embedded`.
 - `RuntimeConfig::$transport` (`TransportConfig`) carries the enabled transports.
-- `TransportConfig::$endpoints` (bundle key `transport.endpoints`) can override default endpoint generation per transport.
+- `TransportConfig::$endpoints` (bundle key `transport.endpoints`) can override default endpoint generation per transport, and `TransportConfig::$versionEndpoints` (`transport.version_endpoints`) per protocol version and transport.
 - Default endpoint generation remains generic for SDK-owned runtime transports: `/ucp/v1`, `/ucp/a2a`, and `/ucp/embedded`.
 - MCP is metadata-only in the shared SDK and requires an explicit `mcp` transport endpoint supplied by the adopter.
 - REST remains the default enabled transport. A2A and embedded routes must return not found unless the transport is explicitly enabled in bundle config.

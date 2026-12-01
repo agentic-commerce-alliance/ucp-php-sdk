@@ -111,6 +111,9 @@ final class Kernel extends BaseKernel
                 'endpoints' => [
                     'mcp' => rtrim($baseUri, '/') . '/ucp/mcp',
                 ],
+                'version_endpoints' => [
+                    '2026-04-08' => ['mcp' => rtrim($baseUri, '/') . '/ucp/2026-04-08/mcp'],
+                ],
                 'allowed_embedded_origins' => $allowedEmbeddedOrigins,
             ],
             'discovery' => [

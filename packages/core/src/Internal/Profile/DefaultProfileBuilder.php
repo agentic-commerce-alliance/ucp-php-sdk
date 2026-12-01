@@ -137,7 +137,7 @@ final readonly class DefaultProfileBuilder implements ProfileBuilderInterface
         $services = [];
 
         foreach ($config->transport->enabled as $transport) {
-            $endpoint = $config->transport->endpoints[$transport->value] ?? $this->defaultEndpoint($transport, $base, $config, $pack);
+            $endpoint = $config->transport->endpointFor($transport, $version) ?? $this->defaultEndpoint($transport, $base, $config, $pack);
             $schema = isset(self::SERVICE_SCHEMAS[$transport->value])
                 ? sprintf('https://ucp.dev/%s/services/shopping/%s', $version->value, self::SERVICE_SCHEMAS[$transport->value])
                 : null;

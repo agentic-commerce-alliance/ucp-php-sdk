@@ -9,10 +9,12 @@
 ### Added
 
 - `Ucp\Sdk\Kernel\Operation\ConfiguredCapabilityModuleInterface`, an optional module contract whose `capabilityConfig(RequestContext)` the profile builder publishes as the capability's `config`. `IdentityLinkingModule` and `PermalinkModule` implement it, so the profile now carries `config.scopes` for identity linking and the required `config.endpoint` for permalink.
+- `transport.version_endpoints` (`TransportConfig::$versionEndpoints`, a new last optional constructor argument) sets a transport endpoint for one protocol version, and `TransportConfig::endpointFor()` returns the endpoint a version's profile advertises. A host serving MCP under a separate URL per version can now advertise each one; before, every version's profile carried `transport.endpoints`.
 
 ### Fixed
 
 - AP2 is advertised once per release: `dev.ucp.common.payment.ap2_mandate` in the 2026-08-25 profile and `dev.ucp.shopping.ap2_mandate` in the 2026-04-08 profile. `Ap2MandateModule::capabilities()` now returns the 2026-08-25 id only, so `enabled_capabilities` must name that id to keep AP2 on in either release.
+- `protocol.external_supported_versions` keeps its version keys. Symfony turned `2025-12-01` into `2025_12_01`, which `ProtocolConfig` refuses as not a `YYYY-MM-DD` date, so setting the option through the bundle made building the `RuntimeConfig` service throw.
 
 ## 0.0.10 - 2026-11-26
 

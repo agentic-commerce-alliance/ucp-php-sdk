@@ -88,6 +88,25 @@ final class DefaultProfileBuilderTest extends TestCase
     }
 
     #[Test]
+    public function eachVersionAdvertisesItsOwnConfiguredEndpoint(): void
+    {
+        $config = RuntimeConfig::builder('https://shop.example')
+            ->withProtocol(new ProtocolConfig('https://shop.example', UcpProtocolVersion::V20260825, [UcpProtocolVersion::V20260825, UcpProtocolVersion::V20260408]))
+            ->withTransport(new TransportConfig(
+                [Transport::Mcp],
+                ['mcp' => 'https://shop.example/ucp/mcp'],
+                versionEndpoints: ['2026-04-08' => ['mcp' => 'https://shop.example/ucp/2026-04-08/mcp']],
+            ))
+            ->build();
+
+        $primary = $this->builder->build($config, $this->pack(UcpProtocolVersion::V20260825));
+        $older = $this->builder->build($config, $this->pack(UcpProtocolVersion::V20260408));
+
+        self::assertSame(['transport' => 'mcp', 'endpoint' => 'https://shop.example/ucp/mcp'], $primary->services['dev.ucp.shopping'][0]->members);
+        self::assertSame(['transport' => 'mcp', 'endpoint' => 'https://shop.example/ucp/2026-04-08/mcp'], $older->services['dev.ucp.shopping'][0]->members);
+    }
+
+    #[Test]
     public function onlyTheEmbeddedServiceCarriesAnEmptyConfigObject(): void
     {
         $profile = $this->builder->build($this->config(), $this->pack(UcpProtocolVersion::V20260825));

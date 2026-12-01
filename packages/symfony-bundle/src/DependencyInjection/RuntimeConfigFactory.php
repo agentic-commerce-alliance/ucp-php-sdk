@@ -100,7 +100,30 @@ final class RuntimeConfigFactory
             $transports,
             self::stringMap($transport, 'endpoints'),
             self::stringList($transport, 'allowed_embedded_origins'),
+            self::versionEndpoints($transport),
         );
+    }
+
+    /**
+     * @param array<string, mixed> $transport
+     *
+     * @return array<string, array<string, string>>
+     */
+    private static function versionEndpoints(array $transport): array
+    {
+        if (! is_array($transport['version_endpoints'] ?? null)) {
+            return [];
+        }
+
+        $result = [];
+
+        foreach ($transport['version_endpoints'] as $version => $endpoints) {
+            if (is_array($endpoints)) {
+                $result[(string) $version] = self::stringMap(['endpoints' => $endpoints], 'endpoints');
+            }
+        }
+
+        return $result;
     }
 
     /**

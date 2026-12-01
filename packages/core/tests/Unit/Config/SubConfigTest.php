@@ -20,6 +20,7 @@ use Ucp\Sdk\Enum\PlatformPolicy;
 use Ucp\Sdk\Enum\SignatureAlgorithm;
 use Ucp\Sdk\Enum\SignaturePolicy;
 use Ucp\Sdk\Enum\Transport;
+use Ucp\Sdk\Enum\UcpProtocolVersion;
 
 #[CoversClass(SecurityConfig::class)]
 #[CoversClass(TransportConfig::class)]
@@ -120,6 +121,9 @@ final class SubConfigTest extends TestCase
         yield 'mcp without endpoint' => [static fn (): object => new TransportConfig([Transport::Rest, Transport::Mcp]), 'The MCP transport requires an explicit "mcp" endpoint.'];
         yield 'endpoint for unknown transport' => [static fn (): object => new TransportConfig(endpoints: ['grpc' => 'https://shop.example/grpc']), 'TransportConfig::$endpoints names unknown transport "grpc".'];
         yield 'blank endpoint' => [static fn (): object => new TransportConfig(endpoints: ['mcp' => '']), 'TransportConfig::$endpoints["mcp"] must not be empty.'];
+        yield 'version endpoint for unknown version' => [static fn (): object => new TransportConfig(versionEndpoints: ['2025-01-01' => ['mcp' => 'https://shop.example/mcp']]), 'TransportConfig::$versionEndpoints names unknown protocol version "2025-01-01".'];
+        yield 'version endpoint for unknown transport' => [static fn (): object => new TransportConfig(versionEndpoints: ['2026-04-08' => ['grpc' => 'https://shop.example/grpc']]), 'TransportConfig::$versionEndpoints["2026-04-08"] names unknown transport "grpc".'];
+        yield 'blank version endpoint' => [static fn (): object => new TransportConfig(versionEndpoints: ['2026-04-08' => ['mcp' => ' ']]), 'TransportConfig::$versionEndpoints["2026-04-08"]["mcp"] must not be empty.'];
         yield 'blank embedded origin' => [static fn (): object => new TransportConfig(allowedEmbeddedOrigins: ['']), 'TransportConfig::$allowedEmbeddedOrigins must contain only non-empty strings.'];
         yield 'blank signing kid' => [static fn (): object => new SigningKeyConfig(defaultKid: ''), 'SigningKeyConfig::$defaultKid must not be empty.'];
         yield 'invalid retire duration' => [static fn (): object => new SigningKeyConfig(retireAfter: '30 days'), 'SigningKeyConfig::$retireAfter must be an ISO 8601 duration'];
@@ -154,6 +158,20 @@ final class SubConfigTest extends TestCase
 
         self::assertTrue($config->isEnabled(Transport::Mcp));
         self::assertFalse($config->isEnabled(Transport::A2a));
+    }
+
+    #[Test]
+    public function aVersionsOwnEndpointWinsOverTheSharedOne(): void
+    {
+        $config = new TransportConfig(
+            [Transport::Rest, Transport::Mcp],
+            ['mcp' => 'https://shop.example/ucp/mcp'],
+            versionEndpoints: ['2026-04-08' => ['mcp' => 'https://shop.example/ucp/2026-04-08/mcp']],
+        );
+
+        self::assertSame('https://shop.example/ucp/2026-04-08/mcp', $config->endpointFor(Transport::Mcp, UcpProtocolVersion::V20260408));
+        self::assertSame('https://shop.example/ucp/mcp', $config->endpointFor(Transport::Mcp, UcpProtocolVersion::V20260825));
+        self::assertNull($config->endpointFor(Transport::Rest, UcpProtocolVersion::V20260408));
     }
 
     #[Test]
