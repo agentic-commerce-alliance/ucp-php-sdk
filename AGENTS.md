@@ -18,7 +18,7 @@ platform provider model, read files in this order:
 7. [docs/platform-adapters.md](docs/platform-adapters.md)
 8. [docs/storage-adapters.md](docs/storage-adapters.md)
 9. [docs/security-model.md](docs/security-model.md)
-10. [docs/full-ucp-parity-plan.md](docs/full-ucp-parity-plan.md)
+10. [docs/transport-model.md](docs/transport-model.md)
 11. [docs/repo-layout.md](docs/repo-layout.md)
 
 Read [docs/shopware-plugin-blueprint.md](docs/shopware-plugin-blueprint.md)
@@ -75,7 +75,7 @@ Keep the three mapping layers separate:
    Converts commerce-platform objects and services into `Ucp\Sdk\Domain` objects.
 3. Storage mapping
    Lives behind repository interfaces.
-   Persists SDK infrastructure state such as signing keys, OAuth state, idempotency, replay nonces, profile cache, and negotiation sessions.
+   Persists SDK infrastructure state such as signing keys, OAuth state, idempotency, replay nonces, profile and key-directory caches, and discovery budgets.
 
 Default cleanup entrypoint:
 

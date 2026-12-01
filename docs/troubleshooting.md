@@ -63,7 +63,7 @@ metadata but does not generate or handle a runtime `/ucp/mcp` endpoint.
 
 **Fix:** Provide the endpoint yourself via `transport.endpoints.mcp`. A working
 MCP runtime is the adopter's responsibility (in Shopware, it depends on the
-6.7 core Store API MCP endpoint). See [full-ucp-parity-plan.md](full-ucp-parity-plan.md).
+6.7 core Store API MCP endpoint). See [transport-model.md](transport-model.md).
 
 ## Remote profile fetch is blocked
 

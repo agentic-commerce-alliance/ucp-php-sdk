@@ -1,15 +1,9 @@
-# Full UCP Parity Plan
+# Transport Model
 
-> **Superseded for the parity question.** The authoritative gap statement between
-> this SDK and the UCP specification now lives in
-> [ucp-2026-08-25-upgrade.md](ucp-2026-08-25-upgrade.md), which covers the
-> protocol-version gap, the interop deviations, the conformance strategy and the
-> sliced backlog.
->
-> This document is kept for the one thing it still owns: the transport model and
-> the decision that the SDK does **not** ship an MCP runtime.
+Which transports the SDK serves, how their endpoints are advertised, and why it ships no MCP
+runtime.
 
-## Transport Model
+## Transports
 
 - `Transport` supports `rest`, `mcp`, `a2a`, and `embedded`.
 - `RuntimeConfig::$transport` (`TransportConfig`) carries the enabled transports.
@@ -31,11 +25,5 @@ transports reuse payload mapping and validation through `UcpOperationBus`.
 transport; [ReferenceMcpSessionStage](../examples/merchant-symfony-app/src/Mcp/ReferenceMcpSessionStage.php)
 serves it as `tools/list`, and [ReferenceMcpController](../examples/merchant-symfony-app/src/Controller/ReferenceMcpController.php)
 runs every MCP message through the kernel.
-See the "Explicitly out of scope" section of
-[ucp-2026-08-25-upgrade.md](ucp-2026-08-25-upgrade.md).
-
-## Validation
-
-- Unit-test profile generation for all four transports.
-- Verify that adopter-supplied MCP endpoint overrides appear in the public profile.
-- Keep REST behavior unchanged for existing users.
+The decision is recorded in the "Explicitly out of scope" section of
+[archive/ucp-2026-08-25-upgrade.md](archive/ucp-2026-08-25-upgrade.md).

@@ -151,7 +151,7 @@ For live deployments and release readiness, use the [production operator checkli
 - [docs/concepts-and-flows.md](docs/concepts-and-flows.md)
 - [docs/extension-contract.md](docs/extension-contract.md)
 - [docs/platform-adapters.md](docs/platform-adapters.md)
-- [docs/full-ucp-parity-plan.md](docs/full-ucp-parity-plan.md)
+- [docs/transport-model.md](docs/transport-model.md)
 - [docs/mapping-flow.md](docs/mapping-flow.md)
 - [docs/repo-layout.md](docs/repo-layout.md)
 - [docs/release-process.md](docs/release-process.md)
@@ -182,7 +182,7 @@ In scope:
 - embedded transport hooks
 - MCP profile metadata when an explicit MCP endpoint is provided by the adopter
 
-> **MCP is metadata-only.** The shared SDK advertises MCP profile metadata but does **not** generate or handle a runtime `/ucp/mcp` endpoint. You must supply one via `transport.endpoints.mcp`. A working MCP runtime is the adopter's responsibility — in Shopware it depends on the 6.7 core Store API MCP endpoint, which is a prerequisite that may not exist yet. Do not expect a live MCP transport from this package alone. See [docs/full-ucp-parity-plan.md](docs/full-ucp-parity-plan.md).
+> **MCP is metadata-only.** The shared SDK advertises MCP profile metadata but does **not** generate or handle a runtime `/ucp/mcp` endpoint. You must supply one via `transport.endpoints.mcp`. A working MCP runtime is the adopter's responsibility — in Shopware it depends on the 6.7 core Store API MCP endpoint, which is a prerequisite that may not exist yet. Do not expect a live MCP transport from this package alone. See [docs/transport-model.md](docs/transport-model.md).
 
 Out of scope in this shared SDK:
 

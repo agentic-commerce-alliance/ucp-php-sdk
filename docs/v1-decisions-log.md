@@ -1,6 +1,6 @@
 # UCP PHP SDK v1 — Decisions Log
 
-Companion to [v1-architecture-and-rework-plan.md](v1-architecture-and-rework-plan.md). Every
+Companion to [archive/v1-architecture-and-rework-plan.md](archive/v1-architecture-and-rework-plan.md). Every
 deviation from the plan, and every choice the plan left open, is recorded here with its reason.
 Newest entries go at the bottom of each section.
 
@@ -13,7 +13,7 @@ Newest entries go at the bottom of each section.
 | P3 | `shopware/ucp-conformance-agent` changes go through their own PRs, merged and released by the coordinating agent so the SDK pins a real tag. | Agreed with the maintainer. |
 | P4 | Where the plan conflicts with the pinned spec or with the real behaviour of upstream tools, the spec and the tools win; the deviation is logged here. | Agreed with the maintainer. |
 
-## Early review fixes ([plan](v1-review-fix-plan.md))
+## Early review fixes ([plan](archive/v1-review-fix-plan.md))
 
 | # | Decision | Reason |
 |---|---|---|
@@ -273,13 +273,13 @@ Spec paths below are relative to `packages/core/resources/schema/pinned/<version
 | # | Decision | Reason |
 |---|---|---|
 | C1 | `packages/core/resources/schema/pinned/<version>` is the single schema source. `generated/`, `tools/sync-ucp-schemas.php`, `tools/sync-cycle-placeholder-budget.json` and `composer sync:verify` are deleted; `scripts/sync-ucp-schemas.sh <version>` now only clones tag `v<version>` and replaces the pinned tree with its `source/` subdirectories. | No runtime code loaded `generated/`, and it existed for `2026-08-25` only, so it was a second, partial copy of the specification that every protocol change had to keep in step. Re-running the new script for both versions reproduces the committed pinned trees with no diff. `tools/check-spec-drift.php` already re-clones every pinned tag weekly, which is the check upstream fidelity needs. |
-| C2 | The upstream conformance suite is removed: `tests/conformance/`, `scripts/run-conformance.sh`, `scripts/run-strict-signature-pass.sh`, `.conformance-version`, the `merchant`, `merchant-strict`, `strict-signature` and `conformance` compose services, the `conformance` CI job and the seven suite patches in `docs/upstream/`. The conformance agent is the one external oracle. This reverses G4, *Oracle B* in [v1-architecture-and-rework-plan.md](v1-architecture-and-rework-plan.md) and the two-oracle statement in `AGENTS.md`. | The suite had been skipped on `v1` since H01. It cannot cover signature enforcement ([conformance#105](https://github.com/Universal-Commerce-Protocol/conformance/issues/105)), takes a single `ucp_version`, needed seven local patches to measure this SDK instead of its own defects, and booted a second, plain-HTTP merchant with development-mode profile fetching. The defects filed upstream stay open there: [conformance#101](https://github.com/Universal-Commerce-Protocol/conformance/issues/101), [#102](https://github.com/Universal-Commerce-Protocol/conformance/issues/102), [#103](https://github.com/Universal-Commerce-Protocol/conformance/issues/103), [#104](https://github.com/Universal-Commerce-Protocol/conformance/issues/104). |
+| C2 | The upstream conformance suite is removed: `tests/conformance/`, `scripts/run-conformance.sh`, `scripts/run-strict-signature-pass.sh`, `.conformance-version`, the `merchant`, `merchant-strict`, `strict-signature` and `conformance` compose services, the `conformance` CI job and the seven suite patches in `docs/upstream/`. The conformance agent is the one external oracle. This reverses G4, *Oracle B* in [archive/v1-architecture-and-rework-plan.md](archive/v1-architecture-and-rework-plan.md) and the two-oracle statement in `AGENTS.md`. | The suite had been skipped on `v1` since H01. It cannot cover signature enforcement ([conformance#105](https://github.com/Universal-Commerce-Protocol/conformance/issues/105)), takes a single `ucp_version`, needed seven local patches to measure this SDK instead of its own defects, and booted a second, plain-HTTP merchant with development-mode profile fetching. The defects filed upstream stay open there: [conformance#101](https://github.com/Universal-Commerce-Protocol/conformance/issues/101), [#102](https://github.com/Universal-Commerce-Protocol/conformance/issues/102), [#103](https://github.com/Universal-Commerce-Protocol/conformance/issues/103), [#104](https://github.com/Universal-Commerce-Protocol/conformance/issues/104). |
 | C3 | R3-e is pulled ahead of R1-b and split: this cleanup first, then the compiled schemas (`ucp-lock.json`, `compiled/<version>/` for both versions, a freshness check that takes over the `sync:verify` name, and the removal of `UcpRequestSchemaProjector`). | The compiled set is derived from `pinned/`, so the source of truth has to be settled first, and R1-d and R1-e both change schema handling that the compiled set replaces. |
 
 Follow-ups, not in this change:
 
 - A repo-wide sweep for leftovers of removed tooling. Historical plans such as
-  [ucp-2026-08-25-upgrade.md](ucp-2026-08-25-upgrade.md) and released `CHANGELOG.md` entries still
+  [archive/ucp-2026-08-25-upgrade.md](archive/ucp-2026-08-25-upgrade.md) and released `CHANGELOG.md` entries still
   describe the suite; they are records and stay, but anything that reads as current guidance goes.
 - `tools/check-spec-drift.php` opens an issue on drift. It should open a pull request that re-pins
   the moved tree instead.

@@ -1,3 +1,6 @@
+> **Archived.** Kept as a historical record; it is not maintained and may describe code that
+> no longer exists. Current decisions are in [the v1 decisions log](../v1-decisions-log.md).
+
 # UCP PHP SDK v1 — Ground-Up Architecture, Rework Plan & Subagent Handoffs
 
 > **Status:** Architectural Blueprint & Execution Plan
@@ -76,7 +79,7 @@ Because `v1.0.0` is our first major release, **we are free to redesign these six
 
 **PHP Baseline:** Raise minimum PHP from `^8.1` to **`^8.2`** (Shopware 6.6/6.7 and Symfony 6.4/7.x all require PHP ≥ 8.2; PHP 8.1 is EOL). This enables `readonly class`, DNF types, and drops the separate PHP 8.1 lint-only CI job.
 
-> Reversed by PV1 in [v1-decisions-log.md](v1-decisions-log.md): the floor stays `^8.1`. Symfony 6.4 requires PHP 8.1, not 8.2, and Shopware 6.5.8.19 still allows 8.1.
+> Reversed by PV1 in [v1-decisions-log.md](../v1-decisions-log.md): the floor stays `^8.1`. Symfony 6.4 requires PHP 8.1, not 8.2, and Shopware 6.5.8.19 still allows 8.1.
 
 **Package Split (still 2 primary installable packages + 1 optional standalone schema bridge):**
 
@@ -596,7 +599,7 @@ We add a dedicated Docker Compose service `conformance-agent` (pinned to a tagge
      - Completes an AP2-negotiated checkout with a Python-generated SD-JWT + KB-JWT mandate and verifies the merchant's detached JWS `ap2.merchant_authorization` (`#212`).
 
 #### Oracle B: Upstream [`Universal-Commerce-Protocol/conformance`](https://github.com/Universal-Commerce-Protocol/conformance)
-- **Removed** (decision C2 in [v1-decisions-log.md](v1-decisions-log.md)). Previously: kept pinned in `.conformance-version`, running enforced modules in CI alongside `ucp-conformance-agent` to catch any upstream test additions (e.g., payment terms invariants, cart/checkout updates).
+- **Removed** (decision C2 in [v1-decisions-log.md](../v1-decisions-log.md)). Previously: kept pinned in `.conformance-version`, running enforced modules in CI alongside `ucp-conformance-agent` to catch any upstream test additions (e.g., payment terms invariants, cart/checkout updates).
 
 ### Tier 4 — Governance & Drift
 - Weekly `spec-drift.yml` checking `Universal-Commerce-Protocol/ucp`, `Universal-Commerce-Protocol/conformance`, and `shopware/ucp-conformance-agent` releases.

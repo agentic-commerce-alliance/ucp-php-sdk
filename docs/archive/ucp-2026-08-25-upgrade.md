@@ -1,7 +1,10 @@
+> **Archived.** Kept as a historical record; it is not maintained and may describe code that
+> no longer exists. Current decisions are in [the v1 decisions log](../v1-decisions-log.md).
+
 # UCP 2026-08-25 Upgrade Backlog
 
 > **Historical 0.0.x record.** This backlog describes the 0.0.x runtime. Most classes it names
-> were removed or renamed in 1.0.0; see [upgrading-to-v1.md](upgrading-to-v1.md) for the mapping.
+> were removed or renamed in 1.0.0; see [upgrading-to-v1.md](../upgrading-to-v1.md) for the mapping.
 
 Status: in progress. Owner: TBD.
 
@@ -18,7 +21,7 @@ Status: in progress. Owner: TBD.
 
 This document is the authoritative gap statement between this SDK and the UCP
 specification. It supersedes the transport-only notes that used to live in
-[full-ucp-parity-plan.md](full-ucp-parity-plan.md).
+[full-ucp-parity-plan.md](../transport-model.md).
 
 Each `T*` section is written to be pasted into a GitHub issue as-is. The
 companion plugin-side backlog lives in the `SwagAgenticCommerce` repository at
@@ -85,7 +88,7 @@ withdrawn during Wave 1 -- see its entry -- so the wave is T4 to T8 plus T10 to 
 
 | Decision | Choice |
 |---|---|
-| Version strategy | **Hard switch** to `2026-08-25`. No runtime multi-version support. Pre-1.0, so breaks are permitted with CHANGELOG entries. Superseded as the decision of record by [ucp-version-support-policy.md](ucp-version-support-policy.md), which adds the reasons, the cost of the alternative and the revisit trigger. |
+| Version strategy | **Hard switch** to `2026-08-25`. No runtime multi-version support. Pre-1.0, so breaks are permitted with CHANGELOG entries. Superseded as the decision of record by [ucp-version-support-policy.md](../ucp-version-support-policy.md), which adds the reasons, the cost of the alternative and the revisit trigger. |
 | New-capability scope | **Core breaking absorptions only**: `keys[]`, reverse-DNS consent, fractional quantity, fulfillment restructure, `cart.id` omission, payment namespace migration, capability versioning. |
 | Conformance suite | **Adopt** it: a CI lane against `examples/merchant-symfony-app`, advisory first, then per-module blocking. |
 
@@ -144,7 +147,7 @@ mandatory, the correct move is to add `opis/json-schema` to the **Symfony
 bundle**, which already has dependencies, and leave `packages/core` untouched.
 That deserves its own design discussion, not a rider on a capability PR.
 
-**MCP runtime transport.** `full-ucp-parity-plan.md` already commits to the
+**MCP runtime transport.** `full-ucp-parity-plan.md` (now `transport-model.md`) already commits to the
 opposite architecture in writing, and the Shopware plugin already ships the
 runtime: a `/ucp/mcp` endpoint proxying to `/store-api/_mcp` with the
 sales-channel access key kept server-side, plus its own MCP tools. Building an
@@ -1047,7 +1050,7 @@ protocol surface that has since moved.
 - `platform-adapters.md`, `storage-adapters.md` — check against the promoted public API from T31.
 - `release-process.md` — the pre-tag checklist should mention `sync:verify` and the conformance lane.
 - `README.md` — the route list and the "in scope" summary.
-- `full-ucp-parity-plan.md` — already repointed in T30, verify it stayed accurate.
+- `full-ucp-parity-plan.md` (now `transport-model.md`) — already repointed in T30, verify it stayed accurate.
 
 **Acceptance.** No document describes a route, header or algorithm the SDK no longer serves. A
 reader following `getting-started.md` end to end reaches a working, conformant setup.
@@ -1119,7 +1122,7 @@ phpstan level 7 clean.
 
 ### T30 — `docs: replace the stale full-UCP-parity plan`
 
-**Why.** `docs/full-ucp-parity-plan.md` is 33 lines about transport metadata and
+**Why.** `docs/full-ucp-parity-plan.md` (now `docs/transport-model.md`) is 33 lines about transport metadata and
 says nothing about schema structure or version migration, yet it is the document
 whose name promises to be the gap statement.
 
@@ -1239,7 +1242,7 @@ Slice-specific:
 ## Related
 
 - Plugin-side backlog: `SwagAgenticCommerce` repository, `docs/ucp-sdk-integration-backlog.md`
-- [full-ucp-parity-plan.md](full-ucp-parity-plan.md) — superseded by this document, retains the MCP-proxy decision
-- [release-process.md](release-process.md) — the pre-tag checklist a version bump must follow
+- [full-ucp-parity-plan.md](../transport-model.md) — superseded by this document, retains the MCP-proxy decision
+- [release-process.md](../release-process.md) — the pre-tag checklist a version bump must follow
 - Upstream spec: <https://github.com/Universal-Commerce-Protocol/ucp>
 - Upstream conformance suite: <https://github.com/Universal-Commerce-Protocol/conformance>
