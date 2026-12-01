@@ -42,6 +42,11 @@ locally and nowhere else.
   metadata (RFC 9530), so a bodyless `GET` has none. A request that carries a body whose covered
   components omit `content-digest` is refused — otherwise dropping it from the list would leave
   the body unattested while the signature still verified.
+- **A `Signature-Agent` member is chosen by the signature it vouches for**: the member the
+  covered `"signature-agent";key="<member>"` component names, or the one named like the
+  signature's label. The first member of the dictionary has no special standing. Fetching that
+  key directory is part of verification, so under the `log` policy a malformed header or an
+  unreachable directory is logged and the request continues unverified.
 
 For one release, verification also accepts DER-encoded signatures and the JWA algorithm name,
 so a peer running an older build of this SDK keeps working.

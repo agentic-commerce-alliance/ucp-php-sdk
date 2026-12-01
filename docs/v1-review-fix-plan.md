@@ -40,35 +40,35 @@ stage-only test passed). Any deviation from the plan goes into `docs/v1-decision
 
 ### Wave R1 — protocol correctness (blocks a meaningful conformance-agent run)
 
-| PR | Covers | Scope |
-|----|--------|-------|
-| R1-a payment handlers | 1 | Bundle DI feeds tagged handlers to the profile builder (or the builder reads `PaymentHandlerCatalog`). Negotiation intersects but keeps per-request `config`. The merchant test asserts a non-empty map on discovery and checkout. |
-| R1-b version availability as a module contract | 4 (location skip), 7 (`tools/list`), 12 (card skills), 13 | Lift `availableIn()` onto the module interface. The profile builder, MCP tool list, A2A card and dispatch all consult it. An unavailable operation becomes `404 endpoint_not_found` before schema resolution. |
-| R1-c profile document | 4 (AP2 ids, config, endpoints), 21 | AP2 emits one id per version. The builder reads `capabilityConfig()`. Per-version transport endpoints, so N−1 advertises `/ucp/2026-04-08/mcp`. Split the capability profile negotiation needs from the discovery document, so payment handler descriptors are built for discovery and checkout only (21). |
-| R1-d object-preserving payloads | 5 | Keep `{}` as an object from decode through Opis normalisation. The projector removes `omit` fields. |
-| R1-e checkout schemas | 3 | Set request and response schemas on checkout (and tokenization). Lands after R1-d; expect fixture fallout. |
-| R1-f A2A framing and resolve-once | 2 (residual), 12, 17, 19 | Exact extension URI match. Attach the JSON-RPC id to the error. A2A `protocolVersion` `0.3.0`. Resolve the operation once into a context attribute. Render every business outcome through the request's transport binding, so A2A always answers a `Message` (17). Decide and log whether MCP business errors set `isError: true` (19). |
-| R1-g idempotency | 10, 18, 22a | `Idempotency-Replay: 1` (our D5 extension; the spec does not define it) plus a re-signed replay. A2A deduplicates on the incoming `messageId` (spec `checkout/a2a.md:130`), not on the undefined `a2a.ucp.idempotency_key`. Keep nonce before idempotency; answer a replayed nonce with 429, not 401. For JSON-RPC transports, fingerprint the call (method and arguments without `meta` and the envelope `id`) and rewrite the replayed `id` to the retry's (18). Treat an empty or whitespace `Idempotency-Key` header as absent (22a). |
-| R1-h signature stage | 11 | Select the `Signature-Agent` member by `Signature-Input` label. Key resolution inside policy-aware handling. Checked against the conformance agent, not our own signer. |
-| R1-i reference MCP endpoint | 20, 22b | Run every MCP method through the kernel, or at least decode once with `-32700` on parse errors, the body-size limit, and `202` with no body for notifications. Per-tool `meta.required` from the pinned binding, including `idempotency-key` where it is required. |
+| PR | Covers | Scope | Status |
+|----|--------|-------|--------|
+| R1-a payment handlers | 1 | Bundle DI feeds tagged handlers to the profile builder (or the builder reads `PaymentHandlerCatalog`). Negotiation intersects but keeps per-request `config`. The merchant test asserts a non-empty map on discovery and checkout. | Done, [PR 308](https://github.com/agentic-commerce-alliance/ucp-php-sdk/pull/308) |
+| R1-b version availability as a module contract | 4 (location skip), 7 (`tools/list`), 12 (card skills), 13 | Lift `availableIn()` onto the module interface. The profile builder, MCP tool list, A2A card and dispatch all consult it. An unavailable operation becomes `404 endpoint_not_found` before schema resolution. | Done, [PR 310](https://github.com/agentic-commerce-alliance/ucp-php-sdk/pull/310) and [PR 311](https://github.com/agentic-commerce-alliance/ucp-php-sdk/pull/311) |
+| R1-c profile document | 4 (AP2 ids, config, endpoints), 21 | AP2 emits one id per version. The builder reads `capabilityConfig()`. Per-version transport endpoints, so N−1 advertises `/ucp/2026-04-08/mcp`. Split the capability profile negotiation needs from the discovery document, so payment handler descriptors are built for discovery and checkout only (21). | Done, [PR 315](https://github.com/agentic-commerce-alliance/ucp-php-sdk/pull/315) |
+| R1-d object-preserving payloads | 5 | Keep `{}` as an object from decode through Opis normalisation. The projector removes `omit` fields. | Done, [PR 321](https://github.com/agentic-commerce-alliance/ucp-php-sdk/pull/321) |
+| R1-e checkout schemas | 3 | Set request and response schemas on checkout (and tokenization). Lands after R1-d; expect fixture fallout. | Done, [PR 322](https://github.com/agentic-commerce-alliance/ucp-php-sdk/pull/322) |
+| R1-f A2A framing and resolve-once | 2 (residual), 12, 17, 19 | Exact extension URI match. Attach the JSON-RPC id to the error. A2A `protocolVersion` `0.3.0`. Resolve the operation once into a context attribute. Render every business outcome through the request's transport binding, so A2A always answers a `Message` (17). Decide and log whether MCP business errors set `isError: true` (19). | Done, [PR 323](https://github.com/agentic-commerce-alliance/ucp-php-sdk/pull/323) |
+| R1-g idempotency | 10, 18, 22a | `Idempotency-Replay: 1` (our D5 extension; the spec does not define it) plus a re-signed replay. A2A deduplicates on the incoming `messageId` (spec `checkout/a2a.md:130`), not on the undefined `a2a.ucp.idempotency_key`. Keep nonce before idempotency; answer a replayed nonce with 429, not 401. For JSON-RPC transports, fingerprint the call (method and arguments without `meta` and the envelope `id`) and rewrite the replayed `id` to the retry's (18). Treat an empty or whitespace `Idempotency-Key` header as absent (22a). | Done, [PR 324](https://github.com/agentic-commerce-alliance/ucp-php-sdk/pull/324) |
+| R1-h signature stage | 11 | Select the `Signature-Agent` member by `Signature-Input` label. Key resolution inside policy-aware handling. Checked against the conformance agent, not our own signer. | In review |
+| R1-i reference MCP endpoint | 20, 22b | Run every MCP method through the kernel, or at least decode once with `-32700` on parse errors, the body-size limit, and `202` with no body for notifications. Per-tool `meta.required` from the pinned binding, including `idempotency-key` where it is required. | Open |
 
 ### Wave R2 — security regressions (parallel to R1; disjoint files)
 
-| PR | Covers | Scope |
-|----|--------|-------|
-| R2-a trusted proxies | 6 | Use Symfony's trusted-proxy-aware getters; forwarded headers only from trusted proxies, including `X-Forwarded-Prefix`. |
-| R2-b OAuth | 8 | No routes, or 404, without identity linking. Provider hooks for client/redirect validation and the subject/consent step. `redirect_uri` is required at token when it was sent to authorize. |
-| R2-c secrets | 9 | No public default: `%kernel.secret%` fallback or fail outside dev/test. `SimulationController` fails closed. |
+| PR | Covers | Scope | Status |
+|----|--------|-------|--------|
+| R2-a trusted proxies | 6 | Use Symfony's trusted-proxy-aware getters; forwarded headers only from trusted proxies, including `X-Forwarded-Prefix`. | Done, [PR 317](https://github.com/agentic-commerce-alliance/ucp-php-sdk/pull/317) |
+| R2-b OAuth | 8 | No routes, or 404, without identity linking. Provider hooks for client/redirect validation and the subject/consent step. `redirect_uri` is required at token when it was sent to authorize. | Done, [PR 318](https://github.com/agentic-commerce-alliance/ucp-php-sdk/pull/318) |
+| R2-c secrets | 9 | No public default: `%kernel.secret%` fallback or fail outside dev/test. `SimulationController` fails closed. | Done, [PR 306](https://github.com/agentic-commerce-alliance/ucp-php-sdk/pull/306) |
 
 ### Wave R3 — before the 1.0.0 public API freeze
 
-| PR | Covers | Scope |
-|----|--------|-------|
-| R3-a domain consolidation | 15 | One `Buyer`, `Total` (with `lines`), `Link`, `Message`, `LineItem`, `Item` in `Domain\Common`. Keep `OrderLineItem`. One `WireInput`. Update the snapshot. |
-| R3-b error and nonce surface | 16 | Finish the A11 re-parenting (drop `httpStatus()`, which also removes the 422/400 drift). One nonce interface; also fix `expiresAt` being stored as `created_at`. |
-| R3-c wire or remove | 14 | Wire `LoyaltyEnrichingModule` and `CheckoutSplitPaymentsExtension`. Read or delete `profileCacheMaxAge`, `ap2Enabled`, `autoGenerate`. Implement or drop `NegotiationSessionRepositoryInterface`. Add a versioned permalink route. |
-| R3-d release readiness | 16, 22c | Core constraint `^1.0` in the bundle. A release-process step for inter-package constraints. Conformance agent job fails without the token once the secret exists. Run `conformance.yml` on push to `v1` while it is the integration branch (22c). |
-| R3-e compiled schemas | 5, E2 | `ucp-lock.json`, `ucp-schema resolve --bundle` into `resources/schema/compiled/<version>/`, CI freshness check; delete `UcpRequestSchemaProjector` and `tools/sync-ucp-schemas.php`. |
+| PR | Covers | Scope | Status |
+|----|--------|-------|--------|
+| R3-a domain consolidation | 15 | One `Buyer`, `Total` (with `lines`), `Link`, `Message`, `LineItem`, `Item` in `Domain\Common`. Keep `OrderLineItem`. One `WireInput`. Update the snapshot. | Open |
+| R3-b error and nonce surface | 16 | Finish the A11 re-parenting (drop `httpStatus()`, which also removes the 422/400 drift). One nonce interface; also fix `expiresAt` being stored as `created_at`. | Open |
+| R3-c wire or remove | 14 | Wire `LoyaltyEnrichingModule` and `CheckoutSplitPaymentsExtension`. Read or delete `profileCacheMaxAge`, `ap2Enabled`, `autoGenerate`. Implement or drop `NegotiationSessionRepositoryInterface`. Add a versioned permalink route. | Open |
+| R3-d release readiness | 16, 22c | Core constraint `^1.0` in the bundle. A release-process step for inter-package constraints. Conformance agent job fails without the token once the secret exists. Run `conformance.yml` on push to `v1` while it is the integration branch (22c). | Open |
+| R3-e compiled schemas | 5, E2 | `ucp-lock.json`, `ucp-schema resolve --bundle` into `resources/schema/compiled/<version>/`, CI freshness check; delete `UcpRequestSchemaProjector` and `tools/sync-ucp-schemas.php`. | Open |
 
 ## Decisions needed
 

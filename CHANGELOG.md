@@ -26,6 +26,7 @@
 - Capability negotiation no longer builds the whole business profile on every request. With the default profile builder, payment handlers and configured modules are asked only when the profile is served, not for each operation; a host's own `ProfileBuilderInterface` service is still asked for its full profile.
 - A retry is answered as one. A replayed response carries `Idempotency-Replay: 1`. MCP and A2A retries are recognised although each carries a new JSON-RPC `id`: the fingerprint covers the call's method and params, without the envelope `id` and the MCP `meta`, and the replayed response answers under the retry's `id`. Before, every MCP or A2A retry was a `409` `idempotency_conflict`. A2A `message/send` deduplicates on the message's `messageId`, as the A2A binding requires. A blank `Idempotency-Key` header no longer switches off the key MCP and A2A carry in the body.
 - A signature whose nonce was already used is re-challenged with `429` `rate_limited` instead of `401` `signature_invalid`, as the signatures page allows: the signature is valid, and the agent should re-sign rather than check its key.
+- `Signature-Agent` keys are fetched from the member the signature covers (`"signature-agent";key="<member>"`, else the member named like the signature's label), not from the header's first member. Under the `log` signature policy, a malformed `Signature-Agent` or an unreachable key directory is logged and the request continues unverified; before, it was answered with an error as under `strict`.
 
 ## 0.0.10 - 2026-11-26
 
