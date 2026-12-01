@@ -23,4 +23,16 @@ final readonly class CheckoutMessage
         public array $extra = [],
     ) {
     }
+
+    /**
+     * The error a business returns while a field it needs is missing, in the shape of the checkout
+     * specification's own example. The checkout stays `incomplete`; `recoverable` tells the platform
+     * it can resolve this in band by sending the field on an update.
+     *
+     * @param string $path JSONPath of the missing field, for example `$.buyer.email`
+     */
+    public static function fieldRequired(string $path, string $content): self
+    {
+        return new self('error', $content, 'field_required', $path, severity: 'recoverable');
+    }
 }

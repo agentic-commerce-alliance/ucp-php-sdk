@@ -355,20 +355,10 @@ final readonly class DemoCheckoutProvider implements CheckoutProviderInterface
             ];
         }
 
-        $hasBuyerEmail = $buyer !== null && $buyer->email !== null && trim($buyer->email) !== '';
-        $status = $hasBuyerEmail ? CheckoutStatus::ReadyForComplete->value : CheckoutStatus::Incomplete->value;
-
-        if (! $hasBuyerEmail) {
-            // An incomplete checkout tells the platform what is missing; the shape follows the
-            // checkout specification's own field_required example.
-            $messages[] = [
-                'type' => 'error',
-                'code' => 'field_required',
-                'content' => 'Buyer email is required',
-                'path' => '$.buyer.email',
-                'severity' => 'recoverable',
-            ];
-        }
+        // The demo needs no buyer details: `buyer` is optional on create and update in both releases.
+        // A host that does need one keeps the checkout incomplete and says so with
+        // `CheckoutMessage::fieldRequired()`; see docs/mapping-flow.md.
+        $status = CheckoutStatus::ReadyForComplete->value;
         $platformProfile = $context->attribute(RequestContext::ATTR_PLATFORM_PROFILE);
 
         return [

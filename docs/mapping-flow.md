@@ -63,6 +63,25 @@ Flow with providers:
 
 This is where a Shopware plugin such as `SwagAgenticCommerce` should live.
 
+### Requiring a field the protocol leaves optional
+
+Platform rules that go beyond the protocol belong in the provider too. Shopware, for example, cannot
+place an order without a buyer email, while `buyer` is optional on create and update in every
+supported release. The provider keeps the checkout `incomplete` and names what is missing:
+
+```php
+use Ucp\Sdk\Domain\Checkout\CheckoutMessage;
+use Ucp\Sdk\Domain\Checkout\CheckoutStatus;
+
+$hasEmail = trim($buyer?->email ?? '') !== '';
+$status = $hasEmail ? CheckoutStatus::ReadyForComplete : CheckoutStatus::Incomplete;
+$messages = $hasEmail ? [] : [CheckoutMessage::fieldRequired('$.buyer.email', 'Buyer email is required')];
+```
+
+`fieldRequired()` builds the `field_required` error from the checkout specification's example, with
+severity `recoverable`: the platform can resolve it in band by sending the field on an update. The
+shared SDK and the reference merchant require no such field.
+
 ## 3. Storage Mapping
 
 Lives behind repository interfaces.

@@ -10,6 +10,11 @@
 
 - `Ucp\Sdk\Kernel\Operation\ConfiguredCapabilityModuleInterface`, an optional module contract whose `capabilityConfig(RequestContext)` the profile builder publishes as the capability's `config`. `IdentityLinkingModule` and `PermalinkModule` implement it, so the profile now carries `config.scopes` for identity linking and the required `config.endpoint` for permalink.
 - `transport.version_endpoints` (`TransportConfig::$versionEndpoints`, a new last optional constructor argument) sets a transport endpoint for one protocol version, and `TransportConfig::endpointFor()` returns the endpoint a version's profile advertises. A host serving MCP under a separate URL per version can now advertise each one; before, every version's profile carried `transport.endpoints`.
+- `CheckoutMessage::fieldRequired($path, $content)` builds the recoverable `field_required` error a checkout provider returns while a field it needs is missing.
+
+### Changed
+
+- The reference merchant no longer requires a buyer email: its checkouts are `ready_for_complete` once priced. A platform that needs the email keeps that rule in its own checkout provider.
 
 ### Fixed
 

@@ -218,6 +218,7 @@ class Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand
   - __construct(array $lineItems = [], ?string $cartId = null, ?Ucp\Sdk\Domain\Checkout\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, array $extensions = [])
 class Ucp\Sdk\Domain\Checkout\CheckoutMessage
   - __construct(string $type, string $content, ?string $code = null, ?string $path = null, ?string $contentType = null, ?string $severity = null, array $extra = [])
+  - static fieldRequired(string $path, string $content): self
 enum Ucp\Sdk\Domain\Checkout\CheckoutStatus
   - static cases(): array
   - static from(string|int $value): static
