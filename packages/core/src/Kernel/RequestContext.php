@@ -23,6 +23,8 @@ final readonly class RequestContext
     public const ATTR_NEGOTIATED_CAPABILITIES = 'ucp.negotiated_capabilities';
     public const ATTR_PAYMENT_HANDLERS = 'ucp.payment_handlers';
     public const ATTR_JSON_RPC_ID = 'ucp.json_rpc_id';
+    /** The JSON-RPC `method` of an A2A or MCP request, set by the JSON-RPC envelope stage. */
+    public const ATTR_JSON_RPC_METHOD = 'ucp.json_rpc_method';
     /** The calling platform's decoded profile, set by the agent-profile stage. */
     public const ATTR_PLATFORM_PROFILE = 'ucp.platform_profile';
     /** The RFC 9421 verification outcome, set by the signature verification stage. */

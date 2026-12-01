@@ -28,8 +28,9 @@ transport, and configure its public endpoint through `transport.endpoints.mcp`.
 Operations should continue through the shared capability layer so additional
 transports reuse payload mapping and validation through `UcpOperationBus`.
 `ToolDescriptorGenerator` derives tool metadata from the `OperationRegistry` without adding a
-transport; [ReferenceMcpController](../examples/merchant-symfony-app/src/Controller/ReferenceMcpController.php)
-shows both together.
+transport; [ReferenceMcpSessionStage](../examples/merchant-symfony-app/src/Mcp/ReferenceMcpSessionStage.php)
+serves it as `tools/list`, and [ReferenceMcpController](../examples/merchant-symfony-app/src/Controller/ReferenceMcpController.php)
+runs every MCP message through the kernel.
 See the "Explicitly out of scope" section of
 [ucp-2026-08-25-upgrade.md](ucp-2026-08-25-upgrade.md).
 

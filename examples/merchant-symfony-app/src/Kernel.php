@@ -14,6 +14,7 @@ use Ucp\Example\Merchant\Bridge\DemoEmbeddedPageRenderer;
 use Ucp\Example\Merchant\Catalog\DemoCatalogFixture;
 use Ucp\Example\Merchant\Controller\ReferenceMcpController;
 use Ucp\Example\Merchant\Controller\SimulationController;
+use Ucp\Example\Merchant\Mcp\ReferenceMcpSessionStage;
 use Ucp\Example\Merchant\Provider\DemoCardPaymentHandler;
 use Ucp\Example\Merchant\Provider\DemoCartProvider;
 use Ucp\Example\Merchant\Provider\DemoCatalogProvider;
@@ -162,6 +163,7 @@ final class Kernel extends BaseKernel
         $services->set(DemoIdentityLinkingAuthorization::class);
         $services->set(DemoEmbeddedPageRenderer::class);
         $services->set(DemoAp2KeysProvider::class);
+        $services->set(ReferenceMcpSessionStage::class);
         $services->set(ReferenceMcpController::class)->public();
         $services->set(SimulationController::class)->public();
     }

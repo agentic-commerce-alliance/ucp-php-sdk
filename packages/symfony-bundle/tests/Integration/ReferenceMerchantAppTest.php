@@ -16,6 +16,7 @@ use Ucp\Sdk\Domain\Capability\PkceVerifier;
 use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Repository\Record\CachedDocument;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalPlatformProfileCacheRepository;
+use Ucp\Sdk\Tests\Support\WireJson;
 
 final class ReferenceMerchantAppTest extends TestCase
 {
@@ -415,6 +416,53 @@ final class ReferenceMerchantAppTest extends TestCase
             self::assertIsArray($mcpCall['result']['structuredContent']);
             self::assertIsArray($mcpCall['result']['structuredContent']['products'] ?? null);
             self::assertNotEmpty($mcpCall['result']['structuredContent']['products']);
+        } finally {
+            $kernel->shutdown();
+        }
+    }
+
+    #[Test]
+    public function referenceMcpEndpointRunsSessionMethodsThroughTheKernel(): void
+    {
+        putenv('UCP_MERCHANT_STATE_DIR=' . $this->tmpDir . '/state');
+        putenv('UCP_MERCHANT_CACHE_DIR=' . $this->tmpDir . '/cache');
+        putenv('UCP_MERCHANT_BASE_URI=https://merchant.ucp.test');
+        putenv('UCP_SIGNATURE_POLICY=strict');
+
+        $kernel = new MerchantKernel('test_' . bin2hex(random_bytes(4)), false);
+        $kernel->boot();
+        $post = static fn (string $body, string $path = '/ucp/mcp'): \Symfony\Component\HttpFoundation\Response => $kernel->handle(
+            Request::create('https://merchant.ucp.test' . $path, 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], $body),
+        );
+
+        try {
+            // A notification is acknowledged with 202 and no body, even under a strict signature policy.
+            $notification = $post('{"jsonrpc":"2.0","method":"notifications/initialized"}');
+            self::assertSame(202, $notification->getStatusCode());
+            self::assertSame('', (string) $notification->getContent());
+
+            $initialize = WireJson::object((string) $post('{"jsonrpc":"2.0","id":"init-1","method":"initialize","params":{}}', '/ucp/2026-04-08/mcp')->getContent());
+            self::assertSame('init-1', WireJson::at($initialize, 'id'));
+            self::assertSame('2026-04-08', WireJson::at($initialize, 'result', 'serverInfo', 'version'));
+
+            // The kernel decodes the body: malformed JSON is a parse error, not an invalid request.
+            $malformed = WireJson::object((string) $post('{"jsonrpc":"2.0","method":')->getContent());
+            self::assertSame(-32700, WireJson::at($malformed, 'error', 'code'));
+
+            // The body-size limit applies to session methods too.
+            $oversized = $post(json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list', 'params' => ['pad' => str_repeat('x', 262_144)]], \JSON_THROW_ON_ERROR));
+            self::assertSame(413, $oversized->getStatusCode());
+            self::assertStringContainsString('payload_too_large', (string) $oversized->getContent());
+
+            $unknown = WireJson::object((string) $post('{"jsonrpc":"2.0","id":7,"method":"resources/list"}')->getContent());
+            self::assertSame(7, WireJson::at($unknown, 'id'));
+            self::assertSame(-32601, WireJson::at($unknown, 'error', 'code'));
+
+            $tools = WireJson::at(WireJson::object((string) $post('{"jsonrpc":"2.0","id":1,"method":"tools/list"}')->getContent()), 'result', 'tools');
+            self::assertIsArray($tools);
+            $schemas = array_column($tools, 'inputSchema', 'name');
+            self::assertSame(['ucp-agent', 'idempotency-key'], WireJson::at($schemas, 'complete_checkout', 'properties', 'meta', 'required'));
+            self::assertSame(['ucp-agent'], WireJson::at($schemas, 'create_checkout', 'properties', 'meta', 'required'));
         } finally {
             $kernel->shutdown();
         }

@@ -289,7 +289,7 @@ Classes not listed here kept their name and namespace.
 | `Symfony\Controller\ProfileController` | `Symfony\Controller\DiscoveryController` |
 | `Symfony\Internal\OriginMatcher` | `Symfony\Bridge\OriginMatcher` |
 
-For an MCP endpoint built on the bus, see
+For an MCP endpoint built on the kernel, see
 [ReferenceMcpController](../examples/merchant-symfony-app/src/Controller/ReferenceMcpController.php).
 
 ### Security

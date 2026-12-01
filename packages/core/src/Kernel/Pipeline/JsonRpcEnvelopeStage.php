@@ -16,6 +16,8 @@ use Ucp\Sdk\Kernel\RequestContext;
 /**
  * Extracts the JSON-RPC 2.0 request `id` (and validates basic JSON-RPC framing) early for
  * JSON-RPC transports (A2A and MCP) so that failures in downstream stages echo the request id.
+ * The request's `method` is kept as {@see RequestContext::ATTR_JSON_RPC_METHOD}, so a later stage
+ * that answers a non-operation method (an MCP session method, say) does not decode the body again.
  *
  * For an MCP `tools/call` it also lifts the UCP binding's `arguments.meta` into request
  * attributes: `idempotency-key` and `ucp-agent.profile` are the MCP spelling of the
@@ -55,6 +57,8 @@ final class JsonRpcEnvelopeStage implements PipelineStageInterface
 
             return new TransportResponse($context->transport, $this->errors->render($error, $id));
         }
+
+        $context = $context->withAttribute(RequestContext::ATTR_JSON_RPC_METHOD, $decoded['method']);
 
         return $next($context->transport === Transport::Mcp ? $this->withMcpMeta($context, $decoded) : $this->withA2aMessageId($context, $decoded));
     }

@@ -44,6 +44,13 @@ final class ToolDescriptorGenerator
     ];
 
     /**
+     * Tools whose `meta` also requires `idempotency-key`: in both pinned bindings these methods
+     * declare `allOf: [meta, {required: [ucp-agent, idempotency-key]}]`. The binding, not the REST
+     * contract, decides this; REST requires the header on every write.
+     */
+    private const KEY_REQUIRED_TOOLS = ['complete_checkout', 'cancel_checkout', 'cancel_cart'];
+
+    /**
      * @param list<string>|null $capabilities only operations of these capability ids; null for all
      * @param UcpProtocolVersion|null $version only operations served in this version; null for all
      *
@@ -73,7 +80,13 @@ final class ToolDescriptorGenerator
      */
     private function inputSchema(OperationDefinition $definition): array
     {
-        $properties = ['meta' => self::META_SCHEMA];
+        $meta = self::META_SCHEMA;
+
+        if (in_array($definition->toolName, self::KEY_REQUIRED_TOOLS, true)) {
+            $meta['required'] = ['ucp-agent', 'idempotency-key'];
+        }
+
+        $properties = ['meta' => $meta];
         $required = ['meta'];
 
         if ($definition->takesId()) {
