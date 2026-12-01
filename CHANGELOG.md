@@ -15,6 +15,7 @@
 
 - AP2 is advertised once per release: `dev.ucp.common.payment.ap2_mandate` in the 2026-08-25 profile and `dev.ucp.shopping.ap2_mandate` in the 2026-04-08 profile. `Ap2MandateModule::capabilities()` now returns the 2026-08-25 id only, so `enabled_capabilities` must name that id to keep AP2 on in either release.
 - `protocol.external_supported_versions` keeps its version keys. Symfony turned `2025-12-01` into `2025_12_01`, which `ProtocolConfig` refuses as not a `YYYY-MM-DD` date, so setting the option through the bundle made building the `RuntimeConfig` service throw.
+- Capability negotiation no longer builds the whole business profile on every request. With the default profile builder, payment handlers and configured modules are asked only when the profile is served, not for each operation; a host's own `ProfileBuilderInterface` service is still asked for its full profile.
 
 ## 0.0.10 - 2026-11-26
 

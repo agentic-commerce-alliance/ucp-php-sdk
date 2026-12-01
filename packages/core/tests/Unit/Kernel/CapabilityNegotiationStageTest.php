@@ -23,6 +23,7 @@ use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
+use Ucp\Sdk\Internal\Profile\DefaultProfileBuilder;
 use Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface;
 use Ucp\Sdk\Kernel\Operation\OperationCall;
 use Ucp\Sdk\Kernel\Operation\OperationDefinition;
@@ -35,6 +36,7 @@ use Ucp\Sdk\Kernel\Pipeline\StageOrder;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Kernel\ResponseEnvelopeAssembler;
 use Ucp\Sdk\Protocol\ProtocolPackInterface;
+use Ucp\Sdk\Provider\PaymentHandlerInterface;
 use Ucp\Sdk\Service\CapabilityNegotiatorInterface;
 use Ucp\Sdk\Service\ProfileBuilderInterface;
 use Ucp\Sdk\Service\SchemaValidatorInterface;
@@ -56,6 +58,10 @@ final class CapabilityNegotiationStageTest extends TestCase
 
     private OperationCall $call;
 
+    private OperationRegistry $registry;
+
+    private OperationDispatchStage $dispatch;
+
     protected function setUp(): void
     {
         $this->profiles = $this->createMock(ProfileBuilderInterface::class);
@@ -65,15 +71,15 @@ final class CapabilityNegotiationStageTest extends TestCase
         $module = $this->createMock(CapabilityModuleInterface::class);
         $module->method('capabilities')->willReturn([]);
         $module->method('operations')->willReturn([new OperationDefinition('create_checkout', self::CHECKOUT, 'POST', '/checkout-sessions')]);
-        $registry = new OperationRegistry([$module]);
+        $this->registry = new OperationRegistry([$module]);
 
         $this->call = new OperationCall('create_checkout');
         $binding = $this->createMock(TransportBindingInterface::class);
         $binding->method('transport')->willReturn(Transport::Rest);
         $binding->method('resolve')->willReturnCallback(fn (): OperationCall => $this->call);
 
-        $dispatch = new OperationDispatchStage(new UcpOperationBus($registry, $this->createMock(SchemaValidatorInterface::class), new ResponseEnvelopeAssembler()), [$binding]);
-        $this->stage = new CapabilityNegotiationStage($this->profiles, $this->negotiator, $dispatch, $registry);
+        $this->dispatch = new OperationDispatchStage(new UcpOperationBus($this->registry, $this->createMock(SchemaValidatorInterface::class), new ResponseEnvelopeAssembler()), [$binding]);
+        $this->stage = new CapabilityNegotiationStage($this->profiles, $this->negotiator, $this->dispatch, $this->registry);
 
         $pack = $this->createMock(ProtocolPackInterface::class);
         $pack->method('version')->willReturn(UcpProtocolVersion::V20260825);
@@ -153,5 +159,35 @@ final class CapabilityNegotiationStageTest extends TestCase
 
         $this->expectException(\LogicException::class);
         $this->stage->process($context, static fn (): TransportResponse => new TransportResponse(Transport::Rest, new HttpResponse(200)));
+    }
+
+    #[Test]
+    public function withTheDefaultBuilderNegotiationAsksNoPaymentHandler(): void
+    {
+        $handler = $this->createMock(PaymentHandlerInterface::class);
+        $handler->expects(self::never())->method('descriptor');
+        $stage = new CapabilityNegotiationStage(new DefaultProfileBuilder($this->registry, [$handler]), $this->negotiator, $this->dispatch, $this->registry);
+        $business = null;
+        $this->negotiator->method('negotiate')->willReturnCallback(static function (BusinessProfile $profile) use (&$business): NegotiationResult {
+            $business = $profile;
+
+            return new NegotiationResult('2026-08-25', [self::CHECKOUT => new NegotiatedCapability(self::CHECKOUT, '2026-08-25', new ProfileEntity(self::CHECKOUT, '2026-08-25'))]);
+        });
+
+        $stage->process($this->context, static fn (): TransportResponse => new TransportResponse(Transport::Rest, new HttpResponse(200)));
+
+        self::assertInstanceOf(BusinessProfile::class, $business);
+        self::assertSame([self::CHECKOUT], array_keys($business->capabilities));
+    }
+
+    #[Test]
+    public function aHostBuilderIsAskedForItsWholeProfile(): void
+    {
+        $profiles = $this->createMock(ProfileBuilderInterface::class);
+        $profiles->expects(self::once())->method('build')->willReturn(new BusinessProfile('2026-08-25'));
+        $stage = new CapabilityNegotiationStage($profiles, $this->negotiator, $this->dispatch, $this->registry);
+        $this->negotiator->method('negotiate')->willReturn(new NegotiationResult('2026-08-25', [self::CHECKOUT => new NegotiatedCapability(self::CHECKOUT, '2026-08-25', new ProfileEntity(self::CHECKOUT, '2026-08-25'))]));
+
+        $stage->process($this->context, static fn (): TransportResponse => new TransportResponse(Transport::Rest, new HttpResponse(200)));
     }
 }

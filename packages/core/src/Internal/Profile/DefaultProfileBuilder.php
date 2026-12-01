@@ -77,6 +77,16 @@ final readonly class DefaultProfileBuilder implements ProfileBuilderInterface
     }
 
     /**
+     * The part of this version's profile that capability negotiation reads: the version and the
+     * capabilities with their `extends`. It asks no payment handler and no configured module, so a
+     * request pays for neither; {@see build()} is the document discovery serves.
+     */
+    public function negotiationProfile(RuntimeConfig $config, ProtocolPackInterface $pack): BusinessProfile
+    {
+        return new BusinessProfile($pack->version()->value, [], $this->capabilities($config, $pack, null));
+    }
+
+    /**
      * A profile is not built for a request, so payment handlers and configured capability modules
      * see a context for a `GET` of the profile itself: no cart, no buyer, no platform. A handler
      * that filters on checkout context does that on the checkout response, where the envelope
@@ -173,7 +183,7 @@ final readonly class DefaultProfileBuilder implements ProfileBuilderInterface
     /**
      * @return array<string, list<ProfileEntity>>
      */
-    private function capabilities(RuntimeConfig $config, ProtocolPackInterface $pack, RequestContext $context): array
+    private function capabilities(RuntimeConfig $config, ProtocolPackInterface $pack, ?RequestContext $context): array
     {
         $version = $pack->version();
         $capabilities = [];
@@ -182,7 +192,7 @@ final readonly class DefaultProfileBuilder implements ProfileBuilderInterface
             $known = UcpCapability::tryFrom($id);
             $name = $known !== null ? $pack->mapCapabilityName($known) : $id;
             $facts = CapabilityCatalog::describe($name, $version);
-            $capabilityConfig = $this->operations->capabilityConfig($id, $context);
+            $capabilityConfig = $context !== null ? $this->operations->capabilityConfig($id, $context) : null;
 
             $capabilities[$name][] = new ProfileEntity(
                 $name,

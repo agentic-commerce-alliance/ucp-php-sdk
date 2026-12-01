@@ -188,6 +188,25 @@ final class DefaultProfileBuilderTest extends TestCase
         self::assertNull($profile->capabilities['dev.ucp.shopping.checkout'][0]->config);
     }
 
+    #[Test]
+    public function theNegotiationProfileCarriesTheCapabilitiesWithoutAskingHandlersOrConfiguredModules(): void
+    {
+        $module = $this->createMock(ConfiguredCapabilityModuleInterface::class);
+        $module->method('capabilities')->willReturn(['dev.ucp.shopping.permalink']);
+        $module->method('operations')->willReturn([]);
+        $module->expects(self::never())->method('capabilityConfig');
+        $handler = $this->createMock(PaymentHandlerInterface::class);
+        $handler->expects(self::never())->method('descriptor');
+        $builder = new DefaultProfileBuilder(new OperationRegistry([$module]), [$handler]);
+
+        $profile = $builder->negotiationProfile($this->config(), $this->pack(UcpProtocolVersion::V20260408));
+
+        self::assertSame('2026-04-08', $profile->version);
+        self::assertEquals(['dev.ucp.shopping.permalink' => [new ProfileEntity('dev.ucp.shopping.permalink', '2026-04-08', null, 'https://ucp.dev/2026-04-08/specification/permalink', 'https://ucp.dev/2026-04-08/schemas/shopping/permalink.json')]], $profile->capabilities);
+        self::assertSame([], $profile->services);
+        self::assertSame([], $profile->paymentHandlers);
+    }
+
     /**
      * @param array<string, string> $externalSupportedVersions
      */
