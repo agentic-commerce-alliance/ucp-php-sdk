@@ -16,6 +16,7 @@
 - `Ucp\Sdk\Repository\NegotiationSessionRepositoryInterface`, `Repository\Record\NegotiationSessionRecord`, `Ucp\Sdk\Symfony\Storage\DoctrineDbalNegotiationSessionRepository`, `DiscoveryConfig::$negotiationSessionTtl` and `discovery.negotiation_session_ttl` are removed, and the storage schema no longer defines `ucp_negotiation_sessions`. Nothing read a stored session. `DiscoveryConfig`'s later constructor arguments move up one position.
 - `ucp-php-sdk/symfony-bundle` requires `ucp-php-sdk/core: ^1.0` instead of `>=0.0.10 <0.1.0`. Upgrade both packages together.
 - The bundle registers `CheckoutSplitPaymentsExtension` by default: completing a checkout with more than one payment instrument is refused with `invalid_request` unless `dev.ucp.common.payment.split_payments` was negotiated. Define a service with the class id to pass a `SplitPaymentConfig`.
+- `Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge::toSdkRequest()` is an instance method of the new `SymfonyHttpBridge` service; inject the service instead of calling it statically. `toSymfonyResponse()` stays static. The bundle controllers take the bridge as a constructor argument, which only affects code that constructed them by hand.
 
 ### Added
 
@@ -24,6 +25,7 @@
 - `transport.version_endpoints` (`TransportConfig::$versionEndpoints`, a new last optional constructor argument) sets a transport endpoint for one protocol version, and `TransportConfig::endpointFor()` returns the endpoint a version's profile advertises. A host serving MCP under a separate URL per version can now advertise each one; before, every version's profile carried `transport.endpoints`.
 - `Ucp\Sdk\Domain\Common\Message::fieldRequired($path, $content)` builds the recoverable `field_required` error a checkout provider returns while a field it needs is missing.
 - A versioned permalink route, `/ucp/<version>/v1/permalink/{items}`, for every shipped protocol version. A version the request's `RuntimeConfig` does not serve answers `404 endpoint_not_found`.
+- `Ucp\Sdk\Symfony\Bridge\RequestUriExtractorInterface`, the replaceable step that turns a Symfony request into the absolute URI on `HttpRequest`. The default `RawRequestUriExtractor` keeps the current behaviour. A host that strips a path prefix before controllers run, such as Shopware's sales-channel `/de`, returns the original URI there, so the runtime configuration resolver and the public URI resolver both receive it without restoring it themselves.
 
 ### Changed
 

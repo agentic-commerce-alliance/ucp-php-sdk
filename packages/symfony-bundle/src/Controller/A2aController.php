@@ -34,12 +34,13 @@ final class A2aController
         private readonly RuntimeConfigResolverInterface $configs,
         private readonly A2aAgentCardBuilder $cardBuilder,
         private readonly RestErrorRenderer $restErrors,
+        private readonly SymfonyHttpBridge $bridge,
     ) {
     }
 
     public function agentCard(Request $request, ?string $_ucp_version = null): Response
     {
-        $http = SymfonyHttpBridge::toSdkRequest($request, false);
+        $http = $this->bridge->toSdkRequest($request, false);
         $config = $this->configs->resolve($http);
         $version = $_ucp_version !== null ? UcpProtocolVersion::tryFrom($_ucp_version) : $config->protocol->primaryVersion;
 
@@ -61,7 +62,7 @@ final class A2aController
 
     public function rpc(Request $request, ?string $_ucp_version = null): Response
     {
-        $http = SymfonyHttpBridge::toSdkRequest($request);
+        $http = $this->bridge->toSdkRequest($request);
         $routeVersion = $_ucp_version !== null ? UcpProtocolVersion::tryFrom($_ucp_version) : null;
         $result = $this->kernel->handle(new TransportRequest(Transport::A2a, $http, $routeVersion));
 

@@ -13,6 +13,7 @@ use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Kernel;
@@ -69,8 +70,11 @@ use Ucp\Sdk\Security\PkceVerifier;
 use Ucp\Sdk\Security\Rfc9421RequestSigner;
 use Ucp\Sdk\Service\AgentKeyDirectoryFetcherInterface;
 use Ucp\Sdk\Service\AgentProfileFetcherInterface;
+use Ucp\Sdk\Service\RuntimeConfigResolverInterface;
 use Ucp\Sdk\Service\SchemaValidatorInterface;
 use Ucp\Sdk\Service\SystemClock;
+use Ucp\Sdk\Symfony\Bridge\RawRequestUriExtractor;
+use Ucp\Sdk\Symfony\Bridge\RequestUriExtractorInterface;
 use Ucp\Sdk\Symfony\Command\DevRequestCommand;
 use Ucp\Sdk\Symfony\Command\ProfileValidateCommand;
 use Ucp\Sdk\Symfony\Command\SigningKeyDeleteCommand;
@@ -342,6 +346,35 @@ final class UcpSdkBundleKernelTest extends TestCase
         $payload = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         self::assertIsArray($payload);
         self::assertSame('signature_invalid', $payload['code']);
+    }
+
+    #[Test]
+    public function aReplacedRequestUriExtractorHandsTheOriginalPathPrefixToBothResolvers(): void
+    {
+        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
+        $agentPublic = (new DefaultSigningKeyManager())->toPublicKey($agentKey);
+        $kernel = $this->bootKernel(['agent_public_jwk' => $agentPublic->toJwk(), 'trust_local_proxy' => true, 'original_request_uri' => true]);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $response = $kernel->handle($this->prefixStrippedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey));
+
+        self::assertSame(201, $response->getStatusCode(), (string) $response->getContent());
+        $configs = $kernel->getContainer()->get(UriRecordingRuntimeConfigResolver::class);
+        self::assertInstanceOf(UriRecordingRuntimeConfigResolver::class, $configs);
+        self::assertSame(['https://shop.example/de/ucp/v1/carts'], $configs->uris);
+    }
+
+    #[Test]
+    public function withTheDefaultRequestUriExtractorAPlatformStrippedPrefixIsLost(): void
+    {
+        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
+        $agentPublic = (new DefaultSigningKeyManager())->toPublicKey($agentKey);
+        $kernel = $this->bootKernel(['agent_public_jwk' => $agentPublic->toJwk(), 'trust_local_proxy' => true]);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $response = $kernel->handle($this->prefixStrippedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey));
+
+        self::assertSame(401, $response->getStatusCode(), (string) $response->getContent());
     }
 
     #[Test]
@@ -1060,6 +1093,19 @@ final class UcpSdkBundleKernelTest extends TestCase
     }
 
     /**
+     * The request as Shopware's `RequestTransformer` hands it on: the sales-channel prefix is
+     * stripped from `REQUEST_URI` and the original path survives only as a request attribute.
+     */
+    private function prefixStrippedCartRequestSignedFor(string $publicUri, ManagedSigningKey $agentKey): Request
+    {
+        $request = $this->proxiedCartRequestSignedFor($publicUri, $agentKey);
+        $request->headers->remove('X-Forwarded-Prefix');
+        $request->attributes->set(OriginalRequestUriExtractor::ATTRIBUTE, (string) parse_url($publicUri, \PHP_URL_PATH));
+
+        return $request;
+    }
+
+    /**
      * @param array<string, mixed> $rpc
      */
     private function signedA2aRequest(array $rpc, ManagedSigningKey $agentKey): Request
@@ -1269,6 +1315,14 @@ final class BundleTestKernel extends Kernel
 
         if (($this->options['oauth_authorization'] ?? false) === true) {
             $container->register(IdentityLinkingAuthorizationInterface::class, FakeIdentityLinkingAuthorization::class);
+        }
+
+        if (($this->options['original_request_uri'] ?? false) === true) {
+            $container->register(RequestUriExtractorInterface::class, OriginalRequestUriExtractor::class);
+            $container->register(UriRecordingRuntimeConfigResolver::class)
+                ->setArguments([new Reference(RuntimeConfig::class)])
+                ->setPublic(true);
+            $container->setAlias(RuntimeConfigResolverInterface::class, UriRecordingRuntimeConfigResolver::class);
         }
 
         $agentPublicJwk = is_array($this->options['agent_public_jwk'] ?? null) ? $this->options['agent_public_jwk'] : null;
@@ -1533,5 +1587,42 @@ final class FakeAgentKeyDirectoryFetcher implements AgentKeyDirectoryFetcherInte
         }
 
         return new AgentKeyDirectory($keyDirectoryUri, $keys);
+    }
+}
+
+/**
+ * Mimics a Shopware plugin's extractor: Shopware keeps the unstripped path in a request attribute.
+ *
+ * @internal
+ */
+final class OriginalRequestUriExtractor implements RequestUriExtractorInterface
+{
+    public const ATTRIBUTE = 'sw-original-request-uri';
+
+    public function extract(Request $request): string
+    {
+        $original = $request->attributes->get(self::ATTRIBUTE);
+
+        return is_string($original) ? $request->getSchemeAndHttpHost() . $original : (new RawRequestUriExtractor())->extract($request);
+    }
+}
+
+/** @internal */
+final class UriRecordingRuntimeConfigResolver implements RuntimeConfigResolverInterface
+{
+    /**
+     * @var list<string>
+     */
+    public array $uris = [];
+
+    public function __construct(private readonly RuntimeConfig $config)
+    {
+    }
+
+    public function resolve(HttpRequest $request): RuntimeConfig
+    {
+        $this->uris[] = $request->absoluteUri;
+
+        return $this->config;
     }
 }

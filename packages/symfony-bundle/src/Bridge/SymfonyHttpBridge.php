@@ -11,10 +11,18 @@ use Ucp\Sdk\Domain\Http\HttpResponse;
 
 /**
  * Converts between Symfony HTTP foundation objects and the framework-free SDK HTTP value objects.
+ *
+ * The absolute URI comes from the {@see RequestUriExtractorInterface} service, so a host platform
+ * that rewrites the request path decides which URI the SDK starts from.
  */
 final class SymfonyHttpBridge
 {
-    public static function toSdkRequest(Request $request, bool $includeBody = true): HttpRequest
+    public function __construct(
+        private readonly RequestUriExtractorInterface $uris = new RawRequestUriExtractor(),
+    ) {
+    }
+
+    public function toSdkRequest(Request $request, bool $includeBody = true): HttpRequest
     {
         $headers = [];
 
@@ -36,7 +44,7 @@ final class SymfonyHttpBridge
 
         return new HttpRequest(
             strtoupper($request->getMethod()),
-            SymfonyPublicRequestUriResolver::rawRequestUri($request),
+            $this->uris->extract($request),
             $headers,
             $query,
             $includeBody ? $request->getContent() : '',

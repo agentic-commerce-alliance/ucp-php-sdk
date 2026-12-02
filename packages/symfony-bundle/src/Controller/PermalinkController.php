@@ -27,6 +27,7 @@ final class PermalinkController
         private readonly RuntimeConfigResolverInterface $configs,
         private readonly ProtocolPackRegistry $packs,
         private readonly RestErrorRenderer $restErrors,
+        private readonly SymfonyHttpBridge $bridge,
         private readonly ?PermalinkModule $permalinks = null,
     ) {
     }
@@ -37,7 +38,7 @@ final class PermalinkController
             return $this->notFound();
         }
 
-        $http = SymfonyHttpBridge::toSdkRequest($request, false);
+        $http = $this->bridge->toSdkRequest($request, false);
         $config = $this->configs->resolve($http);
         $version = $_ucp_version !== null ? UcpProtocolVersion::tryFrom($_ucp_version) : $config->protocol->primaryVersion;
         if ($version === null || ! $config->protocol->serves($version)) {

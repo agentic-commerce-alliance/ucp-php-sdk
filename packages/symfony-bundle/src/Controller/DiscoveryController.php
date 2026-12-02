@@ -31,12 +31,13 @@ final class DiscoveryController
         private readonly ProfileBuilderInterface $profiles,
         private readonly PublishedSigningKeysResolver $publishedKeys,
         private readonly RestErrorRenderer $restErrors,
+        private readonly SymfonyHttpBridge $bridge,
     ) {
     }
 
     public function profile(Request $request, ?string $_ucp_version = null): Response
     {
-        $http = SymfonyHttpBridge::toSdkRequest($request, false);
+        $http = $this->bridge->toSdkRequest($request, false);
         $config = $this->configs->resolve($http);
         $version = $_ucp_version !== null ? UcpProtocolVersion::tryFrom($_ucp_version) : $config->protocol->primaryVersion;
 

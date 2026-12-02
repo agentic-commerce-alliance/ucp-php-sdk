@@ -26,6 +26,7 @@ final class ReferenceMcpController
 {
     public function __construct(
         private readonly UcpKernel $kernel,
+        private readonly SymfonyHttpBridge $bridge,
     ) {
     }
 
@@ -33,6 +34,6 @@ final class ReferenceMcpController
     {
         $version = $_ucp_version !== null ? UcpProtocolVersion::tryFrom($_ucp_version) : null;
 
-        return SymfonyHttpBridge::toSymfonyResponse($this->kernel->handle(new TransportRequest(Transport::Mcp, SymfonyHttpBridge::toSdkRequest($request), $version))->response);
+        return SymfonyHttpBridge::toSymfonyResponse($this->kernel->handle(new TransportRequest(Transport::Mcp, $this->bridge->toSdkRequest($request), $version))->response);
     }
 }

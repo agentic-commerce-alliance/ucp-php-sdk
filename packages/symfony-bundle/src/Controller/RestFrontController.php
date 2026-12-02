@@ -18,13 +18,15 @@ use Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge;
  */
 final class RestFrontController
 {
-    public function __construct(private readonly UcpKernel $kernel)
-    {
+    public function __construct(
+        private readonly UcpKernel $kernel,
+        private readonly SymfonyHttpBridge $bridge,
+    ) {
     }
 
     public function handle(Request $request, ?string $_ucp_version = null): Response
     {
-        $http = SymfonyHttpBridge::toSdkRequest($request);
+        $http = $this->bridge->toSdkRequest($request);
         $routeVersion = $_ucp_version !== null ? UcpProtocolVersion::tryFrom($_ucp_version) : null;
         $result = $this->kernel->handle(new TransportRequest(Transport::Rest, $http, $routeVersion));
 

@@ -39,6 +39,7 @@ final class OAuthController
         private readonly RuntimeConfigResolverInterface $configs,
         private readonly ProtocolPackRegistry $packs,
         private readonly RestErrorRenderer $restErrors,
+        private readonly SymfonyHttpBridge $bridge,
         private readonly ?IdentityLinkingModule $identityLinking = null,
         private readonly ?OAuthAuthorizationFlow $flow = null,
     ) {
@@ -82,7 +83,7 @@ final class OAuthController
 
     private function requestContext(Request $request): RequestContext
     {
-        $http = SymfonyHttpBridge::toSdkRequest($request, false);
+        $http = $this->bridge->toSdkRequest($request, false);
         $config = $this->configs->resolve($http);
         $pack = $this->packs->get($config->protocol->primaryVersion);
 
