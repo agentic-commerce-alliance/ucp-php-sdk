@@ -9,10 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Ucp\Sdk\Config\RuntimeConfig;
 use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
-use Ucp\Sdk\Error\ProtocolErrorCatalog;
-use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\RestErrorRenderer;
-use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Internal\Json;
 use Ucp\Sdk\Service\PublicRequestUriResolverInterface;
 use Ucp\Sdk\Service\RuntimeConfigResolverInterface;
@@ -43,15 +40,13 @@ final class EmbeddedController
 
     public function handle(string $type, string $id, Request $request, ?string $_ucp_version = null): Response
     {
-        $http = $this->bridge->toSdkRequest($request, false);
-        $config = $this->configs->resolve($http);
-        $version = $this->servedVersion($config, $_ucp_version);
+        $resolved = ResolvedRequest::resolve($request, $_ucp_version, Transport::Embedded, $this->bridge, $this->configs);
 
-        if ($version === null) {
-            $error = ProtocolErrorCatalog::resolve(new UcpProtocolException(ProtocolErrorCode::EndpointNotFound));
-
-            return SymfonyHttpBridge::toSymfonyResponse($this->restErrors->render($error));
+        if (! $resolved instanceof ResolvedRequest) {
+            return ResolvedRequest::error($this->restErrors, $resolved);
         }
+
+        [$config, $version] = [$resolved->config, $resolved->version];
 
         $allowedOrigins = $this->allowedOrigins($config);
         $origin = $request->headers->get('Origin');
@@ -75,7 +70,7 @@ final class EmbeddedController
                         'targetOrigin' => $verifiedOrigin ?? rtrim($config->protocol->baseUri, '/'),
                     ],
                     'links' => [
-                        'self' => $this->uris->resolve($http),
+                        'self' => $this->uris->resolve($resolved->http),
                         'rest' => $this->restLink($config, $version, $type, $id),
                     ],
                 ]),
@@ -84,20 +79,6 @@ final class EmbeddedController
             );
 
         return $this->applySecurityHeaders($response, $allowedOrigins, $verifiedOrigin);
-    }
-
-    /**
-     * The version the request addresses, or null when embedded transport or that version is not served.
-     */
-    private function servedVersion(RuntimeConfig $config, ?string $requested): ?UcpProtocolVersion
-    {
-        if (! $config->transport->isEnabled(Transport::Embedded)) {
-            return null;
-        }
-
-        $version = $requested !== null ? UcpProtocolVersion::tryFrom($requested) : $config->protocol->primaryVersion;
-
-        return $version !== null && $config->protocol->serves($version) ? $version : null;
     }
 
     private function originDenied(): Response

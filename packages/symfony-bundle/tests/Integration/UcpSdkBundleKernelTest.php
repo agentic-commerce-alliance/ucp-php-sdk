@@ -364,6 +364,38 @@ final class UcpSdkBundleKernelTest extends TestCase
         self::assertSame(['https://shop.example/de/ucp/v1/carts'], $configs->uris);
     }
 
+    /**
+     * @return iterable<string, array{0: string, 1: string}>
+     */
+    public static function everyEntryPoint(): iterable
+    {
+        yield 'discovery profile' => ['GET', 'https://shop.example/.well-known/ucp'];
+        yield 'discovery leaf profile' => ['GET', 'https://shop.example/.well-known/ucp/2026-04-08'];
+        yield 'oauth protected resource metadata' => ['GET', 'https://shop.example/.well-known/oauth-protected-resource'];
+        yield 'oauth authorization server metadata' => ['GET', 'https://shop.example/.well-known/oauth-authorization-server'];
+        yield 'oauth authorize' => ['GET', 'https://shop.example/ucp/v1/oauth/authorize'];
+        yield 'oauth token' => ['POST', 'https://shop.example/ucp/v1/oauth/token'];
+        yield 'permalink' => ['GET', 'https://shop.example/ucp/v1/permalink/sku-1:1'];
+        yield 'a2a agent card' => ['GET', 'https://shop.example/.well-known/agent-card.json'];
+        yield 'embedded page' => ['GET', 'https://shop.example/ucp/embedded/cart/cart-1'];
+        yield 'rest operation' => ['POST', 'https://shop.example/ucp/v1/carts'];
+    }
+
+    #[Test]
+    #[DataProvider('everyEntryPoint')]
+    public function aRuntimeConfigResolverRefusalIsRenderedAsItsUcpError(string $method, string $uri): void
+    {
+        $kernel = $this->bootKernel(['refusing_resolver' => true, 'identity_linking' => true, 'oauth_authorization' => true]);
+
+        $response = $kernel->handle(Request::create($uri, $method, content: $method === 'POST' ? '{}' : ''));
+
+        self::assertSame(404, $response->getStatusCode(), (string) $response->getContent());
+        self::assertStringContainsString('endpoint_not_found', (string) $response->getContent());
+        $configs = $kernel->getContainer()->get(RefusingRuntimeConfigResolver::class);
+        self::assertInstanceOf(RefusingRuntimeConfigResolver::class, $configs);
+        self::assertSame(1, $configs->calls);
+    }
+
     #[Test]
     public function withTheDefaultRequestUriExtractorAPlatformStrippedPrefixIsLost(): void
     {
@@ -1325,6 +1357,11 @@ final class BundleTestKernel extends Kernel
             $container->setAlias(RuntimeConfigResolverInterface::class, UriRecordingRuntimeConfigResolver::class);
         }
 
+        if (($this->options['refusing_resolver'] ?? false) === true) {
+            $container->register(RefusingRuntimeConfigResolver::class)->setPublic(true);
+            $container->setAlias(RuntimeConfigResolverInterface::class, RefusingRuntimeConfigResolver::class);
+        }
+
         $agentPublicJwk = is_array($this->options['agent_public_jwk'] ?? null) ? $this->options['agent_public_jwk'] : null;
         $container->register(FakeAgentProfileFetcher::class)
             ->setArguments([$agentPublicJwk])
@@ -1624,5 +1661,18 @@ final class UriRecordingRuntimeConfigResolver implements RuntimeConfigResolverIn
         $this->uris[] = $request->absoluteUri;
 
         return $this->config;
+    }
+}
+
+/** @internal */
+final class RefusingRuntimeConfigResolver implements RuntimeConfigResolverInterface
+{
+    public int $calls = 0;
+
+    public function resolve(HttpRequest $request): RuntimeConfig
+    {
+        ++$this->calls;
+
+        throw new UcpProtocolException(ProtocolErrorCode::EndpointNotFound);
     }
 }

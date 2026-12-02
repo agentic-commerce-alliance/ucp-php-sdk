@@ -7,8 +7,6 @@ namespace Ucp\Sdk\Symfony\Controller;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Ucp\Sdk\Enum\Transport;
-use Ucp\Sdk\Enum\UcpProtocolVersion;
-use Ucp\Sdk\Error\ProtocolErrorCatalog;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\RestErrorRenderer;
 use Ucp\Sdk\Error\UcpProtocolException;
@@ -38,14 +36,13 @@ final class PermalinkController
             return $this->notFound();
         }
 
-        $http = $this->bridge->toSdkRequest($request, false);
-        $config = $this->configs->resolve($http);
-        $version = $_ucp_version !== null ? UcpProtocolVersion::tryFrom($_ucp_version) : $config->protocol->primaryVersion;
-        if ($version === null || ! $config->protocol->serves($version)) {
-            return $this->notFound();
+        $resolved = ResolvedRequest::resolve($request, $_ucp_version, null, $this->bridge, $this->configs);
+
+        if (! $resolved instanceof ResolvedRequest) {
+            return ResolvedRequest::error($this->restErrors, $resolved);
         }
 
-        $context = new RequestContext(Transport::Rest, $http, $config, bin2hex(random_bytes(8)), $version, $this->packs->get($version));
+        $context = new RequestContext(Transport::Rest, $resolved->http, $resolved->config, bin2hex(random_bytes(8)), $resolved->version, $this->packs->get($resolved->version));
 
         $rawServerQuery = $request->server->get('QUERY_STRING');
         $rawQuery = is_string($rawServerQuery) ? $rawServerQuery : '';
@@ -59,8 +56,6 @@ final class PermalinkController
 
     private function notFound(): Response
     {
-        $error = ProtocolErrorCatalog::resolve(new UcpProtocolException(ProtocolErrorCode::EndpointNotFound));
-
-        return SymfonyHttpBridge::toSymfonyResponse($this->restErrors->render($error));
+        return ResolvedRequest::error($this->restErrors, new UcpProtocolException(ProtocolErrorCode::EndpointNotFound));
     }
 }
