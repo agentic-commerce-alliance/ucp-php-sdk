@@ -6,11 +6,7 @@ namespace Ucp\Sdk\Symfony\Controller;
 
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Ucp\Sdk\Enum\UcpProtocolVersion;
-use Ucp\Sdk\Error\ProtocolErrorCatalog;
-use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\RestErrorRenderer;
-use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Internal\Json;
 use Ucp\Sdk\Protocol\ProtocolPackRegistry;
 use Ucp\Sdk\Service\ProfileBuilderInterface;
@@ -37,15 +33,13 @@ final class DiscoveryController
 
     public function profile(Request $request, ?string $_ucp_version = null): Response
     {
-        $http = $this->bridge->toSdkRequest($request, false);
-        $config = $this->configs->resolve($http);
-        $version = $_ucp_version !== null ? UcpProtocolVersion::tryFrom($_ucp_version) : $config->protocol->primaryVersion;
+        $resolved = ResolvedRequest::resolve($request, $_ucp_version, null, $this->bridge, $this->configs, $this->restErrors);
 
-        if ($version === null || ! $config->protocol->serves($version)) {
-            $error = ProtocolErrorCatalog::resolve(new UcpProtocolException(ProtocolErrorCode::EndpointNotFound));
-
-            return SymfonyHttpBridge::toSymfonyResponse($this->restErrors->render($error));
+        if ($resolved instanceof Response) {
+            return $resolved;
         }
+
+        [$config, $version] = [$resolved->config, $resolved->version];
 
         $pack = $this->packs->get($version);
         $keyDirectory = $this->publishedKeys->resolve($config->protocol->baseUri, $config->tenantId);

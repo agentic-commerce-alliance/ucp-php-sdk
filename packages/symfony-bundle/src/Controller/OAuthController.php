@@ -8,7 +8,6 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Enum\UcpCapability;
-use Ucp\Sdk\Error\ProtocolErrorCatalog;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\RestErrorRenderer;
 use Ucp\Sdk\Error\UcpProtocolException;
@@ -49,6 +48,10 @@ final class OAuthController
     {
         $context = $this->requestContext($request);
 
+        if ($context instanceof Response) {
+            return $context;
+        }
+
         if ($this->identityLinking === null || ! $this->served($context)) {
             return $this->notFound();
         }
@@ -59,6 +62,10 @@ final class OAuthController
     public function authorizationServerMetadata(Request $request): Response
     {
         $context = $this->requestContext($request);
+
+        if ($context instanceof Response) {
+            return $context;
+        }
 
         if ($this->identityLinking === null || ! $this->served($context)) {
             return $this->notFound();
@@ -71,6 +78,10 @@ final class OAuthController
     {
         $context = $this->requestContext($request);
 
+        if ($context instanceof Response) {
+            return $context;
+        }
+
         return $this->flow !== null && $this->served($context) ? $this->flow->authorize($request, $context) : $this->notFound();
     }
 
@@ -78,16 +89,25 @@ final class OAuthController
     {
         $context = $this->requestContext($request);
 
+        if ($context instanceof Response) {
+            return $context;
+        }
+
         return $this->flow !== null && $this->served($context) ? $this->flow->token($request, $context) : $this->notFound();
     }
 
-    private function requestContext(Request $request): RequestContext
+    /**
+     * The request's context, or the error response when the runtime configuration resolver refused it.
+     */
+    private function requestContext(Request $request): RequestContext|Response
     {
-        $http = $this->bridge->toSdkRequest($request, false);
-        $config = $this->configs->resolve($http);
-        $pack = $this->packs->get($config->protocol->primaryVersion);
+        $resolved = ResolvedRequest::resolve($request, null, null, $this->bridge, $this->configs, $this->restErrors);
 
-        return new RequestContext(Transport::Rest, $http, $config, bin2hex(random_bytes(8)), $config->protocol->primaryVersion, $pack);
+        if ($resolved instanceof Response) {
+            return $resolved;
+        }
+
+        return new RequestContext(Transport::Rest, $resolved->http, $resolved->config, bin2hex(random_bytes(8)), $resolved->version, $this->packs->get($resolved->version));
     }
 
     private function served(RequestContext $context): bool
@@ -110,8 +130,6 @@ final class OAuthController
 
     private function notFound(): Response
     {
-        $error = ProtocolErrorCatalog::resolve(new UcpProtocolException(ProtocolErrorCode::EndpointNotFound));
-
-        return SymfonyHttpBridge::toSymfonyResponse($this->restErrors->render($error));
+        return ResolvedRequest::error($this->restErrors, new UcpProtocolException(ProtocolErrorCode::EndpointNotFound));
     }
 }
