@@ -14,6 +14,11 @@ use Ucp\Sdk\Kernel\RequestContext;
  * inside `create_cart` and `update_cart` when the capability is negotiated and the request carried
  * `discounts.codes`. An empty list is the buyer clearing the codes; a request without `codes` keeps
  * the cart's codes and does not reach this provider.
+ *
+ * It is not called when the cart provider returned a cart that already carries discounts. A
+ * platform whose codes change the cart totals applies them in its cart provider and reports them
+ * there; it needs no discount provider and registers `Ucp\Sdk\Module\DiscountModule` to
+ * advertise the capability instead.
  */
 interface DiscountProviderInterface
 {
