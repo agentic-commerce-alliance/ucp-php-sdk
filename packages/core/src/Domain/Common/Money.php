@@ -24,4 +24,17 @@ final class Money
             throw new \InvalidArgumentException(sprintf('"%s" is not an upper-case ISO 4217 currency code.', $currency));
         }
     }
+
+    /**
+     * Builds a price from a decimal amount in the currency's major unit (12.34 EUR), converting
+     * it with the ISO 4217 exponent of `$currency` (see `MinorUnits`). The code may be lower case.
+     *
+     * @throws \InvalidArgumentException when the amount is negative or not representable
+     */
+    public static function fromMajorUnits(float $amount, string $currency): self
+    {
+        $currency = strtoupper($currency);
+
+        return new self(MinorUnits::fromMajorUnits($amount, $currency), $currency);
+    }
 }
