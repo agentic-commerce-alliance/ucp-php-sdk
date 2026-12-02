@@ -133,6 +133,11 @@ final class Configuration implements ConfigurationInterface
                         ->scalarPrototype()->end()
                         ->defaultValue([])
                     ->end()
+                    ->arrayNode('embedded_frame_ancestors')
+                        ->info('Origins allowed to frame the embedded pages ("frame-ancestors" CSP). Empty falls back to "allowed_embedded_origins", then to "security.allowed_agent_domains".')
+                        ->scalarPrototype()->end()
+                        ->defaultValue([])
+                    ->end()
                 ->end()
             ->end()
         ->end();

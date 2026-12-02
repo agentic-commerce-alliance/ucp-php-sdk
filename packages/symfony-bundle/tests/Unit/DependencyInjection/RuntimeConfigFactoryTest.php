@@ -33,6 +33,20 @@ final class RuntimeConfigFactoryTest extends TestCase
     }
 
     #[Test]
+    public function embeddedFrameAncestorsAreKeptApartFromTheAllowedEmbeddedOrigins(): void
+    {
+        $config = $this->runtimeConfig([
+            'transport' => [
+                'allowed_embedded_origins' => ['https://agent.shop.test'],
+                'embedded_frame_ancestors' => ['https://host.shop.test'],
+            ],
+        ]);
+
+        self::assertSame(['https://agent.shop.test'], $config->transport->allowedEmbeddedOrigins);
+        self::assertSame(['https://host.shop.test'], $config->transport->embeddedFrameAncestors);
+    }
+
+    #[Test]
     public function anExternalSupportedVersionKeepsItsDashedVersion(): void
     {
         $config = $this->runtimeConfig([

@@ -101,6 +101,7 @@ final class RuntimeConfigFactory
             self::stringMap($transport, 'endpoints'),
             self::stringList($transport, 'allowed_embedded_origins'),
             self::versionEndpoints($transport),
+            self::stringList($transport, 'embedded_frame_ancestors'),
         );
     }
 

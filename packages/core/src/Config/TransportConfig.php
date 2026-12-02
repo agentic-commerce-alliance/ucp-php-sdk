@@ -24,15 +24,20 @@ final class TransportConfig
     /**
      * @param list<Transport>                       $enabled
      * @param array<string, string>                 $endpoints              explicit endpoint per transport value, for transports this SDK does not host itself (MCP)
-     * @param list<string>                          $allowedEmbeddedOrigins origins allowed to frame the embedded pages
+     * @param list<string>                          $allowedEmbeddedOrigins origins allowed to read the embedded pages through CORS, and to frame
+     *                                                                       them unless `$embeddedFrameAncestors` is set
      * @param array<string, array<string, string>>  $versionEndpoints       protocol version value => transport value => endpoint, for a version
      *                                                                       whose profile must advertise another endpoint than `$endpoints`
+     * @param list<string>                          $embeddedFrameAncestors origins allowed to frame the embedded pages, rendered into the
+     *                                                                       `frame-ancestors` CSP next to `'self'`; empty falls back to
+     *                                                                       `$allowedEmbeddedOrigins`, then to the allowed agent domains
      */
     public function __construct(
         array $enabled = [Transport::Rest],
         public readonly array $endpoints = [],
         public readonly array $allowedEmbeddedOrigins = [],
         public readonly array $versionEndpoints = [],
+        public readonly array $embeddedFrameAncestors = [],
     ) {
         if ($enabled === []) {
             throw new \InvalidArgumentException('TransportConfig::$enabled must enable at least one transport.');
@@ -53,6 +58,7 @@ final class TransportConfig
         }
 
         ConfigAssert::listOfNonEmptyStrings($allowedEmbeddedOrigins, 'TransportConfig::$allowedEmbeddedOrigins');
+        ConfigAssert::listOfNonEmptyStrings($embeddedFrameAncestors, 'TransportConfig::$embeddedFrameAncestors');
 
         foreach ($versionEndpoints as $version => $byTransport) {
             if (UcpProtocolVersion::tryFrom((string) $version) === null) {
@@ -97,6 +103,7 @@ final class TransportConfig
             endpoints: $endpoints ?? $this->endpoints,
             allowedEmbeddedOrigins: $this->allowedEmbeddedOrigins,
             versionEndpoints: $this->versionEndpoints,
+            embeddedFrameAncestors: $this->embeddedFrameAncestors,
         );
     }
 
@@ -110,6 +117,7 @@ final class TransportConfig
             endpoints: $endpoints,
             allowedEmbeddedOrigins: $this->allowedEmbeddedOrigins,
             versionEndpoints: $this->versionEndpoints,
+            embeddedFrameAncestors: $this->embeddedFrameAncestors,
         );
     }
 
@@ -123,6 +131,7 @@ final class TransportConfig
             endpoints: $this->endpoints,
             allowedEmbeddedOrigins: $allowedEmbeddedOrigins,
             versionEndpoints: $this->versionEndpoints,
+            embeddedFrameAncestors: $this->embeddedFrameAncestors,
         );
     }
 
@@ -136,6 +145,21 @@ final class TransportConfig
             endpoints: $this->endpoints,
             allowedEmbeddedOrigins: $this->allowedEmbeddedOrigins,
             versionEndpoints: $versionEndpoints,
+            embeddedFrameAncestors: $this->embeddedFrameAncestors,
+        );
+    }
+
+    /**
+     * @param list<string> $embeddedFrameAncestors
+     */
+    public function withEmbeddedFrameAncestors(array $embeddedFrameAncestors): self
+    {
+        return new self(
+            enabled: $this->enabled,
+            endpoints: $this->endpoints,
+            allowedEmbeddedOrigins: $this->allowedEmbeddedOrigins,
+            versionEndpoints: $this->versionEndpoints,
+            embeddedFrameAncestors: $embeddedFrameAncestors,
         );
     }
 }

@@ -619,6 +619,21 @@ final class UcpSdkBundleKernelTest extends TestCase
     }
 
     #[Test]
+    public function embeddedFrameAncestorsReplaceTheAllowedOriginsInTheCspOnly(): void
+    {
+        $kernel = $this->bootKernel(['embedded_frame_ancestors' => ['https://frame.example']]);
+
+        $page = $kernel->handle(Request::create('https://shop.example/ucp/embedded/checkout/chk_1', 'GET', [], [], [], ['HTTP_ORIGIN' => 'https://host.example']));
+        self::assertSame(200, $page->getStatusCode());
+        self::assertSame("frame-ancestors 'self' https://frame.example", $page->headers->get('Content-Security-Policy'));
+        self::assertSame('https://host.example', $page->headers->get('Access-Control-Allow-Origin'));
+
+        $denied = $kernel->handle(Request::create('https://shop.example/ucp/embedded/checkout/chk_1', 'GET', [], [], [], ['HTTP_ORIGIN' => 'https://frame.example']));
+        self::assertSame(403, $denied->getStatusCode());
+        self::assertSame("frame-ancestors 'self' https://frame.example", $denied->headers->get('Content-Security-Policy'));
+    }
+
+    #[Test]
     public function oauthPkceFlowAndPermalinkRedirectWork(): void
     {
         $kernel = $this->bootKernel(['identity_linking' => true, 'oauth_authorization' => true]);
@@ -1350,6 +1365,7 @@ final class BundleTestKernel extends Kernel
             'transport' => [
                 'enabled' => ['rest', 'a2a', 'embedded'],
                 'allowed_embedded_origins' => ['https://host.example'],
+                'embedded_frame_ancestors' => is_array($this->options['embedded_frame_ancestors'] ?? null) ? $this->options['embedded_frame_ancestors'] : [],
             ],
             'storage' => [
                 'dsn' => 'sqlite:///:memory:',
