@@ -32,4 +32,13 @@ final class RuntimeConfig
     {
         return RuntimeConfigBuilder::create($baseUri);
     }
+
+    /**
+     * A builder seeded with this config's groups and tenant id. Use it to derive a per-tenant
+     * config from the host's configured one instead of starting over from the defaults.
+     */
+    public function toBuilder(): RuntimeConfigBuilder
+    {
+        return RuntimeConfigBuilder::from($this);
+    }
 }

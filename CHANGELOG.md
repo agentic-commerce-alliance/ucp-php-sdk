@@ -26,6 +26,7 @@
 - `Ucp\Sdk\Domain\Common\Message::fieldRequired($path, $content)` builds the recoverable `field_required` error a checkout provider returns while a field it needs is missing.
 - A versioned permalink route, `/ucp/<version>/v1/permalink/{items}`, for every shipped protocol version. A version the request's `RuntimeConfig` does not serve answers `404 endpoint_not_found`.
 - `Ucp\Sdk\Symfony\Bridge\RequestUriExtractorInterface`, the replaceable step that turns a Symfony request into the absolute URI on `HttpRequest`. The default `RawRequestUriExtractor` keeps the current behaviour. A host that strips a path prefix before controllers run, such as Shopware's sales-channel `/de`, returns the original URI there, so the runtime configuration resolver and the public URI resolver both receive it without restoring it themselves.
+- `RuntimeConfig::toBuilder()` and `RuntimeConfigBuilder::from(RuntimeConfig)` return a builder seeded with an existing config's groups and tenant id. A per-tenant `RuntimeConfigResolverInterface` can derive its result from the bundle's configured `RuntimeConfig` and override only what it owns; `RuntimeConfig::builder($baseUri)` starts from the defaults and drops the bundle configuration.
 
 ### Changed
 
