@@ -185,9 +185,12 @@ final class RegisterCapabilityModulesPass implements CompilerPassInterface
                 continue;
             }
 
-            $class = $definition->getClass() ?? $serviceId;
+            // getReflectionClass() returns null for a class whose parent is not installed, such as
+            // FrameworkBundle's translation extractor visitors without nikic/php-parser. class_exists()
+            // would autoload it, and a missing parent is a fatal error there, not a false.
+            $reflection = $container->getReflectionClass($definition->getClass() ?? $serviceId, false);
 
-            if (class_exists($class) && is_subclass_of($class, $id)) {
+            if ($reflection !== null && $reflection->isSubclassOf($id)) {
                 $container->setAlias($id, $serviceId);
 
                 return true;
