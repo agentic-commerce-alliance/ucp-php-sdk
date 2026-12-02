@@ -194,6 +194,7 @@ class Ucp\Sdk\Domain\Catalog\PriceRange
   - static fromPrices(array $prices): self
 class Ucp\Sdk\Domain\Catalog\Product
   - __construct(string $id, string $title, Ucp\Sdk\Domain\Common\Description $description, array $variants, ?string $handle = null, ?string $url = null, array $categories = [], array $media = [], array $options = [], ?Ucp\Sdk\Domain\Catalog\Rating $rating = null, array $tags = [], array $metadata = [])
+  - withVariants(array $variants): self
 class Ucp\Sdk\Domain\Catalog\ProductDetail
   - __construct(Ucp\Sdk\Domain\Catalog\Product $product, array $selected = [], array $options = [], array $messages = [], array $policies = [], ?Ucp\Sdk\Domain\Common\Actions $actions = null)
 class Ucp\Sdk\Domain\Catalog\ProductOption
@@ -202,6 +203,7 @@ class Ucp\Sdk\Domain\Catalog\ProductQuery
   - __construct(string $id, array $selected = [], array $preferences = [], ?Ucp\Sdk\Domain\Catalog\SearchFilters $filters = null, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Common\Attribution $attribution = null)
 class Ucp\Sdk\Domain\Catalog\ProductVariant
   - __construct(string $id, string $title, Ucp\Sdk\Domain\Common\Description $description, Ucp\Sdk\Domain\Common\Money $price, ?string $sku = null, array $barcodes = [], ?string $handle = null, ?string $url = null, array $categories = [], ?Ucp\Sdk\Domain\Common\Money $listPrice = null, ?Ucp\Sdk\Domain\Common\QuantityUnit $quantityUnit = null, ?Ucp\Sdk\Domain\Common\UnitPrice $unitPrice = null, ?Ucp\Sdk\Domain\Catalog\Availability $availability = null, array $options = [], array $media = [], ?Ucp\Sdk\Domain\Catalog\Rating $rating = null, array $tags = [], array $metadata = [], ?Ucp\Sdk\Domain\Catalog\Seller $seller = null, array $inputs = [])
+  - withInputs(array $inputs): self
 class Ucp\Sdk\Domain\Catalog\Rating
   - __construct(int|float $value, int|float $scaleMax, int|float $scaleMin = 1, ?int $count = null)
 class Ucp\Sdk\Domain\Catalog\SearchFilters
@@ -312,8 +314,12 @@ enum Ucp\Sdk\Domain\Common\MessageType
   - static cases(): array
   - static from(string|int $value): static
   - static tryFrom(string|int $value): ?static
+class Ucp\Sdk\Domain\Common\MinorUnits
+  - static exponent(string $currency): int
+  - static fromMajorUnits(float $amount, string $currency): int
 class Ucp\Sdk\Domain\Common\Money
   - __construct(int $amount, string $currency)
+  - static fromMajorUnits(float $amount, string $currency): self
 class Ucp\Sdk\Domain\Common\PaymentContext
   - __construct(string $handler, array $types = [])
 class Ucp\Sdk\Domain\Common\Policy
