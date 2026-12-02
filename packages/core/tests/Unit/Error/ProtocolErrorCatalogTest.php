@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ucp\Sdk\Tests\Unit\Error;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Ucp\Sdk\Error\BusinessOutcomeException;
@@ -27,6 +28,66 @@ use Ucp\Sdk\Error\UcpProtocolException;
 #[CoversClass(ResourceNotFoundException::class)]
 final class ProtocolErrorCatalogTest extends TestCase
 {
+    /**
+     * The catalog builds its table once per process, so without a reset only whichever test asks
+     * first executes the rows, and a wrong status in them can pass every other test.
+     */
+    #[Test]
+    #[DataProvider('wireStatuses')]
+    public function itMapsEachCodeToItsWireStatuses(ProtocolErrorCode $code, int $httpStatus, ?int $jsonRpcCode, bool $isBusinessOutcome): void
+    {
+        (new \ReflectionProperty(ProtocolErrorCatalog::class, 'descriptors'))->setValue(null, null);
+
+        $descriptor = ProtocolErrorCatalog::forCode($code);
+
+        self::assertSame($code->value, $descriptor->ucpCode);
+        self::assertSame($httpStatus, $descriptor->httpStatus);
+        self::assertSame($jsonRpcCode, $descriptor->jsonRpcCode);
+        self::assertSame($isBusinessOutcome, $descriptor->isBusinessOutcome);
+        self::assertSame(MessageSeverity::Unrecoverable, $descriptor->severity);
+        self::assertNotSame('', $descriptor->defaultContent);
+    }
+
+    /**
+     * Rows marked "overview" are the UCP overview "Error Codes" tables (`docs/specification/
+     * overview/index.md`, tag v2026-08-25); JSON-RPC -32700, -32600, -32601 and -32602 are the
+     * JSON-RPC 2.0 reserved codes. The HTTP statuses of the last four are the SDK's choice.
+     *
+     * @return iterable<string, array{ProtocolErrorCode, int, ?int, bool}>
+     */
+    public static function wireStatuses(): iterable
+    {
+        yield 'overview: invalid_profile_url' => [ProtocolErrorCode::InvalidProfileUrl, 400, -32001, false];
+        yield 'overview: profile_unreachable' => [ProtocolErrorCode::ProfileUnreachable, 424, -32001, false];
+        yield 'overview: profile_malformed' => [ProtocolErrorCode::ProfileMalformed, 422, -32001, false];
+        yield 'overview: version_unsupported' => [ProtocolErrorCode::VersionUnsupported, 422, -32001, false];
+        yield 'overview: capabilities_incompatible is a result' => [ProtocolErrorCode::CapabilitiesIncompatible, 200, null, true];
+        yield 'overview: signature_missing' => [ProtocolErrorCode::SignatureMissing, 401, -32000, false];
+        yield 'overview: signature_invalid' => [ProtocolErrorCode::SignatureInvalid, 401, -32000, false];
+        yield 'overview: key_not_found' => [ProtocolErrorCode::KeyNotFound, 401, -32000, false];
+        yield 'overview: digest_mismatch' => [ProtocolErrorCode::DigestMismatch, 400, -32600, false];
+        yield 'overview: algorithm_unsupported' => [ProtocolErrorCode::AlgorithmUnsupported, 400, -32600, false];
+        yield 'overview 403: profile_not_trusted' => [ProtocolErrorCode::ProfileNotTrusted, 403, -32000, false];
+        yield 'overview 409: idempotency_conflict' => [ProtocolErrorCode::IdempotencyConflict, 409, -32000, false];
+        yield 'overview 429: rate_limited' => [ProtocolErrorCode::RateLimited, 429, -32000, false];
+        yield 'overview 500: internal_error' => [ProtocolErrorCode::InternalError, 500, -32603, false];
+        yield 'overview 503: service_unavailable' => [ProtocolErrorCode::ServiceUnavailable, 503, -32000, false];
+        yield 'not_found is a result' => [ProtocolErrorCode::NotFound, 200, null, true];
+        yield 'invalid_request, JSON-RPC invalid params' => [ProtocolErrorCode::InvalidRequest, 422, -32602, false];
+        yield 'endpoint_not_found, JSON-RPC method not found' => [ProtocolErrorCode::EndpointNotFound, 404, -32601, false];
+        yield 'payload_too_large, JSON-RPC invalid request' => [ProtocolErrorCode::PayloadTooLarge, 413, -32600, false];
+        yield 'parse_error, JSON-RPC parse error' => [ProtocolErrorCode::ParseError, 400, -32700, false];
+    }
+
+    #[Test]
+    public function itRendersAnInternalErrorWithItsDefaultContent(): void
+    {
+        $error = ProtocolErrorCatalog::internal();
+
+        self::assertSame('internal_error', $error->descriptor->ucpCode);
+        self::assertSame('An internal error occurred.', $error->content);
+    }
+
     #[Test]
     public function itRefusesAnUnregisteredCodeWithItsName(): void
     {

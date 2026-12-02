@@ -50,7 +50,7 @@ final class ErrorMessages
         $entries = array_map(static function (Message $message) use ($error): array {
             $entry = [
                 'type' => 'error',
-                'code' => (string) $message->code,
+                'code' => $message->code,
                 'content' => $message->content,
                 'severity' => ($message->severity ?? $error->descriptor->severity)->value,
             ];
