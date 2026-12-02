@@ -68,6 +68,11 @@ Ongoing:
 - A push to `main` keeps the mirrors in sync.
 - A pushed release tag (below) is propagated to both mirrors; Packagist
   publishes the matching version.
+- A prerelease tag (one with a `-`, such as `1.0.0-beta1`) is committed to the
+  mirrors' `v1` branch instead of `main`, so `dev-main` on Packagist keeps
+  serving the `0.0.x` line while `1.0.0` is prepared on the `v1` branch. A
+  consumer requires the prerelease by its exact version, which lifts Composer's
+  stability filter for that package.
 
 ## Before Tagging
 
