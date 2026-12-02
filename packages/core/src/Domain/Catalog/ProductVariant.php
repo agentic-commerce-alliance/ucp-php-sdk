@@ -58,4 +58,37 @@ final class ProductVariant
             throw new \InvalidArgumentException('A variant list price is in the same currency as its price.');
         }
     }
+
+    /**
+     * The same variant answering the given lookup identifiers. The schemas of both 2026-04-08 and
+     * 2026-08-25 require at least one entry (`minItems: 1`) on a variant in a lookup result and
+     * define none elsewhere; the encoder leaves an empty list off the wire.
+     *
+     * @param list<InputCorrelation> $inputs
+     */
+    public function withInputs(array $inputs): self
+    {
+        return new self(
+            $this->id,
+            $this->title,
+            $this->description,
+            $this->price,
+            $this->sku,
+            $this->barcodes,
+            $this->handle,
+            $this->url,
+            $this->categories,
+            $this->listPrice,
+            $this->quantityUnit,
+            $this->unitPrice,
+            $this->availability,
+            $this->options,
+            $this->media,
+            $this->rating,
+            $this->tags,
+            $this->metadata,
+            $this->seller,
+            $inputs,
+        );
+    }
 }
