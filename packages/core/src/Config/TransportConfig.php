@@ -10,6 +10,9 @@ use Ucp\Sdk\Internal\Config\ConfigAssert;
 
 /**
  * Which transports answer. REST is the baseline; the others are opt-in.
+ *
+ * Immutable. Each `with*()` returns a copy with one field replaced and validates it as the constructor
+ * does. `withEnabled()` also takes the endpoints, because MCP is enabled only with its endpoint.
  */
 final class TransportConfig
 {
@@ -78,5 +81,61 @@ final class TransportConfig
     public function isEnabled(Transport $transport): bool
     {
         return in_array($transport, $this->enabled, true);
+    }
+
+    /**
+     * The MCP transport needs its endpoint, so the two are validated together: pass `$endpoints` to
+     * replace both at once, for example when MCP is switched on or off with its endpoint.
+     *
+     * @param list<Transport>            $enabled
+     * @param array<string, string>|null $endpoints null keeps the current endpoints
+     */
+    public function withEnabled(array $enabled, ?array $endpoints = null): self
+    {
+        return new self(
+            enabled: $enabled,
+            endpoints: $endpoints ?? $this->endpoints,
+            allowedEmbeddedOrigins: $this->allowedEmbeddedOrigins,
+            versionEndpoints: $this->versionEndpoints,
+        );
+    }
+
+    /**
+     * @param array<string, string> $endpoints
+     */
+    public function withEndpoints(array $endpoints): self
+    {
+        return new self(
+            enabled: $this->enabled,
+            endpoints: $endpoints,
+            allowedEmbeddedOrigins: $this->allowedEmbeddedOrigins,
+            versionEndpoints: $this->versionEndpoints,
+        );
+    }
+
+    /**
+     * @param list<string> $allowedEmbeddedOrigins
+     */
+    public function withAllowedEmbeddedOrigins(array $allowedEmbeddedOrigins): self
+    {
+        return new self(
+            enabled: $this->enabled,
+            endpoints: $this->endpoints,
+            allowedEmbeddedOrigins: $allowedEmbeddedOrigins,
+            versionEndpoints: $this->versionEndpoints,
+        );
+    }
+
+    /**
+     * @param array<string, array<string, string>> $versionEndpoints
+     */
+    public function withVersionEndpoints(array $versionEndpoints): self
+    {
+        return new self(
+            enabled: $this->enabled,
+            endpoints: $this->endpoints,
+            allowedEmbeddedOrigins: $this->allowedEmbeddedOrigins,
+            versionEndpoints: $versionEndpoints,
+        );
     }
 }

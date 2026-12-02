@@ -205,8 +205,6 @@ Per-request runtime configuration:
 ```php
 use Ucp\Sdk\Config\ProtocolConfig;
 use Ucp\Sdk\Config\RuntimeConfig;
-use Ucp\Sdk\Config\SecurityConfig;
-use Ucp\Sdk\Config\TransportConfig;
 use Ucp\Sdk\Domain\Http\HttpRequest;
 use Ucp\Sdk\Enum\SignaturePolicy;
 use Ucp\Sdk\Enum\Transport;
@@ -224,13 +222,18 @@ final class HostRuntimeConfigResolver implements RuntimeConfigResolverInterface
         $host = parse_url($request->absoluteUri, PHP_URL_HOST) ?: 'localhost';
         $baseUri = 'https://' . $host;
 
-        // toBuilder() keeps the bundle's ucp_sdk configuration for every group not replaced here;
-        // RuntimeConfig::builder($baseUri) would start from the SDK defaults instead.
+        // toBuilder() keeps the bundle's ucp_sdk configuration for every group not replaced here,
+        // and the group withers keep every field not replaced; RuntimeConfig::builder($baseUri)
+        // and `new SecurityConfig(...)` would start from the SDK defaults instead.
         return $this->configured->toBuilder()
             ->withTenantId($host)
             ->withProtocol(new ProtocolConfig($baseUri))
-            ->withSecurity(new SecurityConfig(SignaturePolicy::Strict, allowedProfileHosts: [$host]))
-            ->withTransport(new TransportConfig([Transport::Rest, Transport::A2a, Transport::Embedded], allowedEmbeddedOrigins: ['https://' . $host]))
+            ->withSecurity($this->configured->security
+                ->withSignaturePolicy(SignaturePolicy::Strict)
+                ->withAllowedProfileHosts([$host]))
+            ->withTransport($this->configured->transport
+                ->withEnabled([Transport::Rest, Transport::A2a, Transport::Embedded], [])
+                ->withAllowedEmbeddedOrigins(['https://' . $host]))
             ->build();
     }
 }
