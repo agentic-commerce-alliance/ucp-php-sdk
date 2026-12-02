@@ -109,7 +109,10 @@ into a provider.
   built from `transport.allowed_embedded_origins` (falling back to
   `security.allowed_agent_domains`), and never sends
   `X-Frame-Options`. A request without `Origin` is served; framing is then
-  limited by the CSP header alone.
+  limited by the CSP header alone. Every embedded response, preflight and
+  refusals included, carries `Cache-Control: no-store, private`,
+  `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex, nofollow`, because
+  the URL carries the resource id and `ec_auth` and the page shows buyer data.
 - MCP tool arguments follow the UCP MCP binding in the pinned
   `mcp.openrpc.json` files: `meta` on every tool, `id` where the tool addresses
   a resource, and the body as an object named after the resource (`checkout`,

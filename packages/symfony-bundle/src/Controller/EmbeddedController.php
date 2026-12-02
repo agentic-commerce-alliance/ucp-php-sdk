@@ -22,6 +22,9 @@ use Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge;
  * - Always emits `Content-Security-Policy: frame-ancestors 'self' <allowed origins>` regardless of
  *   whether the browser sent an `Origin` header, and never emits `X-Frame-Options`.
  * - Enforces CORS allowlist when `Origin` is present (`403` for disallowed origins).
+ * - Sends `Cache-Control: no-store, private`, `Referrer-Policy: no-referrer` and
+ *   `X-Robots-Tag: noindex, nofollow` on every response, refusals included: the page URL carries
+ *   the cart or checkout id and the host's `ec_auth` token, and the page shows buyer data.
  * - Resolves self/REST links via {@see PublicRequestUriResolverInterface} (zero `$request->getUri()`).
  */
 final class EmbeddedController
@@ -43,7 +46,7 @@ final class EmbeddedController
         $resolved = ResolvedRequest::resolve($request, $_ucp_version, Transport::Embedded, $this->bridge, $this->configs);
 
         if (! $resolved instanceof ResolvedRequest) {
-            return ResolvedRequest::error($this->restErrors, $resolved);
+            return $this->applyPrivacyHeaders(ResolvedRequest::error($this->restErrors, $resolved));
         }
 
         [$config, $version] = [$resolved->config, $resolved->version];
@@ -131,6 +134,7 @@ final class EmbeddedController
      */
     private function applySecurityHeaders(Response $response, array $allowedOrigins, ?string $verifiedOrigin): Response
     {
+        $this->applyPrivacyHeaders($response);
         $response->headers->remove('X-Frame-Options');
         $response->headers->set('Content-Security-Policy', OriginMatcher::frameAncestorsPolicy($allowedOrigins));
         $response->headers->set('Vary', 'Origin');
@@ -140,6 +144,19 @@ final class EmbeddedController
             $response->headers->set('Access-Control-Allow-Methods', 'GET, OPTIONS');
             $response->headers->set('Access-Control-Allow-Headers', 'Content-Type, Authorization, UCP-Agent, Signature, Signature-Input, Content-Digest');
         }
+
+        return $response;
+    }
+
+    /**
+     * The same headers the permalink specification requires for a URL that identifies a buyer's
+     * session, plus a robots directive so a leaked URL is not indexed.
+     */
+    private function applyPrivacyHeaders(Response $response): Response
+    {
+        $response->headers->set('Cache-Control', 'no-store, private');
+        $response->headers->set('Referrer-Policy', 'no-referrer');
+        $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
 
         return $response;
     }
