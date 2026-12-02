@@ -83,7 +83,9 @@ provision them with `ucp:signing-keys:generate`.
 - A2A and embedded requests must be rejected when the transport is not enabled in
   runtime configuration.
 - `EmbeddedController` answers a non-allowlisted `Origin` with `403`, always sends a
-  `frame-ancestors` CSP, and never sends `X-Frame-Options`.
+  `frame-ancestors` CSP, and never sends `X-Frame-Options`. Every embedded response also
+  sends `Cache-Control: no-store, private`, `Referrer-Policy: no-referrer` and
+  `X-Robots-Tag: noindex, nofollow`.
 - Generic MCP profile metadata may live here. The bundle serves no MCP endpoint;
   platform-specific MCP proxies, tools, and platform API wiring belong in downstream
   integrations.

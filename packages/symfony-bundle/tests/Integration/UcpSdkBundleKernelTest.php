@@ -587,6 +587,37 @@ final class UcpSdkBundleKernelTest extends TestCase
         self::assertSame(403, $denied->getStatusCode());
     }
 
+    /**
+     * @return iterable<string, array{0: string, 1: string, 2: ?string, 3: int, 4?: array<string, mixed>}>
+     */
+    public static function everyEmbeddedResponse(): iterable
+    {
+        yield 'primary page' => ['GET', 'https://shop.example/ucp/embedded/checkout/chk_1?ec_auth=secret', null, 200];
+        yield 'versioned page' => ['GET', 'https://shop.example/ucp/2026-04-08/embedded/cart/cart-1?ec_auth=secret', 'https://host.example', 200];
+        yield 'preflight' => ['OPTIONS', 'https://shop.example/ucp/embedded/checkout/chk_1', 'https://host.example', 204];
+        yield 'versioned preflight' => ['OPTIONS', 'https://shop.example/ucp/2026-04-08/embedded/checkout/chk_1', 'https://host.example', 204];
+        yield 'origin not allowed' => ['GET', 'https://shop.example/ucp/embedded/cart/cart-1', 'https://evil.example', 403];
+        yield 'version not served' => ['GET', 'https://shop.example/ucp/2026-04-08/embedded/cart/cart-1', null, 404, ['enabled_versions' => ['2026-08-25']]];
+        yield 'resolver refusal' => ['GET', 'https://shop.example/ucp/embedded/cart/cart-1', null, 404, ['refusing_resolver' => true]];
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    #[Test]
+    #[DataProvider('everyEmbeddedResponse')]
+    public function everyEmbeddedResponseKeepsItsUrlAndBodyPrivate(string $method, string $uri, ?string $origin, int $status, array $options = []): void
+    {
+        $kernel = $this->bootKernel($options);
+
+        $response = $kernel->handle(Request::create($uri, $method, server: $origin === null ? [] : ['HTTP_ORIGIN' => $origin]));
+
+        self::assertSame($status, $response->getStatusCode(), (string) $response->getContent());
+        self::assertSame('no-store, private', $response->headers->get('Cache-Control'));
+        self::assertSame('no-referrer', $response->headers->get('Referrer-Policy'));
+        self::assertSame('noindex, nofollow', $response->headers->get('X-Robots-Tag'));
+    }
+
     #[Test]
     public function oauthPkceFlowAndPermalinkRedirectWork(): void
     {
