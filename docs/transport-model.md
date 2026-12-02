@@ -12,6 +12,7 @@ runtime.
 - MCP is metadata-only in the shared SDK and requires an explicit `mcp` transport endpoint supplied by the adopter.
 - REST remains the default enabled transport. A2A and embedded routes must return not found unless the transport is explicitly enabled in bundle config.
 - Embedded responses must only allow configured agent origins, or the configured embedded origins when a host keeps its embedding hosts apart from its agent domains.
+- Every embedded response carries `Content-Security-Policy: frame-ancestors 'self' <origins>`. The origins are `TransportConfig::$embeddedFrameAncestors` (`transport.embedded_frame_ancestors`) when set, else the origins the CORS check allows. Set it when the host that frames the checkout is not a site that reads the pages through CORS; the CORS check never consults it.
 - Every embedded response, on the primary `/ucp/embedded/...` and the versioned `/ucp/<version>/embedded/...` routes, preflight and refusals included, sends `Cache-Control: no-store, private`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex, nofollow`. The page URL carries the cart or checkout id and the host's `ec_auth` token, and the page shows buyer data; these are the headers the permalink specification requires for the same reason, plus a robots directive.
 
 ## MCP Runtime Boundary

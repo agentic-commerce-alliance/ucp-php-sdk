@@ -19,8 +19,9 @@ use Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge;
 
 /**
  * Spec-compliant Embedded Checkout / Cart / Payment-Action controller (#263, #275):
- * - Always emits `Content-Security-Policy: frame-ancestors 'self' <allowed origins>` regardless of
- *   whether the browser sent an `Origin` header, and never emits `X-Frame-Options`.
+ * - Always emits `Content-Security-Policy: frame-ancestors 'self' <frame ancestors>` regardless of
+ *   whether the browser sent an `Origin` header, and never emits `X-Frame-Options`. The frame
+ *   ancestors are `transport.embedded_frame_ancestors`, else the allowed origins below.
  * - Enforces CORS allowlist when `Origin` is present (`403` for disallowed origins).
  * - Sends `Cache-Control: no-store, private`, `Referrer-Policy: no-referrer` and
  *   `X-Robots-Tag: noindex, nofollow` on every response, refusals included: the page URL carries
@@ -52,11 +53,12 @@ final class EmbeddedController
         [$config, $version] = [$resolved->config, $resolved->version];
 
         $allowedOrigins = $this->allowedOrigins($config);
+        $frameAncestors = $config->transport->embeddedFrameAncestors !== [] ? $config->transport->embeddedFrameAncestors : $allowedOrigins;
         $origin = $request->headers->get('Origin');
         $verifiedOrigin = $origin !== null && trim($origin) !== '' ? trim($origin) : null;
 
         if ($verifiedOrigin !== null && ! OriginMatcher::matches($origin, $allowedOrigins)) {
-            return $this->applySecurityHeaders($this->originDenied(), $allowedOrigins, null);
+            return $this->applySecurityHeaders($this->originDenied(), $frameAncestors, null);
         }
 
         $response = strtoupper($request->getMethod()) === 'OPTIONS'
@@ -81,7 +83,7 @@ final class EmbeddedController
                 ['Content-Type' => 'application/json'],
             );
 
-        return $this->applySecurityHeaders($response, $allowedOrigins, $verifiedOrigin);
+        return $this->applySecurityHeaders($response, $frameAncestors, $verifiedOrigin);
     }
 
     private function originDenied(): Response
@@ -130,13 +132,13 @@ final class EmbeddedController
     }
 
     /**
-     * @param list<string> $allowedOrigins
+     * @param list<string> $frameAncestors
      */
-    private function applySecurityHeaders(Response $response, array $allowedOrigins, ?string $verifiedOrigin): Response
+    private function applySecurityHeaders(Response $response, array $frameAncestors, ?string $verifiedOrigin): Response
     {
         $this->applyPrivacyHeaders($response);
         $response->headers->remove('X-Frame-Options');
-        $response->headers->set('Content-Security-Policy', OriginMatcher::frameAncestorsPolicy($allowedOrigins));
+        $response->headers->set('Content-Security-Policy', OriginMatcher::frameAncestorsPolicy($frameAncestors));
         $response->headers->set('Vary', 'Origin');
 
         if ($verifiedOrigin !== null) {

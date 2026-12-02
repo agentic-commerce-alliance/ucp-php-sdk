@@ -106,8 +106,9 @@ into a provider.
 - Embedded responses must enforce configured allowed origins and frame ancestor
   policy. `EmbeddedController` answers a non-allowlisted `Origin` with `403
   origin_not_allowed`, always sends `Content-Security-Policy: frame-ancestors`
-  built from `transport.allowed_embedded_origins` (falling back to
-  `security.allowed_agent_domains`), and never sends
+  built from `transport.embedded_frame_ancestors` (falling back to
+  `transport.allowed_embedded_origins`, then `security.allowed_agent_domains`;
+  the CORS check uses only the last two), and never sends
   `X-Frame-Options`. A request without `Origin` is served; framing is then
   limited by the CSP header alone. Every embedded response, preflight and
   refusals included, carries `Cache-Control: no-store, private`,
