@@ -152,11 +152,11 @@ class Ucp\Sdk\Domain\Cart\Cart
   - __construct(string $id, array $lineItems, string $currency, array $totals, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Common\Attribution $attribution = null, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?Ucp\Sdk\Domain\Cart\Discounts $discounts = null, ?Ucp\Sdk\Domain\Common\Actions $actions = null, array $messages = [], array $links = [], array $policies = [], ?string $continueUrl = null, ?DateTimeImmutable $expiresAt = null)
   - withDiscounts(Ucp\Sdk\Domain\Cart\Discounts $discounts): self
 class Ucp\Sdk\Domain\Cart\CartCreateCommand
-  - __construct(array $lineItems, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Common\Attribution $attribution = null, array $discountCodes = [])
+  - __construct(array $lineItems, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Common\Attribution $attribution = null, ?array $discountCodes = null)
 class Ucp\Sdk\Domain\Cart\CartReference
   - __construct(string $id)
 class Ucp\Sdk\Domain\Cart\CartUpdateCommand
-  - __construct(?string $bodyId, array $lineItems, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Common\Attribution $attribution = null, array $discountCodes = [])
+  - __construct(?string $bodyId, array $lineItems, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Common\Attribution $attribution = null, ?array $discountCodes = null)
 class Ucp\Sdk\Domain\Cart\DiscountAllocation
   - __construct(string $path, int $amount)
 class Ucp\Sdk\Domain\Cart\Discounts

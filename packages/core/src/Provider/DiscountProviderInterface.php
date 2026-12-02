@@ -11,7 +11,9 @@ use Ucp\Sdk\Kernel\RequestContext;
 /**
  * Resolves the discount codes a platform submitted into the discounts applied to a cart. The
  * discount capability adds a field to the cart; it has no operation of its own, so this runs
- * inside `create_cart` and `update_cart` when the capability is negotiated and codes were sent.
+ * inside `create_cart` and `update_cart` when the capability is negotiated and the request carried
+ * `discounts.codes`. An empty list is the buyer clearing the codes; a request without `codes` keeps
+ * the cart's codes and does not reach this provider.
  */
 interface DiscountProviderInterface
 {

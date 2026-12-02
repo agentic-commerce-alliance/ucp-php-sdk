@@ -67,7 +67,9 @@ abstract class AbstractCartCodec implements WireEncoderInterface, WireDecoderInt
             'context' => $context === null ? null : $this->common->decodeContext($context, '/context'),
             'signals' => $signals === null ? null : $this->common->decodeSignals($signals),
             'attribution' => $attribution === null ? null : $this->common->decodeAttribution($attribution, '/attribution'),
-            'discountCodes' => $discounts === null ? [] : WireInput::stringList($discounts, 'codes', '/discounts'),
+            // An omitted `codes` keeps the cart's codes and `[]` clears them (discount.json), so the
+            // two must not decode alike.
+            'discountCodes' => $discounts === null || ! array_key_exists('codes', $discounts) ? null : WireInput::stringList($discounts, 'codes', '/discounts'),
         ];
 
         if ($operation->name === 'create_cart') {

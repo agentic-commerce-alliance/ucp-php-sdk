@@ -314,7 +314,7 @@ For an MCP endpoint built on the kernel, see
 
 | 0.0.10 | 1.0.0 |
 |---|---|
-| `Model\Cart\CartCreateRequest`, `CartUpdateRequest` | `Domain\Cart\CartCreateCommand`, `CartUpdateCommand` |
+| `Model\Cart\CartCreateRequest`, `CartUpdateRequest` | `Domain\Cart\CartCreateCommand`, `CartUpdateCommand`. `$discountCodes` is `null` when the request carried no `discounts.codes`, which keeps the cart's codes, and `[]` when it cleared them |
 | `Model\Cart\Cart` | `Domain\Cart\Cart` |
 | `CatalogSearchRequest`, `CatalogSearchResponse` | `Domain\Catalog\CatalogSearchQuery`, `CatalogSearchResult` |
 | `CatalogLookupRequest`, `CatalogLookupResponse` | `Domain\Catalog\CatalogLookupQuery`, `CatalogLookupResult` |

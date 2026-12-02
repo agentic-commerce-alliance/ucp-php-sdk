@@ -181,6 +181,41 @@ final class CatalogCartDecodeTest extends TestCase
     }
 
     #[Test]
+    public function anUpdateWithoutDiscountsCarriesNoCodesSoTheCartKeepsItsOwn(): void
+    {
+        $command = (new CartCodec0825())->decode($this->operation('update_cart'), [
+            'line_items' => [['item' => ['id' => 'sku'], 'quantity' => 1]],
+        ]);
+
+        self::assertInstanceOf(\Ucp\Sdk\Domain\Cart\CartUpdateCommand::class, $command);
+        self::assertNull($command->discountCodes);
+    }
+
+    #[Test]
+    public function discountsWithoutCodesCarryNoCodesEither(): void
+    {
+        $command = (new CartCodec0825())->decode($this->operation('update_cart'), [
+            'line_items' => [['item' => ['id' => 'sku'], 'quantity' => 1]],
+            'discounts' => [],
+        ]);
+
+        self::assertInstanceOf(\Ucp\Sdk\Domain\Cart\CartUpdateCommand::class, $command);
+        self::assertNull($command->discountCodes);
+    }
+
+    #[Test]
+    public function anEmptyCodeListIsKeptBecauseItClearsTheCodes(): void
+    {
+        $command = (new CartCodec0408())->decode($this->operation('update_cart'), [
+            'line_items' => [['item' => ['id' => 'sku'], 'quantity' => 1]],
+            'discounts' => ['codes' => []],
+        ]);
+
+        self::assertInstanceOf(\Ucp\Sdk\Domain\Cart\CartUpdateCommand::class, $command);
+        self::assertSame([], $command->discountCodes);
+    }
+
+    #[Test]
     public function aCreateRequestOfTheOlderVersionIgnoresTheQuantityUnit(): void
     {
         $command = (new CartCodec0408())->decode($this->operation('create_cart'), [

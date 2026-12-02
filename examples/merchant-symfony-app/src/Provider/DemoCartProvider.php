@@ -39,7 +39,7 @@ final class DemoCartProvider implements CartProviderInterface
     {
         $baseUri = $context->config->protocol->baseUri;
         $id = $this->store->nextId('cart');
-        $record = $this->buildRecord($id, $command->lineItems, $command->discountCodes, $command->buyer, $command->context, $command->signals, $command->attribution, $baseUri);
+        $record = $this->buildRecord($id, $command->lineItems, $command->discountCodes ?? [], $command->buyer, $command->context, $command->signals, $command->attribution, $baseUri);
 
         $this->store->transaction(static function (array &$state) use ($id, $record): void {
             $state['carts'][$id] = $record;
@@ -68,7 +68,9 @@ final class DemoCartProvider implements CartProviderInterface
                 throw ResourceNotFoundException::forResource('cart', $id);
             }
 
-            $updated = $this->buildRecord($id, $command->lineItems, $command->discountCodes, $command->buyer, $command->context, $command->signals, $command->attribution, $baseUri);
+            // A request without `discounts.codes` keeps the codes the cart already holds.
+            $codes = $command->discountCodes ?? (is_array($state['carts'][$id]['discount_codes'] ?? null) ? array_values(array_filter($state['carts'][$id]['discount_codes'], 'is_string')) : []);
+            $updated = $this->buildRecord($id, $command->lineItems, $codes, $command->buyer, $command->context, $command->signals, $command->attribution, $baseUri);
             $state['carts'][$id] = $updated;
 
             return $updated;

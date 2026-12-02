@@ -222,6 +222,18 @@ final class CatalogCartModulesTest extends TestCase
     }
 
     #[Test]
+    public function anEmptyCodeListReachesTheDiscountProviderBecauseItClearsTheCodes(): void
+    {
+        $cleared = new Discounts();
+        $this->carts->method('update')->willReturn($this->cart);
+        $this->discounts->expects(self::once())->method('apply')->with($this->cart, [])->willReturn($cleared);
+
+        $result = (new CartModule($this->carts, $this->discounts))->execute(new OperationCall('update_cart', [], 'c1'), new CartUpdateCommand('c1', self::lines(), discountCodes: []), $this->context());
+
+        self::assertSame($cleared, $result->discounts);
+    }
+
+    #[Test]
     public function noDiscountLookupHappensWithoutCodesOrWithoutAProviderOrWhenTheCapabilityIsOff(): void
     {
         $this->carts->method('create')->willReturn($this->cart);
