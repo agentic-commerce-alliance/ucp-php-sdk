@@ -9,6 +9,7 @@ use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
 use Ucp\Sdk\Enum\UcpResponseStatus;
 use Ucp\Sdk\Error\ProtocolError;
+use Ucp\Sdk\Internal\ErrorMessages;
 use Ucp\Sdk\Kernel\Operation\OperationDefinition;
 use Ucp\Sdk\Protocol\ProtocolPackInterface;
 
@@ -76,18 +77,24 @@ final class ResponseEnvelopeAssembler
             $ucp['capabilities'] = $this->capabilities($pack, $capability);
         }
 
-        $message = [
-            'type' => 'error',
-            'code' => $error->descriptor->ucpCode,
-            'content' => $error->content,
-            'severity' => $error->descriptor->severity->value,
-        ];
+        if ($error->messages !== []) {
+            $messages = ErrorMessages::fromMessages($error);
+        } else {
+            $message = [
+                'type' => 'error',
+                'code' => $error->descriptor->ucpCode,
+                'content' => $error->content,
+                'severity' => $error->descriptor->severity->value,
+            ];
 
-        if ($error->path !== null) {
-            $message['path'] = $error->path;
+            if ($error->path !== null) {
+                $message['path'] = $error->path;
+            }
+
+            $messages = [$message];
         }
 
-        $envelope = ['ucp' => $ucp, 'messages' => [$message]];
+        $envelope = ['ucp' => $ucp, 'messages' => $messages];
 
         if ($error->continueUrl !== null) {
             $envelope['continue_url'] = $error->continueUrl;

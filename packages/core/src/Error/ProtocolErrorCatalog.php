@@ -67,7 +67,7 @@ final class ProtocolErrorCatalog
         if ($failure instanceof BusinessOutcomeException) {
             $descriptor = self::business($failure->errorCode, $failure->severity);
 
-            return new ProtocolError($descriptor, $failure->getMessage(), $failure->continueUrl, $failure->path);
+            return new ProtocolError($descriptor, $failure->getMessage(), $failure->continueUrl, $failure->path, [], $failure->messages());
         }
 
         if ($failure instanceof UcpProtocolException) {
