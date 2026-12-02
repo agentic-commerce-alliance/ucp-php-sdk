@@ -17,6 +17,7 @@
 - `ucp-php-sdk/symfony-bundle` requires `ucp-php-sdk/core: ^1.0` instead of `>=0.0.10 <0.1.0`. Upgrade both packages together.
 - The bundle registers `CheckoutSplitPaymentsExtension` by default: completing a checkout with more than one payment instrument is refused with `invalid_request` unless `dev.ucp.common.payment.split_payments` was negotiated. Define a service with the class id to pass a `SplitPaymentConfig`.
 - `Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge::toSdkRequest()` is an instance method of the new `SymfonyHttpBridge` service; inject the service instead of calling it statically. `toSymfonyResponse()` stays static. The bundle controllers take the bridge as a constructor argument, which only affects code that constructed them by hand.
+- `CartCreateCommand::$discountCodes` and `CartUpdateCommand::$discountCodes` are `?list<string>` and default to `null`. `null` means the request carried no `discounts.codes`, so the cart keeps the codes it holds; `[]` means the buyer cleared them, as the discount schema separates the two ("Replaces previously submitted codes. Send empty array to clear."). Before, both decoded to `[]`, so a provider could not tell an update that left the codes alone from one that removed them. `CartModule` now passes an empty list to `DiscountProviderInterface::apply()` too, and skips the provider only when no codes were sent. A cart provider that reads the codes handles `null`, for example with `$command->discountCodes ?? $storedCodes`.
 
 ### Added
 

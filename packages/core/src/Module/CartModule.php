@@ -118,7 +118,7 @@ final class CartModule implements CapabilityModuleInterface
      */
     private function withDiscounts(Cart $cart, object|array $command, RequestContext $context): Cart
     {
-        if ($this->discounts === null || ! ($command instanceof CartCreateCommand || $command instanceof CartUpdateCommand) || $command->discountCodes === []) {
+        if ($this->discounts === null || ! ($command instanceof CartCreateCommand || $command instanceof CartUpdateCommand) || $command->discountCodes === null) {
             return $cart;
         }
 

@@ -161,6 +161,61 @@ final class CatalogCartGoldenTest extends TestCase
         self::assertFalse(WireJson::has($body, 'selected'));
     }
 
+    /**
+     * The expected members are the `applied_discount` and `allocation` properties of the pinned
+     * `shopping/discount.json`, spelled out rather than read back from the encoder.
+     */
+    #[Test]
+    #[DataProvider('versions')]
+    public function anAppliedDiscountCarriesEveryMemberTheDiscountSchemaDefines(UcpProtocolVersion $version): void
+    {
+        $operation = $this->cartOperation('get_cart');
+        $discounts = new Discounts(['VIP'], [
+            new AppliedDiscount('VIP', 300, 'VIP', true, 'each', 2, true, 'loyalty_member', [new DiscountAllocation('$.line_items[0]', 300)]),
+        ]);
+        $cart = new Cart('cart_1', [new LineItem('li_1', new Item('sku_1', 'Mug', 1500), 1, [new Total('subtotal', 1500)])], 'EUR', [new Total('subtotal', 1500), new Total('total', 1200)], discounts: $discounts);
+
+        $encoded = $this->encoder($version, $operation)->encode($operation, $cart);
+
+        self::assertSame([], PinnedSchema::violations($version->value, 'shopping/cart.json', $this->wire($version, $operation, $cart, 'dev.ucp.shopping.cart')));
+        self::assertSame([
+            'codes' => ['VIP'],
+            'applied' => [[
+                'code' => 'VIP',
+                'title' => 'VIP',
+                'amount' => 300,
+                'automatic' => true,
+                'method' => 'each',
+                'priority' => 2,
+                'provisional' => true,
+                'eligibility' => 'loyalty_member',
+                'allocations' => [['path' => '$.line_items[0]', 'amount' => 300]],
+            ]],
+        ], $encoded['discounts']);
+    }
+
+    #[Test]
+    public function anAppliedDiscountOmitsTheMembersItDoesNotSet(): void
+    {
+        $operation = $this->cartOperation('get_cart');
+        $cart = new Cart('cart_1', [], 'EUR', [new Total('total', 0)], discounts: new Discounts([], [new AppliedDiscount('Welcome', 100)]));
+
+        $encoded = $this->encoder(UcpProtocolVersion::V20260825, $operation)->encode($operation, $cart);
+
+        self::assertSame(['applied' => [['title' => 'Welcome', 'amount' => 100]]], $encoded['discounts']);
+    }
+
+    #[Test]
+    public function discountsWithoutCodesOrAppliedDiscountsEncodeAsAnEmptyObject(): void
+    {
+        $operation = $this->cartOperation('get_cart');
+        $cart = new Cart('cart_1', [], 'EUR', [new Total('total', 0)], discounts: new Discounts());
+
+        $encoded = $this->encoder(UcpProtocolVersion::V20260825, $operation)->encode($operation, $cart);
+
+        self::assertSame('{}', json_encode($encoded['discounts'], \JSON_THROW_ON_ERROR));
+    }
+
     #[Test]
     public function theTwoVersionsDifferInWhatTheyCarry(): void
     {

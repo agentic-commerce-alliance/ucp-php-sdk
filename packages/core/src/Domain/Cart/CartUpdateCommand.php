@@ -19,7 +19,9 @@ final class CartUpdateCommand
 {
     /**
      * @param list<LineItem> $lineItems
-     * @param list<string> $discountCodes
+     * @param list<string>|null $discountCodes `discounts.codes` as sent. `null` when the request
+     *                                         carried none, which keeps the codes already on the
+     *                                         cart; an empty list clears them.
      */
     public function __construct(
         public readonly ?string $bodyId,
@@ -28,7 +30,7 @@ final class CartUpdateCommand
         public readonly ?Context $context = null,
         public readonly ?Signals $signals = null,
         public readonly ?Attribution $attribution = null,
-        public readonly array $discountCodes = [],
+        public readonly ?array $discountCodes = null,
     ) {
         if ($lineItems === []) {
             throw new \InvalidArgumentException('A cart needs at least one line item.');

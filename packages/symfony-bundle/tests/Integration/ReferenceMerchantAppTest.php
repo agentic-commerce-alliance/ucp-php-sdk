@@ -241,6 +241,25 @@ final class ReferenceMerchantAppTest extends TestCase
             self::assertIsArray($cart['discounts']);
             self::assertNotEmpty($cart['messages']);
 
+            // An update without `discounts.codes` keeps the cart's codes; `codes: []` clears them.
+            $kept = $this->jsonRequest($kernel, 'PUT', 'https://merchant.ucp.test/ucp/v1/carts/' . $cartId, 200, [
+                'line_items' => [['item' => ['id' => 'sku-jacket-m'], 'quantity' => 2]],
+            ]);
+            self::assertIsArray($kept['discounts']);
+            self::assertSame(['SAVE10', 'BOGUS'], $kept['discounts']['codes']);
+
+            $cleared = $this->jsonRequest($kernel, 'PUT', 'https://merchant.ucp.test/ucp/v1/carts/' . $cartId, 200, [
+                'line_items' => [['item' => ['id' => 'sku-jacket-m'], 'quantity' => 1]],
+                'discounts' => ['codes' => []],
+            ]);
+            self::assertSame([], $cleared['discounts'] ?? []);
+
+            $cart = $this->jsonRequest($kernel, 'PUT', 'https://merchant.ucp.test/ucp/v1/carts/' . $cartId, 200, [
+                'line_items' => [['item' => ['id' => 'sku-jacket-m'], 'quantity' => 1]],
+                'discounts' => ['codes' => ['SAVE10', 'BOGUS']],
+            ]);
+            self::assertIsArray($cart['discounts']);
+
             $missingCart = $this->jsonRequest($kernel, 'GET', 'https://merchant.ucp.test/ucp/v1/carts/does-not-exist', 200);
             self::assertIsArray($missingCart['ucp']);
             self::assertSame('error', $missingCart['ucp']['status']);
