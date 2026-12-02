@@ -33,10 +33,10 @@ final class DiscoveryController
 
     public function profile(Request $request, ?string $_ucp_version = null): Response
     {
-        $resolved = ResolvedRequest::resolve($request, $_ucp_version, null, $this->bridge, $this->configs, $this->restErrors);
+        $resolved = ResolvedRequest::resolve($request, $_ucp_version, null, $this->bridge, $this->configs);
 
-        if ($resolved instanceof Response) {
-            return $resolved;
+        if (! $resolved instanceof ResolvedRequest) {
+            return ResolvedRequest::error($this->restErrors, $resolved);
         }
 
         [$config, $version] = [$resolved->config, $resolved->version];

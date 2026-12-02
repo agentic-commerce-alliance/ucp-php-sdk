@@ -36,10 +36,10 @@ final class PermalinkController
             return $this->notFound();
         }
 
-        $resolved = ResolvedRequest::resolve($request, $_ucp_version, null, $this->bridge, $this->configs, $this->restErrors);
+        $resolved = ResolvedRequest::resolve($request, $_ucp_version, null, $this->bridge, $this->configs);
 
-        if ($resolved instanceof Response) {
-            return $resolved;
+        if (! $resolved instanceof ResolvedRequest) {
+            return ResolvedRequest::error($this->restErrors, $resolved);
         }
 
         $context = new RequestContext(Transport::Rest, $resolved->http, $resolved->config, bin2hex(random_bytes(8)), $resolved->version, $this->packs->get($resolved->version));

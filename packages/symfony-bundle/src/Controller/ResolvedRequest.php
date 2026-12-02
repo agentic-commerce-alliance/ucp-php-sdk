@@ -40,21 +40,23 @@ final class ResolvedRequest
 
     /**
      * @param Transport|null $transport a transport the endpoint belongs to, which the configuration must enable
+     *
+     * @return self|\Throwable the resolved request, or the refusal for the caller to render with {@see self::error()}
      */
-    public static function resolve(Request $request, ?string $routeVersion, ?Transport $transport, SymfonyHttpBridge $bridge, RuntimeConfigResolverInterface $configs, RestErrorRenderer $errors): self|Response
+    public static function resolve(Request $request, ?string $routeVersion, ?Transport $transport, SymfonyHttpBridge $bridge, RuntimeConfigResolverInterface $configs): self|\Throwable
     {
         $http = $bridge->toSdkRequest($request, false);
 
         try {
             $config = $configs->resolve($http);
         } catch (UcpErrorCodeProviderInterface $refusal) {
-            return self::error($errors, $refusal);
+            return $refusal;
         }
 
         $version = $routeVersion !== null ? UcpProtocolVersion::tryFrom($routeVersion) : $config->protocol->primaryVersion;
 
         if ($version === null || ! $config->protocol->serves($version) || ($transport !== null && ! $config->transport->isEnabled($transport))) {
-            return self::error($errors, new UcpProtocolException(ProtocolErrorCode::EndpointNotFound));
+            return new UcpProtocolException(ProtocolErrorCode::EndpointNotFound);
         }
 
         return new self($http, $config, $version);
