@@ -64,4 +64,28 @@ final class Product
 
         $this->listPriceRange = $listPrices === [] ? null : PriceRange::fromPrices($listPrices);
     }
+
+    /**
+     * The same product carrying other variants. `$priceRange` and `$listPriceRange` are computed
+     * again from them, and an empty list is refused as it is by the constructor.
+     *
+     * @param list<ProductVariant> $variants
+     */
+    public function withVariants(array $variants): self
+    {
+        return new self(
+            $this->id,
+            $this->title,
+            $this->description,
+            $variants,
+            $this->handle,
+            $this->url,
+            $this->categories,
+            $this->media,
+            $this->options,
+            $this->rating,
+            $this->tags,
+            $this->metadata,
+        );
+    }
 }
