@@ -66,6 +66,10 @@ One-time setup:
 Ongoing:
 
 - A push to `main` keeps the mirrors in sync.
+- A push to `v1` updates the mirrors' `v1` branch, which Packagist serves as
+  `dev-v1`. A consumer can require the 1.0 line before it is tagged with an
+  inline alias, `"ucp-php-sdk/core": "dev-v1 as 1.0.0"`, because the bundle
+  requires `ucp-php-sdk/core ^1.0`.
 - A pushed release tag (below) is propagated to both mirrors; Packagist
   publishes the matching version.
 
