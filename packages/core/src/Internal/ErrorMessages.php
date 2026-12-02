@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Internal;
 
+use Ucp\Sdk\Domain\Common\Message;
 use Ucp\Sdk\Error\ProtocolError;
 
 /**
@@ -36,5 +37,35 @@ final class ErrorMessages
         }
 
         return $messages;
+    }
+
+    /**
+     * A business outcome's own error messages, in order, as `common/types/message_error.json` entries.
+     *
+     * @return list<array<string, string>>
+     */
+    public static function fromMessages(ProtocolError $error): array
+    {
+        /** @var list<array<string, string>> $entries */
+        $entries = array_map(static function (Message $message) use ($error): array {
+            $entry = [
+                'type' => 'error',
+                'code' => $message->code,
+                'content' => $message->content,
+                'severity' => ($message->severity ?? $error->descriptor->severity)->value,
+            ];
+
+            if ($message->path !== null) {
+                $entry['path'] = $message->path;
+            }
+
+            if ($message->contentType !== 'plain') {
+                $entry['content_type'] = $message->contentType;
+            }
+
+            return $entry;
+        }, $error->messages);
+
+        return $entries;
     }
 }

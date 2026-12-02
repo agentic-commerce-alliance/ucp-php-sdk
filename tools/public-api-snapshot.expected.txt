@@ -470,7 +470,9 @@ enum Ucp\Sdk\Enum\VersionNegotiationOutcome
   - static tryFrom(string|int $value): ?static
 class Ucp\Sdk\Error\BusinessOutcomeException
   - __construct(string $errorCode, string $content, Ucp\Sdk\Error\MessageSeverity $severity = Ucp\Sdk\Error\MessageSeverity::Unrecoverable, ?string $path = null, ?string $continueUrl = null)
+  - messages(): array
   - ucpErrorCode(): string
+  - static withMessages(array $messages, ?string $continueUrl = null): self
 class Ucp\Sdk\Error\JsonRpcErrorRenderer
   - render(Ucp\Sdk\Error\ProtocolError $error, string|int|?null $id = null): Ucp\Sdk\Domain\Http\HttpResponse
   - renderBusinessOutcome(array $envelope, string|int|?null $id = null): Ucp\Sdk\Domain\Http\HttpResponse
@@ -479,7 +481,7 @@ enum Ucp\Sdk\Error\MessageSeverity
   - static from(string|int $value): static
   - static tryFrom(string|int $value): ?static
 class Ucp\Sdk\Error\ProtocolError
-  - __construct(Ucp\Sdk\Error\ProtocolErrorDescriptor $descriptor, string $content, ?string $continueUrl = null, ?string $path = null, array $details = [])
+  - __construct(Ucp\Sdk\Error\ProtocolErrorDescriptor $descriptor, string $content, ?string $continueUrl = null, ?string $path = null, array $details = [], array $messages = [])
 class Ucp\Sdk\Error\ProtocolErrorCatalog
   - static business(string $code, Ucp\Sdk\Error\MessageSeverity $severity = Ucp\Sdk\Error\MessageSeverity::Unrecoverable): Ucp\Sdk\Error\ProtocolErrorDescriptor
   - static forCode(Ucp\Sdk\Error\ProtocolErrorCode|string $code): Ucp\Sdk\Error\ProtocolErrorDescriptor

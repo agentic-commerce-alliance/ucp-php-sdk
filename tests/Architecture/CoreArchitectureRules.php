@@ -116,13 +116,17 @@ final class CoreArchitectureRules
     {
         return PHPat::rule()
             ->classes(Selector::inNamespace('Ucp\Sdk\Error'))
-            ->excluding(self::errorRenderers())
+            ->excluding(
+                self::errorRenderers(),
+                Selector::classname('Ucp\Sdk\Error\BusinessOutcomeException'),
+                Selector::classname('Ucp\Sdk\Error\ProtocolError'),
+            )
             ->shouldNotDependOn()
             ->classes(
                 Selector::inNamespace('Ucp\Sdk\Domain'),
                 Selector::inNamespace('Ucp\Sdk\Internal'),
             )
-            ->because('Only the error renderers may reach Domain or Internal.');
+            ->because('Only the error renderers may reach Domain or Internal, and BusinessOutcomeException and ProtocolError carry Domain\Common\Message (AR8).');
     }
 
     public function testErrorRenderersUseOnlyTheirKnownHelpers(): Rule
