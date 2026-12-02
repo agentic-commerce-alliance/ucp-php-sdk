@@ -40,22 +40,14 @@ final class StaticRuntimeConfigResolver implements RuntimeConfigResolverInterfac
 
         $p = $this->config->protocol;
 
-        return new RuntimeConfig(
-            new ProtocolConfig(
+        return $this->config->toBuilder()
+            ->withProtocol(new ProtocolConfig(
                 $baseUri,
                 $p->primaryVersion,
                 $p->enabledVersions,
                 $p->enabledCapabilities,
                 $p->externalSupportedVersions,
-            ),
-            $this->config->security,
-            $this->config->transport,
-            $this->config->discovery,
-            $this->config->idempotency,
-            $this->config->webhooks,
-            $this->config->signingKeys,
-            $this->config->oauth,
-            $this->config->tenantId,
-        );
+            ))
+            ->build();
     }
 }

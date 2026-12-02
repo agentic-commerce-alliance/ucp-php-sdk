@@ -40,6 +40,25 @@ final class RuntimeConfigBuilder
         );
     }
 
+    /**
+     * Starts from every group of an existing config, so a per-request resolver can override the
+     * parts it owns and keep the rest of the host's configuration.
+     */
+    public static function from(RuntimeConfig $config): self
+    {
+        return new self(
+            $config->protocol,
+            $config->security,
+            $config->transport,
+            $config->discovery,
+            $config->idempotency,
+            $config->webhooks,
+            $config->signingKeys,
+            $config->oauth,
+            $config->tenantId,
+        );
+    }
+
     public function withProtocol(ProtocolConfig $protocol): self
     {
         return new self($protocol, $this->security, $this->transport, $this->discovery, $this->idempotency, $this->webhooks, $this->signingKeys, $this->oauth, $this->tenantId);

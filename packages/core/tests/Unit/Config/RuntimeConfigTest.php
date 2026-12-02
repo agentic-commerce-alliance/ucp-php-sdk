@@ -107,6 +107,39 @@ final class RuntimeConfigTest extends TestCase
     }
 
     #[Test]
+    public function itDerivesATenantConfigFromAConfiguredOneWithoutResettingTheOtherGroups(): void
+    {
+        $configured = new RuntimeConfig(
+            new ProtocolConfig('https://shop.example'),
+            new SecurityConfig(responseSigningEnabled: true, signatureMaxLifetimeSeconds: 120),
+            new TransportConfig([Transport::Rest, Transport::A2a]),
+            new DiscoveryConfig(profileCacheMaxAge: 120),
+            new \Ucp\Sdk\Config\IdempotencyConfig(required: true),
+            new \Ucp\Sdk\Config\WebhookConfig(timeoutSeconds: 3),
+            new \Ucp\Sdk\Config\SigningKeyConfig(defaultKid: 'rotated'),
+            new \Ucp\Sdk\Config\OAuthConfig(issuer: 'https://auth.shop.example'),
+            'installation',
+        );
+
+        $tenant = $configured->toBuilder()
+            ->withTenantId('sales-channel-de')
+            ->withProtocol(new ProtocolConfig('https://shop.example/de'))
+            ->build();
+
+        self::assertSame('sales-channel-de', $tenant->tenantId);
+        self::assertSame('https://shop.example/de', $tenant->protocol->baseUri);
+        self::assertSame($configured->security, $tenant->security);
+        self::assertSame($configured->transport, $tenant->transport);
+        self::assertSame($configured->discovery, $tenant->discovery);
+        self::assertSame($configured->idempotency, $tenant->idempotency);
+        self::assertSame($configured->webhooks, $tenant->webhooks);
+        self::assertSame($configured->signingKeys, $tenant->signingKeys);
+        self::assertSame($configured->oauth, $tenant->oauth);
+        self::assertSame('installation', $configured->tenantId);
+        self::assertSame('https://shop.example', $configured->protocol->baseUri);
+    }
+
+    #[Test]
     public function itRefusesABlankTenantId(): void
     {
         $this->expectException(\InvalidArgumentException::class);

@@ -46,9 +46,11 @@ class Ucp\Sdk\Config\RuntimeConfig
    'issuer' => NULL,
 )), ?string $tenantId = null)
   - static builder(string $baseUri): Ucp\Sdk\Config\RuntimeConfigBuilder
+  - toBuilder(): Ucp\Sdk\Config\RuntimeConfigBuilder
 class Ucp\Sdk\Config\RuntimeConfigBuilder
   - build(): Ucp\Sdk\Config\RuntimeConfig
   - static create(string $baseUri): self
+  - static from(Ucp\Sdk\Config\RuntimeConfig $config): self
   - withDiscovery(Ucp\Sdk\Config\DiscoveryConfig $discovery): self
   - withIdempotency(Ucp\Sdk\Config\IdempotencyConfig $idempotency): self
   - withOAuth(Ucp\Sdk\Config\OAuthConfig $oauth): self

@@ -154,7 +154,7 @@ Enabling `mcp` in `transport.enabled` still requires `transport.endpoints.mcp`.
 | 0.0.10 | 1.0.0 |
 |---|---|
 | `UcpSdkConfiguration` | `Config\RuntimeConfig`, available as a service |
-| `Model\Config\RuntimeConfiguration` | `Config\RuntimeConfig`, built with `RuntimeConfig::builder($baseUri)->withProtocol(...)->withSecurity(...)->...->build()` |
+| `Model\Config\RuntimeConfiguration` | `Config\RuntimeConfig`, built with `RuntimeConfig::builder($baseUri)->withProtocol(...)->withSecurity(...)->...->build()`, or derived from the configured service with `$runtimeConfig->toBuilder()->...->build()` |
 | `RuntimeConfigurationResolverInterface::resolve(HttpRequest): RuntimeConfiguration` | `Service\RuntimeConfigResolverInterface::resolve(HttpRequest): RuntimeConfig` (default `StaticRuntimeConfigResolver`) |
 | `HttpRequestContextFactoryInterface`, `DefaultHttpRequestContextFactory` | Removed. The kernel builds `Kernel\RequestContext`. Override the public request URI through `Service\PublicRequestUriResolverInterface::resolve(HttpRequest): string` |
 | `Model\RequestContext` | `Kernel\RequestContext` |

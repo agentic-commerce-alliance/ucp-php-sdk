@@ -214,12 +214,19 @@ use Ucp\Sdk\Service\RuntimeConfigResolverInterface;
 
 final class HostRuntimeConfigResolver implements RuntimeConfigResolverInterface
 {
+    public function __construct(
+        private readonly RuntimeConfig $configured,
+    ) {
+    }
+
     public function resolve(HttpRequest $request): RuntimeConfig
     {
         $host = parse_url($request->absoluteUri, PHP_URL_HOST) ?: 'localhost';
         $baseUri = 'https://' . $host;
 
-        return RuntimeConfig::builder($baseUri)
+        // toBuilder() keeps the bundle's ucp_sdk configuration for every group not replaced here;
+        // RuntimeConfig::builder($baseUri) would start from the SDK defaults instead.
+        return $this->configured->toBuilder()
             ->withTenantId($host)
             ->withProtocol(new ProtocolConfig($baseUri))
             ->withSecurity(new SecurityConfig(SignaturePolicy::Strict, allowedProfileHosts: [$host]))

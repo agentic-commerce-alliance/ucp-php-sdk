@@ -32,18 +32,29 @@ Reuse these from the SDK instead of rebuilding them in the plugin:
 ### Per-sales-channel configuration
 
 Implement `Ucp\Sdk\Service\RuntimeConfigResolverInterface` and alias it over the
-bundle default. Build the result with the builder rather than the constructor:
+bundle default. Inject the bundle's configured `Ucp\Sdk\Config\RuntimeConfig`
+service and derive the sales channel's config from it with `toBuilder()`:
 
 ```php
 use Ucp\Sdk\Config\RuntimeConfig;
 
-return RuntimeConfig::builder($salesChannelDomainUrl)
+public function __construct(private readonly RuntimeConfig $configured)
+{
+}
+
+// in resolve():
+return $this->configured->toBuilder()
     ->withTenantId($salesChannelId)
     ->withProtocol($protocolConfig)
     ->withSecurity($securityConfig)
     ->withTransport($transportConfig)
     ->build();
 ```
+
+`toBuilder()` keeps every group the resolver does not replace, so the plugin's
+`ucp_sdk` bundle configuration (webhooks, signing keys, OAuth issuer, discovery
+cache, and so on) still applies. `RuntimeConfig::builder($baseUri)` starts from the
+SDK defaults instead and ignores that configuration.
 
 The tenant id scopes the SDK state every `Ucp\Sdk\Repository` interface stores, so
 one Shopware installation can serve several sales channels without sharing keys,
