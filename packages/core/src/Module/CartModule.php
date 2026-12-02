@@ -25,6 +25,8 @@ use Ucp\Sdk\Provider\DiscountProviderInterface;
  * renders it as HTTP 200 with a `not_found` error envelope, as the spec requires. The discount
  * provider is optional: when the host configured one, the discount capability is enabled and the
  * request carried codes, the cart the provider returned is completed with the resolved discounts.
+ * A cart that already carries discounts is returned as it is: a cart provider that applies the
+ * codes itself, because they change its totals, has resolved them already.
  */
 final class CartModule implements CapabilityModuleInterface
 {
@@ -119,6 +121,10 @@ final class CartModule implements CapabilityModuleInterface
     private function withDiscounts(Cart $cart, object|array $command, RequestContext $context): Cart
     {
         if ($this->discounts === null || ! ($command instanceof CartCreateCommand || $command instanceof CartUpdateCommand) || $command->discountCodes === null) {
+            return $cart;
+        }
+
+        if ($cart->discounts !== null) {
             return $cart;
         }
 
