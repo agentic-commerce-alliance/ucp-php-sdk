@@ -11,11 +11,13 @@ use Symfony\Component\HttpFoundation\Request;
 use Ucp\Sdk\Config\RuntimeConfig;
 use Ucp\Sdk\Domain\Http\HttpRequest;
 use Ucp\Sdk\Symfony\Bridge\OriginMatcher;
+use Ucp\Sdk\Symfony\Bridge\RawRequestUriExtractor;
 use Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge;
 use Ucp\Sdk\Symfony\Bridge\SymfonyPublicRequestUriResolver;
 
 #[CoversClass(SymfonyPublicRequestUriResolver::class)]
 #[CoversClass(SymfonyHttpBridge::class)]
+#[CoversClass(RawRequestUriExtractor::class)]
 #[CoversClass(OriginMatcher::class)]
 final class SymfonyPublicRequestUriResolverTest extends TestCase
 {
@@ -34,7 +36,7 @@ final class SymfonyPublicRequestUriResolverTest extends TestCase
         Request::setTrustedProxies(['127.0.0.1'], self::FORWARDED | Request::HEADER_X_FORWARDED_PREFIX);
         $symfonyRequest = $this->proxiedRequest('/ucp/v1/carts?currency=EUR');
 
-        $sdkRequest = SymfonyHttpBridge::toSdkRequest($symfonyRequest);
+        $sdkRequest = (new SymfonyHttpBridge())->toSdkRequest($symfonyRequest);
 
         self::assertSame('https://shop.example/de/ucp/v1/carts?currency=EUR', (new SymfonyPublicRequestUriResolver())->resolve($sdkRequest));
     }
@@ -44,7 +46,7 @@ final class SymfonyPublicRequestUriResolverTest extends TestCase
     {
         $symfonyRequest = $this->proxiedRequest('/ucp/v1/carts?currency=EUR');
 
-        $sdkRequest = SymfonyHttpBridge::toSdkRequest($symfonyRequest);
+        $sdkRequest = (new SymfonyHttpBridge())->toSdkRequest($symfonyRequest);
 
         self::assertSame('http://internal.local/ucp/v1/carts?currency=EUR', (new SymfonyPublicRequestUriResolver())->resolve($sdkRequest));
     }

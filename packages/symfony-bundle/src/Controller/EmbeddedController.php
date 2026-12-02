@@ -36,13 +36,14 @@ final class EmbeddedController
         private readonly RuntimeConfigResolverInterface $configs,
         private readonly PublicRequestUriResolverInterface $uris,
         private readonly RestErrorRenderer $restErrors,
+        private readonly SymfonyHttpBridge $bridge,
         private readonly iterable $renderers = [],
     ) {
     }
 
     public function handle(string $type, string $id, Request $request, ?string $_ucp_version = null): Response
     {
-        $http = SymfonyHttpBridge::toSdkRequest($request, false);
+        $http = $this->bridge->toSdkRequest($request, false);
         $config = $this->configs->resolve($http);
         $version = $this->servedVersion($config, $_ucp_version);
 

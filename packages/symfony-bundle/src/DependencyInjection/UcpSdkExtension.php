@@ -88,9 +88,12 @@ use Ucp\Sdk\Symfony\Bridge\EmbeddedPageRendererInterface;
 use Ucp\Sdk\Symfony\Bridge\OAuthAuthorizationFlow;
 use Ucp\Sdk\Symfony\Bridge\PsrDiagnosticLogger;
 use Ucp\Sdk\Symfony\Bridge\PublishedSigningKeysResolver;
+use Ucp\Sdk\Symfony\Bridge\RawRequestUriExtractor;
+use Ucp\Sdk\Symfony\Bridge\RequestUriExtractorInterface;
 use Ucp\Sdk\Symfony\Bridge\StaticRuntimeConfigResolver;
 use Ucp\Sdk\Symfony\Bridge\SymfonyDiscoveryHttpClient;
 use Ucp\Sdk\Symfony\Bridge\SymfonyEventDispatcherBridge;
+use Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge;
 use Ucp\Sdk\Symfony\Bridge\SymfonyPublicRequestUriResolver;
 use Ucp\Sdk\Symfony\Bridge\SymfonyWebhookTransport;
 use Ucp\Sdk\Symfony\Command\DevRequestCommand;
@@ -184,6 +187,10 @@ final class UcpSdkExtension extends Extension
 
         $container->setDefinition(SymfonyPublicRequestUriResolver::class, new Definition(SymfonyPublicRequestUriResolver::class, [new Reference(RuntimeConfig::class)]));
         $container->setAlias(PublicRequestUriResolverInterface::class, SymfonyPublicRequestUriResolver::class);
+
+        $container->setDefinition(RawRequestUriExtractor::class, new Definition(RawRequestUriExtractor::class));
+        $container->setAlias(RequestUriExtractorInterface::class, RawRequestUriExtractor::class);
+        $container->setDefinition(SymfonyHttpBridge::class, new Definition(SymfonyHttpBridge::class, [new Reference(RequestUriExtractorInterface::class)]));
 
         $container->setDefinition(StaticRuntimeConfigResolver::class, new Definition(StaticRuntimeConfigResolver::class, [new Reference(RuntimeConfig::class), new Reference(PublicRequestUriResolverInterface::class), $deriveBaseUri]));
         $container->setAlias(RuntimeConfigResolverInterface::class, StaticRuntimeConfigResolver::class);
@@ -486,21 +493,24 @@ final class UcpSdkExtension extends Extension
             new Reference(ProfileBuilderInterface::class),
             new Reference(PublishedSigningKeysResolver::class),
             new Reference(RestErrorRenderer::class),
+            new Reference(SymfonyHttpBridge::class),
         ]))->addTag('controller.service_arguments')->setPublic(true));
 
-        $container->setDefinition(RestFrontController::class, (new Definition(RestFrontController::class, [new Reference(UcpKernel::class)]))->addTag('controller.service_arguments')->setPublic(true));
+        $container->setDefinition(RestFrontController::class, (new Definition(RestFrontController::class, [new Reference(UcpKernel::class), new Reference(SymfonyHttpBridge::class)]))->addTag('controller.service_arguments')->setPublic(true));
 
         $container->setDefinition(A2aController::class, (new Definition(A2aController::class, [
             new Reference(UcpKernel::class),
             new Reference(RuntimeConfigResolverInterface::class),
             new Reference(A2aAgentCardBuilder::class),
             new Reference(RestErrorRenderer::class),
+            new Reference(SymfonyHttpBridge::class),
         ]))->addTag('controller.service_arguments')->setPublic(true));
 
         $container->setDefinition(EmbeddedController::class, (new Definition(EmbeddedController::class, [
             new Reference(RuntimeConfigResolverInterface::class),
             new Reference(PublicRequestUriResolverInterface::class),
             new Reference(RestErrorRenderer::class),
+            new Reference(SymfonyHttpBridge::class),
             new TaggedIteratorArgument(self::TAG_EMBEDDED_RENDERER),
         ]))->addTag('controller.service_arguments')->setPublic(true));
 
@@ -508,6 +518,7 @@ final class UcpSdkExtension extends Extension
             new Reference(RuntimeConfigResolverInterface::class),
             new Reference(ProtocolPackRegistry::class),
             new Reference(RestErrorRenderer::class),
+            new Reference(SymfonyHttpBridge::class),
             new Reference(IdentityLinkingModule::class, ContainerInterface::NULL_ON_INVALID_REFERENCE),
             new Reference(OAuthAuthorizationFlow::class, ContainerInterface::NULL_ON_INVALID_REFERENCE),
         ]))->addTag('controller.service_arguments')->setPublic(true));
@@ -516,6 +527,7 @@ final class UcpSdkExtension extends Extension
             new Reference(RuntimeConfigResolverInterface::class),
             new Reference(ProtocolPackRegistry::class),
             new Reference(RestErrorRenderer::class),
+            new Reference(SymfonyHttpBridge::class),
             new Reference(PermalinkModule::class, ContainerInterface::NULL_ON_INVALID_REFERENCE),
         ]))->addTag('controller.service_arguments')->setPublic(true));
     }

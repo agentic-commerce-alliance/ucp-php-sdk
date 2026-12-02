@@ -70,3 +70,19 @@
 # docs/v1-decisions-log.md). See CHANGELOG.md, "Changed (breaking)" under Unreleased.
 [BC] CHANGED: Ucp\Sdk\Symfony\Routing\DynamicVersionRouteLoader was marked "@internal"
 [BC] CHANGED: The parameter $config of Ucp\Sdk\Symfony\Routing\DynamicVersionRouteLoader#__construct() changed from Ucp\Sdk\Config\RuntimeConfig to a non-contravariant Ucp\Sdk\Protocol\ProtocolPackRegistry
+
+# The Symfony request to URI step is a replaceable service (v1 decision FR9 in
+# docs/v1-decisions-log.md): SymfonyHttpBridge becomes a service the bundle controllers take.
+# The bundle wires the controllers itself, so only code that constructed them by hand is
+# affected. See CHANGELOG.md, "Changed (breaking)" under Unreleased: SymfonyHttpBridge.
+[BC] CHANGED: Method toSdkRequest() of class Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge changed scope from static to instance
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Symfony\Controller\OAuthController#__construct() increased from 3 to 4
+[BC] CHANGED: The parameter $identityLinking of Ucp\Sdk\Symfony\Controller\OAuthController#__construct() changed from Ucp\Sdk\Module\IdentityLinkingModule|null to a non-contravariant Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge
+[BC] CHANGED: The parameter $flow of Ucp\Sdk\Symfony\Controller\OAuthController#__construct() changed from Ucp\Sdk\Symfony\Bridge\OAuthAuthorizationFlow|null to a non-contravariant Ucp\Sdk\Module\IdentityLinkingModule|null
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Symfony\Controller\RestFrontController#__construct() increased from 1 to 2
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Symfony\Controller\PermalinkController#__construct() increased from 3 to 4
+[BC] CHANGED: The parameter $permalinks of Ucp\Sdk\Symfony\Controller\PermalinkController#__construct() changed from Ucp\Sdk\Module\PermalinkModule|null to a non-contravariant Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Symfony\Controller\DiscoveryController#__construct() increased from 5 to 6
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Symfony\Controller\EmbeddedController#__construct() increased from 3 to 4
+[BC] CHANGED: The parameter $renderers of Ucp\Sdk\Symfony\Controller\EmbeddedController#__construct() changed from iterable to a non-contravariant Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Symfony\Controller\A2aController#__construct() increased from 4 to 5

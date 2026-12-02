@@ -49,21 +49,52 @@ The tenant id scopes the SDK state every `Ucp\Sdk\Repository` interface stores, 
 one Shopware installation can serve several sales channels without sharing keys,
 nonces or idempotency records.
 
-Routes for each protocol version are mounted when the container is built, from the
-bundle's static `protocol.enabled_versions`. A resolver can serve fewer versions for
-a given sales channel (requests to the others answer `404`), but it cannot serve a
-version the bundle configuration does not enable. See
+Routes are mounted for every protocol version the SDK ships a pack for, whatever
+the bundle configuration enables. Which of them a sales channel serves is decided
+per request from the resolved `RuntimeConfig`: a version it does not serve answers
+`404 endpoint_not_found`, so each sales channel can serve its own set. See
 [ucp-version-support-policy.md](ucp-version-support-policy.md).
 
 ### Public request URI
 
 Shopware's `RequestTransformer` strips a sales-channel path prefix such as `/de`
-before controllers run. Signature verification covers `@target-uri`, so it needs
-the URI the caller used. Implement `Ucp\Sdk\Service\PublicRequestUriResolverInterface`
-(one method, `resolve(HttpRequest $request): string`) from the original request URI
-Shopware keeps on the request, and alias it over the bundle default. Read scheme and
-host from the request's trusted-proxy-aware getters, never from forwarded headers
-directly, so a client cannot choose the URI its signature is checked against.
+from `REQUEST_URI` before controllers run and keeps the original in the
+`sw-original-request-uri` request attribute
+(`RequestTransformer::ORIGINAL_REQUEST_URI`). Signature verification covers
+`@target-uri`, and the configuration resolver identifies the sales channel by that
+prefix, so both need the URI the caller used.
+
+Implement `Ucp\Sdk\Symfony\Bridge\RequestUriExtractorInterface` (one method,
+`extract(Request $request): string`) and alias it over the bundle default
+`RawRequestUriExtractor`. Every bundle controller builds the SDK's `HttpRequest`
+through it, so the prefix is on `HttpRequest::$absoluteUri` before either resolver
+runs: the bundle's `PublicRequestUriResolverInterface` default can stay, and the
+`RuntimeConfigResolverInterface` sees the prefixed URI without restoring it. Read
+scheme and host from the request's trusted-proxy-aware getters
+(`getSchemeAndHttpHost()`), never from forwarded headers directly, so a client
+cannot choose the URI its signature is checked against:
+
+```php
+use Symfony\Component\HttpFoundation\Request;
+use Ucp\Sdk\Symfony\Bridge\RawRequestUriExtractor;
+use Ucp\Sdk\Symfony\Bridge\RequestUriExtractorInterface;
+
+final class OriginalRequestUriExtractor implements RequestUriExtractorInterface
+{
+    public function extract(Request $request): string
+    {
+        $original = $request->attributes->get('sw-original-request-uri');
+
+        return is_string($original)
+            ? $request->getSchemeAndHttpHost() . $original
+            : (new RawRequestUriExtractor())->extract($request);
+    }
+}
+```
+
+An MCP endpoint the plugin serves itself builds its `HttpRequest` with the bundle's
+`Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge` service, which uses the same extractor;
+for a sub-request, hand it the main request.
 
 ### Providers
 

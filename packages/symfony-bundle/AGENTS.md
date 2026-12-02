@@ -10,7 +10,8 @@ This package is the Symfony transport and default storage layer for the SDK.
 - register a capability module for every provider service (`RegisterCapabilityModulesPass`)
 - mount routes for every shipped protocol version (`Routing\DynamicVersionRouteLoader`); whether a
   version is served is decided per request from the resolved `RuntimeConfig`
-- bridge Symfony requests and responses to the core kernel (`Bridge\SymfonyHttpBridge`)
+- bridge Symfony requests and responses to the core kernel (`Bridge\SymfonyHttpBridge`, a service
+  that takes the absolute URI from `Bridge\RequestUriExtractorInterface`)
 - validate against the compiled schemas in `packages/core/resources/schema/compiled/<version>`
   (`Validation\OpisSchemaValidator`, which reads `index.json` and throws for a schema reference
   with no compiled entry)
@@ -40,6 +41,8 @@ Each of these interface ids is an alias a host can replace with its own service:
 
 - `RuntimeConfigResolverInterface` -> `StaticRuntimeConfigResolver`
 - `PublicRequestUriResolverInterface` -> `SymfonyPublicRequestUriResolver`
+- `Bridge\RequestUriExtractorInterface` -> `Bridge\RawRequestUriExtractor`: the absolute URI
+  `SymfonyHttpBridge` puts on `HttpRequest`; replace it when the host rewrites the request path
 - `SigningKeyManagerInterface` -> `DefaultSigningKeyManager`
 - `SchemaValidatorInterface` -> `OpisSchemaValidator`
 - `CapabilityNegotiatorInterface`, `ProfileBuilderInterface`, `AgentProfileFetcherInterface`,
