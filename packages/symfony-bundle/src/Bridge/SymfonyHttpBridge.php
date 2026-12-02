@@ -14,6 +14,13 @@ use Ucp\Sdk\Domain\Http\HttpResponse;
  *
  * The absolute URI comes from the {@see RequestUriExtractorInterface} service, so a host platform
  * that rewrites the request path decides which URI the SDK starts from.
+ *
+ * Inject this class as a service. Constructing it yourself falls back to
+ * {@see RawRequestUriExtractor} and ignores an extractor the application has put in place of
+ * {@see RequestUriExtractorInterface}.
+ *
+ * {@see toSdkRequest()} is an instance method because it needs that extractor;
+ * {@see toSymfonyResponse()} needs no collaborator and stays static.
  */
 final class SymfonyHttpBridge
 {
