@@ -30,6 +30,29 @@ Commerce platforms should only need to map their own services and entities into 
 
 A fully custom `CapabilityModuleInterface` implementation is still valid when no provider interface covers the capability.
 
+## Discount Codes
+
+The discount capability has no operation of its own: codes arrive as `discounts.codes` on
+`create_cart` and `update_cart`. Where they are applied depends on whether they change the cart
+totals.
+
+- They do not, or the platform resolves them apart from pricing: implement
+  `DiscountProviderInterface`. `CartModule` calls `apply()` with the cart the cart provider
+  returned and attaches the `Discounts` it returns. Registering the provider advertises the
+  capability.
+- They do, as in most shop systems where a code is a promotion the cart recalculates: apply them
+  in the cart provider, from `$command->discountCodes` (`null` keeps the cart's codes, `[]` clears
+  them), and return the cart with `Cart::withDiscounts()`. `apply()` returns only `Discounts` and
+  cannot change totals. `CartModule` keeps discounts a cart already carries and does not call a
+  discount provider for it, so none is needed. Register the module to advertise the capability:
+
+```php
+$services->set(\Ucp\Sdk\Module\DiscountModule::class);
+```
+
+With `autoconfigure` on, the service is tagged as a capability module, and the bundle then does
+not register its own.
+
 Per-store or sales-channel resolution should live in `RuntimeConfigResolverInterface` and in the provider implementation itself, not in a separate generic store-context contract.
 
 ## What The Shared SDK Already Provides

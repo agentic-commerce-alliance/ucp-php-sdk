@@ -61,6 +61,10 @@ Modules the bundle wires automatically:
 | `PermalinkProviderInterface` | `PermalinkModule` (new) |
 | `Provider\Extension\CheckoutAp2KeysInterface` | `Ap2MandateModule` (new) |
 
+A platform that applies discount codes in its cart provider, because they change the totals,
+registers `DiscountModule` itself instead of a discount provider; see
+[platform-adapters.md](platform-adapters.md#discount-codes).
+
 `TokenizationModule` is not wired automatically. Register it yourself with your
 `TokenizationProviderInterface` and the capability name. It implements `CapabilityModuleInterface`
 and is therefore autoconfigured.

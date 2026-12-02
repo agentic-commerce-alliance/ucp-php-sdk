@@ -116,7 +116,7 @@ boundary rule in [AGENTS.md](../AGENTS.md):
 |---|---|
 | `CatalogProviderInterface` | catalog |
 | `CartProviderInterface` | cart |
-| `DiscountProviderInterface` | discount codes on cart and checkout |
+| `DiscountProviderInterface` | not needed: promotions change the totals, so the cart provider applies the codes as promotion line items and the plugin registers `DiscountModule` instead ([platform-adapters.md](platform-adapters.md#discount-codes)) |
 | `CheckoutProviderInterface` | checkout |
 | `OrderProviderInterface` | order read |
 | `IdentityLinkingProviderInterface` | identity linking |

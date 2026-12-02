@@ -234,6 +234,19 @@ final class CatalogCartModulesTest extends TestCase
     }
 
     #[Test]
+    public function aCartThatAlreadyCarriesDiscountsIsNotResolvedAgain(): void
+    {
+        // A platform whose codes change its totals applies them in the cart provider.
+        $reported = new Discounts(['SPRING']);
+        $this->carts->method('update')->willReturn($this->cart->withDiscounts($reported));
+        $this->discounts->expects(self::never())->method('apply');
+
+        $result = (new CartModule($this->carts, $this->discounts))->execute(new OperationCall('update_cart', [], 'c1'), new CartUpdateCommand('c1', self::lines(), discountCodes: ['SPRING']), $this->context());
+
+        self::assertSame($reported, $result->discounts);
+    }
+
+    #[Test]
     public function noDiscountLookupHappensWithoutCodesOrWithoutAProviderOrWhenTheCapabilityIsOff(): void
     {
         $this->carts->method('create')->willReturn($this->cart);

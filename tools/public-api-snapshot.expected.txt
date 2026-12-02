@@ -314,8 +314,12 @@ enum Ucp\Sdk\Domain\Common\MessageType
   - static cases(): array
   - static from(string|int $value): static
   - static tryFrom(string|int $value): ?static
+class Ucp\Sdk\Domain\Common\MinorUnits
+  - static exponent(string $currency): int
+  - static fromMajorUnits(float $amount, string $currency): int
 class Ucp\Sdk\Domain\Common\Money
   - __construct(int $amount, string $currency)
+  - static fromMajorUnits(float $amount, string $currency): self
 class Ucp\Sdk\Domain\Common\PaymentContext
   - __construct(string $handler, array $types = [])
 class Ucp\Sdk\Domain\Common\Policy
