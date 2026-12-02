@@ -9,6 +9,9 @@ class Ucp\Sdk\Config\DiscoveryConfig
 )), bool $developmentMode = false)
 class Ucp\Sdk\Config\IdempotencyConfig
   - __construct(bool $required = false, int $ttlSeconds = 86400, int $maxStoredResponseBytes = 262144)
+  - withMaxStoredResponseBytes(int $maxStoredResponseBytes): self
+  - withRequired(bool $required): self
+  - withTtlSeconds(int $ttlSeconds): self
 class Ucp\Sdk\Config\OAuthConfig
   - __construct(int $authorizationCodeTtlSeconds = 600, ?string $issuer = null)
 class Ucp\Sdk\Config\ProtocolConfig
@@ -62,12 +65,24 @@ class Ucp\Sdk\Config\RuntimeConfigBuilder
   - withWebhooks(Ucp\Sdk\Config\WebhookConfig $webhooks): self
 class Ucp\Sdk\Config\SecurityConfig
   - __construct(Ucp\Sdk\Enum\SignaturePolicy $signaturePolicy = Ucp\Sdk\Enum\SignaturePolicy::Log, bool $responseSigningEnabled = false, int $signatureMaxLifetimeSeconds = 300, Ucp\Sdk\Enum\PlatformPolicy $platformPolicy = Ucp\Sdk\Enum\PlatformPolicy::Listed, array $allowedProfileHosts = [], array $allowedAgentDomains = [], int $maxRequestBodyBytes = 262144, bool $ap2Enabled = false)
+  - withAllowedAgentDomains(array $allowedAgentDomains): self
+  - withAllowedProfileHosts(array $allowedProfileHosts): self
+  - withAp2Enabled(bool $ap2Enabled): self
+  - withMaxRequestBodyBytes(int $maxRequestBodyBytes): self
+  - withPlatformPolicy(Ucp\Sdk\Enum\PlatformPolicy $platformPolicy): self
+  - withResponseSigningEnabled(bool $responseSigningEnabled): self
+  - withSignatureMaxLifetimeSeconds(int $signatureMaxLifetimeSeconds): self
+  - withSignaturePolicy(Ucp\Sdk\Enum\SignaturePolicy $signaturePolicy): self
 class Ucp\Sdk\Config\SigningKeyConfig
   - __construct(string $defaultKid = 'default', Ucp\Sdk\Enum\SignatureAlgorithm $algorithm = Ucp\Sdk\Enum\SignatureAlgorithm::Es256, string $retireAfter = 'P30D', string $retiredRetention = 'P30D')
 class Ucp\Sdk\Config\TransportConfig
   - __construct(array $enabled = [], array $endpoints = [], array $allowedEmbeddedOrigins = [], array $versionEndpoints = [])
   - endpointFor(Ucp\Sdk\Enum\Transport $transport, Ucp\Sdk\Enum\UcpProtocolVersion $version): ?string
   - isEnabled(Ucp\Sdk\Enum\Transport $transport): bool
+  - withAllowedEmbeddedOrigins(array $allowedEmbeddedOrigins): self
+  - withEnabled(array $enabled, ?array $endpoints = null): self
+  - withEndpoints(array $endpoints): self
+  - withVersionEndpoints(array $versionEndpoints): self
 class Ucp\Sdk\Config\WebhookConfig
   - __construct(int $timeoutSeconds = 10, int $maxResponseBodyBytes = 262144, int $maxRetries = 3)
 class Ucp\Sdk\Domain\Capability\EarningBreakdown

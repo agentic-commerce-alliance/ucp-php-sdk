@@ -1,0 +1,105 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ucp\Sdk\Tests\Unit\Config;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use Ucp\Sdk\Config\IdempotencyConfig;
+use Ucp\Sdk\Config\SecurityConfig;
+use Ucp\Sdk\Config\TransportConfig;
+use Ucp\Sdk\Enum\PlatformPolicy;
+use Ucp\Sdk\Enum\SignaturePolicy;
+use Ucp\Sdk\Enum\Transport;
+
+/**
+ * Every case starts from a group whose fields all differ from the defaults and from the replacement,
+ * so a wither that drops, resets or swaps another field fails the comparison.
+ */
+#[CoversClass(SecurityConfig::class)]
+#[CoversClass(TransportConfig::class)]
+#[CoversClass(IdempotencyConfig::class)]
+final class ConfigGroupWithersTest extends TestCase
+{
+    /**
+     * @return iterable<string, array{object, \Closure, object}>
+     */
+    public static function withers(): iterable
+    {
+        $security = new SecurityConfig(SignaturePolicy::Off, true, 120, PlatformPolicy::All, ['profiles.example'], ['agent.example'], 1024, true);
+
+        yield 'signature policy' => [$security, static fn (SecurityConfig $c): object => $c->withSignaturePolicy(SignaturePolicy::Strict), new SecurityConfig(SignaturePolicy::Strict, true, 120, PlatformPolicy::All, ['profiles.example'], ['agent.example'], 1024, true)];
+        yield 'response signing' => [$security, static fn (SecurityConfig $c): object => $c->withResponseSigningEnabled(false), new SecurityConfig(SignaturePolicy::Off, false, 120, PlatformPolicy::All, ['profiles.example'], ['agent.example'], 1024, true)];
+        yield 'signature lifetime' => [$security, static fn (SecurityConfig $c): object => $c->withSignatureMaxLifetimeSeconds(60), new SecurityConfig(SignaturePolicy::Off, true, 60, PlatformPolicy::All, ['profiles.example'], ['agent.example'], 1024, true)];
+        yield 'platform policy' => [$security, static fn (SecurityConfig $c): object => $c->withPlatformPolicy(PlatformPolicy::Listed), new SecurityConfig(SignaturePolicy::Off, true, 120, PlatformPolicy::Listed, ['profiles.example'], ['agent.example'], 1024, true)];
+        yield 'allowed profile hosts' => [$security, static fn (SecurityConfig $c): object => $c->withAllowedProfileHosts(['shop.example']), new SecurityConfig(SignaturePolicy::Off, true, 120, PlatformPolicy::All, ['shop.example'], ['agent.example'], 1024, true)];
+        yield 'allowed agent domains' => [$security, static fn (SecurityConfig $c): object => $c->withAllowedAgentDomains(['other-agent.example']), new SecurityConfig(SignaturePolicy::Off, true, 120, PlatformPolicy::All, ['profiles.example'], ['other-agent.example'], 1024, true)];
+        yield 'request body limit' => [$security, static fn (SecurityConfig $c): object => $c->withMaxRequestBodyBytes(2048), new SecurityConfig(SignaturePolicy::Off, true, 120, PlatformPolicy::All, ['profiles.example'], ['agent.example'], 2048, true)];
+        yield 'ap2' => [$security, static fn (SecurityConfig $c): object => $c->withAp2Enabled(false), new SecurityConfig(SignaturePolicy::Off, true, 120, PlatformPolicy::All, ['profiles.example'], ['agent.example'], 1024, false)];
+
+        $transport = new TransportConfig([Transport::Rest, Transport::Mcp], ['mcp' => 'https://shop.example/mcp'], ['https://agent.example'], ['2026-04-08' => ['mcp' => 'https://shop.example/2026-04-08/mcp']]);
+
+        yield 'enabled transports' => [$transport, static fn (TransportConfig $c): object => $c->withEnabled([Transport::Rest, Transport::Mcp, Transport::A2a]), new TransportConfig([Transport::Rest, Transport::Mcp, Transport::A2a], ['mcp' => 'https://shop.example/mcp'], ['https://agent.example'], ['2026-04-08' => ['mcp' => 'https://shop.example/2026-04-08/mcp']])];
+        yield 'enabled transports with their endpoints' => [$transport, static fn (TransportConfig $c): object => $c->withEnabled([Transport::Rest], []), new TransportConfig([Transport::Rest], [], ['https://agent.example'], ['2026-04-08' => ['mcp' => 'https://shop.example/2026-04-08/mcp']])];
+        yield 'endpoints' => [$transport, static fn (TransportConfig $c): object => $c->withEndpoints(['mcp' => 'https://mcp.shop.example']), new TransportConfig([Transport::Rest, Transport::Mcp], ['mcp' => 'https://mcp.shop.example'], ['https://agent.example'], ['2026-04-08' => ['mcp' => 'https://shop.example/2026-04-08/mcp']])];
+        yield 'allowed embedded origins' => [$transport, static fn (TransportConfig $c): object => $c->withAllowedEmbeddedOrigins(['https://other-agent.example']), new TransportConfig([Transport::Rest, Transport::Mcp], ['mcp' => 'https://shop.example/mcp'], ['https://other-agent.example'], ['2026-04-08' => ['mcp' => 'https://shop.example/2026-04-08/mcp']])];
+        yield 'version endpoints' => [$transport, static fn (TransportConfig $c): object => $c->withVersionEndpoints([]), new TransportConfig([Transport::Rest, Transport::Mcp], ['mcp' => 'https://shop.example/mcp'], ['https://agent.example'], [])];
+
+        $idempotency = new IdempotencyConfig(true, 60, 1024);
+
+        yield 'idempotency required' => [$idempotency, static fn (IdempotencyConfig $c): object => $c->withRequired(false), new IdempotencyConfig(false, 60, 1024)];
+        yield 'idempotency ttl' => [$idempotency, static fn (IdempotencyConfig $c): object => $c->withTtlSeconds(120), new IdempotencyConfig(true, 120, 1024)];
+        yield 'stored response bytes' => [$idempotency, static fn (IdempotencyConfig $c): object => $c->withMaxStoredResponseBytes(2048), new IdempotencyConfig(true, 60, 2048)];
+    }
+
+    /**
+     * @param \Closure $with
+     */
+    #[Test]
+    #[DataProvider('withers')]
+    public function aWitherReplacesOnlyItsOwnField(object $original, \Closure $with, object $expected): void
+    {
+        $before = clone $original;
+
+        $changed = $with($original);
+
+        self::assertEquals($expected, $changed);
+        self::assertNotSame($original, $changed);
+        self::assertEquals($before, $original);
+    }
+
+    #[Test]
+    public function aWitherValidatesLikeTheConstructor(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('SecurityConfig::$maxRequestBodyBytes must be at least 1, 0 given.');
+
+        (new SecurityConfig())->withMaxRequestBodyBytes(0);
+    }
+
+    #[Test]
+    public function droppingTheMcpEndpointAloneIsRefusedWhileMcpIsEnabled(): void
+    {
+        $transport = new TransportConfig([Transport::Rest, Transport::Mcp], ['mcp' => 'https://shop.example/mcp']);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The MCP transport requires an explicit "mcp" endpoint.');
+
+        $transport->withEndpoints([]);
+    }
+
+    #[Test]
+    public function aResolverChangesOnlyTheFieldsItOwns(): void
+    {
+        $configured = new SecurityConfig(SignaturePolicy::Log, true, 120, PlatformPolicy::Listed, [], [], 1024, true);
+
+        $resolved = $configured
+            ->withSignaturePolicy(SignaturePolicy::Strict)
+            ->withAllowedProfileHosts(['shop.example']);
+
+        self::assertEquals(new SecurityConfig(SignaturePolicy::Strict, true, 120, PlatformPolicy::Listed, ['shop.example'], [], 1024, true), $resolved);
+    }
+}

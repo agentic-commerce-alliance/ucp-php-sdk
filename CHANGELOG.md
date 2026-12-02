@@ -27,6 +27,7 @@
 - A versioned permalink route, `/ucp/<version>/v1/permalink/{items}`, for every shipped protocol version. A version the request's `RuntimeConfig` does not serve answers `404 endpoint_not_found`.
 - `Ucp\Sdk\Symfony\Bridge\RequestUriExtractorInterface`, the replaceable step that turns a Symfony request into the absolute URI on `HttpRequest`. The default `RawRequestUriExtractor` keeps the current behaviour. A host that strips a path prefix before controllers run, such as Shopware's sales-channel `/de`, returns the original URI there, so the runtime configuration resolver and the public URI resolver both receive it without restoring it themselves.
 - `RuntimeConfig::toBuilder()` and `RuntimeConfigBuilder::from(RuntimeConfig)` return a builder seeded with an existing config's groups and tenant id. A per-tenant `RuntimeConfigResolverInterface` can derive its result from the bundle's configured `RuntimeConfig` and override only what it owns; `RuntimeConfig::builder($baseUri)` starts from the defaults and drops the bundle configuration.
+- `SecurityConfig`, `TransportConfig` and `IdempotencyConfig` have an immutable `with*()` per field, such as `$config->security->withSignaturePolicy(SignaturePolicy::Strict)->withAllowedProfileHosts([$host])`, which returns a copy validated like the constructor. A resolver that changes some fields of a group no longer restates the others from the configured `RuntimeConfig`. `TransportConfig::withEnabled()` optionally takes the endpoints too, since MCP can be enabled only together with its endpoint.
 
 ### Changed
 
