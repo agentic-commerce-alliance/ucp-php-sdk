@@ -212,7 +212,9 @@ final class UcpKernelTest extends TestCase
         $this->extraStages[] = $this->stage(750, static function (RequestContext $context, $next): never {
             throw new \RuntimeException('database exploded');
         });
-        $this->logger->expects(self::once())->method('log')->with('error');
+        $this->logger->expects(self::once())->method('log')->with('error', self::anything(), self::callback(
+            static fn (array $context): bool => is_string($context['request_id'] ?? null) && strlen($context['request_id']) === 16 && ($context['exception'] ?? null) instanceof \RuntimeException,
+        ));
 
         $response = $this->handle('GET', '/ucp/v1/gift-wraps/1');
 
@@ -499,6 +501,19 @@ final class UcpKernelTest extends TestCase
     }
 
     #[Test]
+    public function itRendersABusinessOutcomeRaisedBeforeAnyContextExistsAsTheRestBody(): void
+    {
+        $this->uriFailure = new ResourceNotFoundException(ProtocolErrorCode::NotFound, 'gone');
+
+        $response = $this->handle('GET', '/ucp/v1/gift-wraps/1');
+        $body = WireJson::object($response->response->body);
+
+        self::assertSame(200, $response->response->statusCode);
+        self::assertSame('not_found', WireJson::at($body, 'messages', 0, 'code'));
+        self::assertSame(UcpProtocolVersion::current()->value, WireJson::at($body, 'ucp', 'version'));
+    }
+
+    #[Test]
     public function itAnswers404WhenNoStageHandlesTheRequest(): void
     {
         $this->withDefaultStages = false;
@@ -529,6 +544,22 @@ final class UcpKernelTest extends TestCase
 
         self::assertNull($refusal);
         self::assertSame([['signature', 'initialize']], $trail);
+    }
+
+    #[Test]
+    public function itAnswersAnOuterStageWithNoContentWhenAuthenticationPassed(): void
+    {
+        $this->config = RuntimeConfig::builder(self::BASE)->withTransport(new TransportConfig([Transport::Mcp], [Transport::Mcp->value => self::BASE . '/mcp']))->build();
+        $seen = [];
+        $this->extraStages[] = $this->stage(50, static function (RequestContext $context, $next) use (&$seen): TransportResponse {
+            $response = $next($context);
+            $seen[] = $response->response->statusCode;
+
+            return $response;
+        });
+
+        self::assertNull($this->authenticate('{"jsonrpc":"2.0","id":1,"method":"tools/list"}'));
+        self::assertSame([204], $seen);
     }
 
     #[Test]
