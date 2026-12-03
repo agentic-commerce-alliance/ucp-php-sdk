@@ -47,7 +47,7 @@ final class JsonRpcErrorRenderer
             $data['retry_after'] = $descriptor->retryAfterSeconds;
         }
 
-        $headers = ['Content-Type' => 'application/json'];
+        $headers = ['Content-Type' => 'application/json'] + $error->headers;
 
         if ($descriptor->retryAfterSeconds !== null) {
             $headers['Retry-After'] = (string) $descriptor->retryAfterSeconds;

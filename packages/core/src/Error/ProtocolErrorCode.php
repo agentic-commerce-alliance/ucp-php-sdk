@@ -25,6 +25,8 @@ enum ProtocolErrorCode: string
     case ProfileMalformed = 'profile_malformed';
     case VersionUnsupported = 'version_unsupported';
     case CapabilitiesIncompatible = 'capabilities_incompatible';
+    case IdentityRequired = 'identity_required';
+    case InsufficientScope = 'insufficient_scope';
     case NotFound = 'not_found';
     case IdempotencyConflict = 'idempotency_conflict';
 

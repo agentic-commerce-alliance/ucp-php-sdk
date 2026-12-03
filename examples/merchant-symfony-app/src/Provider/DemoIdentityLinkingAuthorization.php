@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ucp\Example\Merchant\Provider;
 
+use Ucp\Example\Merchant\State\MerchantStateStore;
 use Ucp\Sdk\Domain\Capability\OAuthAuthorizationDecision;
 use Ucp\Sdk\Domain\Capability\OAuthAuthorizationRequest;
 use Ucp\Sdk\Domain\Capability\OAuthClientCredentials;
@@ -25,10 +26,19 @@ use Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface;
  * Every platform is a public client: the demo registers no secrets or keys, so it advertises only
  * `none` (see {@see DemoIdentityLinkingProvider}) and relies on PKCE. A real shop registers its
  * platforms and should require `private_key_jwt`.
+ *
+ * Access tokens are random strings kept as SHA-256 hashes in the merchant state, so
+ * {@see DemoIdentityLinkingTokenVerifier} can check them and revocation removes them. The demo issues
+ * no refresh tokens.
  */
 final class DemoIdentityLinkingAuthorization implements IdentityLinkingAuthorizationInterface
 {
     private const DEMO_BUYER = 'demo-buyer';
+    private const TOKEN_TTL_SECONDS = 3600;
+
+    public function __construct(private readonly MerchantStateStore $state)
+    {
+    }
 
     public function isRedirectUriAllowed(string $clientId, string $redirectUri, RequestContext $context): bool
     {
@@ -54,17 +64,38 @@ final class DemoIdentityLinkingAuthorization implements IdentityLinkingAuthoriza
 
     public function issueTokens(OAuthGrant $grant, RequestContext $context): OAuthTokenResponse
     {
-        return new OAuthTokenResponse(rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '='), 3600, scope: $grant->scope);
+        $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+        $this->state->transaction(static function (array &$state) use ($token, $grant): void {
+            $state['access_tokens'][hash('sha256', $token)] = [
+                'subject' => $grant->subject,
+                'client_id' => $grant->clientId,
+                'scopes' => $grant->scope === '' ? [] : explode(' ', $grant->scope),
+                'expires_at' => time() + self::TOKEN_TTL_SECONDS,
+            ];
+        });
+
+        return new OAuthTokenResponse($token, self::TOKEN_TTL_SECONDS, scope: $grant->scope);
     }
 
     /**
-     * The demo keeps no tokens and no endpoint accepts them, so every token is already invalid. A real
-     * shop looks the token up, refuses another client's, and on a refresh token also invalidates the
-     * access tokens issued from it.
+     * Removes an access token of the requesting client. An unknown token is already invalid. A shop that
+     * issues refresh tokens also invalidates the access tokens issued from a revoked one.
      */
     public function revokeToken(OAuthRevocationRequest $request, RequestContext $context): OAuthRevocationOutcome
     {
-        return OAuthRevocationOutcome::Revoked;
+        $hash = hash('sha256', $request->token);
+
+        return $this->state->transaction(static function (array &$state) use ($hash, $request): OAuthRevocationOutcome {
+            $stored = $state['access_tokens'][$hash] ?? null;
+
+            if (is_array($stored) && ($stored['client_id'] ?? null) !== $request->clientId) {
+                return OAuthRevocationOutcome::IssuedToAnotherClient;
+            }
+
+            unset($state['access_tokens'][$hash]);
+
+            return OAuthRevocationOutcome::Revoked;
+        });
     }
 
     private static function origin(string $uri): ?string

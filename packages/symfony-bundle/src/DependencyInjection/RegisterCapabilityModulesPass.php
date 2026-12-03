@@ -29,6 +29,7 @@ use Ucp\Sdk\Provider\Extension\PaymentMandateVerifierInterface;
 use Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface;
 use Ucp\Sdk\Provider\IdentityLinkingProviderInterface;
 use Ucp\Sdk\Provider\IdentityLinkingRefreshInterface;
+use Ucp\Sdk\Provider\IdentityLinkingTokenVerifierInterface;
 use Ucp\Sdk\Provider\LocationProviderInterface;
 use Ucp\Sdk\Provider\LoyaltyProviderInterface;
 use Ucp\Sdk\Provider\OrderProviderInterface;
@@ -65,6 +66,9 @@ final class RegisterCapabilityModulesPass implements CompilerPassInterface
         $this->registerAp2Module($container);
         $this->registerLoyaltyEnrichment($container);
         $this->registerOAuthAuthorizationFlow($container);
+        // IdentityStage takes the verifier as an optional reference to the interface id. A service
+        // that only implements the interface is found here and aliased to it.
+        $this->hasService($container, IdentityLinkingTokenVerifierInterface::class);
     }
 
     private function registerSimpleModule(ContainerBuilder $container, string $providerInterface, string $moduleClass): void

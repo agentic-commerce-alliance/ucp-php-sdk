@@ -35,7 +35,7 @@ final class RestErrorRenderer
             $body['messages'] = ErrorMessages::fromDetails($error);
         }
 
-        $headers = ['Content-Type' => 'application/json'];
+        $headers = ['Content-Type' => 'application/json'] + $error->headers;
 
         if ($descriptor->retryAfterSeconds !== null) {
             $headers['Retry-After'] = (string) $descriptor->retryAfterSeconds;

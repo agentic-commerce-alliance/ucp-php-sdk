@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ucp\Sdk\Kernel;
 
 use Ucp\Sdk\Config\RuntimeConfig;
+use Ucp\Sdk\Domain\Capability\BuyerIdentity;
 use Ucp\Sdk\Domain\Http\HttpRequest;
 use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
@@ -35,6 +36,8 @@ final class RequestContext
     public const ATTR_AGENT_PROFILE_URI = 'ucp.agent_profile_uri';
     /** The {@see Operation\OperationCall} the request names, set once by the operation resolution stage. */
     public const ATTR_OPERATION_CALL = 'ucp.operation_call';
+    /** The verified {@see BuyerIdentity} of a request that carried a user identity token. */
+    public const ATTR_BUYER_IDENTITY = 'ucp.buyer_identity';
 
     /**
      * @param array<string, mixed> $attributes
@@ -74,6 +77,17 @@ final class RequestContext
     /**
      * A request header, matched case-insensitively.
      */
+    /**
+     * The buyer of a request whose user identity token the host verified, or `null` when the request
+     * is not user-authenticated.
+     */
+    public function buyerIdentity(): ?BuyerIdentity
+    {
+        $identity = $this->attributes[self::ATTR_BUYER_IDENTITY] ?? null;
+
+        return $identity instanceof BuyerIdentity ? $identity : null;
+    }
+
     public function header(string $name): ?string
     {
         foreach ($this->request->headers as $key => $value) {

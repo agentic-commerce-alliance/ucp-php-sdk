@@ -100,6 +100,16 @@ Operators should create keys ahead of time and rotate them deliberately.
 - `/ucp/v1/oauth/revoke` (RFC 7009) authenticates the client like the token endpoint and asks the host to revoke the token, which must refuse another client's token and, for a refresh token, invalidate every access token issued from it. The metadata advertises `revocation_endpoint_auth_methods_supported` as the token endpoint's methods
 - every authorize redirect carries `iss` (RFC 9207)
 
+## User Identity Tokens
+
+- an operation gated by a scope in the identity linking `config.scopes` needs a user identity token (`Authorization: Bearer`); the kernel's `IdentityStage` enforces the well-known scopes of each capability specification: `cart:manage` and `checkout:manage` for every operation, `catalog.search:read` and `catalog.lookup:read` for the catalog, `order:read` for reading an order and `order:manage` for anything else on it
+- the host verifies the token through `IdentityLinkingTokenVerifierInterface` (signature or lookup, `iss`, `aud`, `exp`, the client it was issued to, per-scope policy) and returns a `BuyerIdentity`, which providers read from `RequestContext::buyerIdentity()`
+- without a verifier, a gated operation is refused: the SDK does not let an advertised gate stay open
+- no token on a gated operation is `401 identity_required` with `WWW-Authenticate: Bearer realm="<issuer>", resource_metadata="..."`; an invalid, expired or unverifiable token adds `error="invalid_token"`; a valid token without the scope is `403 insufficient_scope` with `error="insufficient_scope"` and `scope` listing the full required set (RFC 6750 section 3, RFC 9728 section 5.1)
+- a token on an operation no scope gates is still verified, and refused when invalid; without a verifier it is ignored and the request stays agent-authenticated
+- the check runs after operation resolution and before idempotency, so a refusal is never stored as the answer to an `Idempotency-Key`
+- a custom scope is the host's to enforce: throw `BearerChallengeException::insufficientScope()` from the provider
+
 ## OAuth State
 
 - authorization codes are stored as SHA-256 hashes, not in plaintext

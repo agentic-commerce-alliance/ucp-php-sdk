@@ -12,13 +12,15 @@ use Ucp\Sdk\Domain\Common\Message;
  * `$path` is the RFC 9535 JSONPath of the offending component for business messages. `$details`
  * lists further messages (schema violations) as `path`/`content` pairs. `$messages` carries a
  * business outcome's own error messages when it refused for several reasons; they replace the single
- * message built from `$content` and `$path`.
+ * message built from `$content` and `$path`. `$headers` are HTTP response headers the occurrence
+ * needs, such as the `WWW-Authenticate` challenge of `identity_required`.
  */
 final class ProtocolError
 {
     /**
      * @param list<array{path: string|null, content: string}> $details
      * @param list<Message> $messages
+     * @param array<string, string> $headers
      */
     public function __construct(
         public readonly ProtocolErrorDescriptor $descriptor,
@@ -27,6 +29,7 @@ final class ProtocolError
         public readonly ?string $path = null,
         public readonly array $details = [],
         public readonly array $messages = [],
+        public readonly array $headers = [],
     ) {
     }
 }

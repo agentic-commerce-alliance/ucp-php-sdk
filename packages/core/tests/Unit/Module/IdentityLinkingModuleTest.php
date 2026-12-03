@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ucp\Sdk\Tests\Unit\Module;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Ucp\Sdk\Config\RuntimeConfig;
@@ -15,6 +16,7 @@ use Ucp\Sdk\Domain\Http\HttpRequest;
 use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
 use Ucp\Sdk\Kernel\Operation\OperationCall;
+use Ucp\Sdk\Kernel\Operation\OperationDefinition;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Module\IdentityLinkingModule;
 use Ucp\Sdk\Protocol\ProtocolPackInterface;
@@ -151,6 +153,47 @@ final class IdentityLinkingModuleTest extends TestCase
         }
 
         return json_encode($declaration, \JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @param list<string> $expected
+     */
+    #[Test]
+    #[DataProvider('wellKnownScopes')]
+    public function itGatesAnOperationByTheWellKnownScopeOfItsCapabilityWhenTheBusinessListsIt(string $capability, string $method, array $expected): void
+    {
+        $this->scopes = [
+            'dev.ucp.shopping.cart:manage' => [],
+            'dev.ucp.shopping.checkout:manage' => [],
+            'dev.ucp.shopping.catalog.search:read' => [],
+            'dev.ucp.shopping.order:read' => [],
+            'dev.ucp.shopping.order:manage' => [],
+        ];
+
+        self::assertSame($expected, $this->module->requiredScopes(new OperationDefinition('op', $capability, $method, '/op'), $this->context(UcpProtocolVersion::V20260825)));
+    }
+
+    /**
+     * @return iterable<string, array{string, string, list<string>}>
+     */
+    public static function wellKnownScopes(): iterable
+    {
+        yield 'cart: every operation is manage' => ['dev.ucp.shopping.cart', 'GET', ['dev.ucp.shopping.cart:manage']];
+        yield 'checkout: every operation is manage' => ['dev.ucp.shopping.checkout', 'POST', ['dev.ucp.shopping.checkout:manage']];
+        yield 'catalog search: read' => ['dev.ucp.shopping.catalog.search', 'POST', ['dev.ucp.shopping.catalog.search:read']];
+        yield 'catalog lookup: not listed, so not gated' => ['dev.ucp.shopping.catalog.lookup', 'POST', []];
+        yield 'order: reading is read' => ['dev.ucp.shopping.order', 'GET', ['dev.ucp.shopping.order:read']];
+        yield 'order: anything else is manage' => ['dev.ucp.shopping.order', 'POST', ['dev.ucp.shopping.order:manage']];
+        yield 'a capability without well-known scopes' => ['dev.ucp.common.location.search', 'POST', []];
+    }
+
+    #[Test]
+    public function itNamesTheIssuerAsRealmAndTheProtectedResourceMetadataForAChallenge(): void
+    {
+        $context = $this->context(UcpProtocolVersion::V20260825);
+
+        self::assertSame('https://shop.example', $this->module->challengeRealm($context));
+        self::assertSame('https://shop.example/.well-known/oauth-protected-resource', $this->module->resourceMetadataUrl($context));
     }
 
     private function context(UcpProtocolVersion $version): RequestContext

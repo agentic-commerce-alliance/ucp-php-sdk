@@ -34,7 +34,7 @@ final class ProtocolErrorCatalogTest extends TestCase
      */
     #[Test]
     #[DataProvider('wireStatuses')]
-    public function itMapsEachCodeToItsWireStatuses(ProtocolErrorCode $code, int $httpStatus, ?int $jsonRpcCode, bool $isBusinessOutcome): void
+    public function itMapsEachCodeToItsWireStatuses(ProtocolErrorCode $code, int $httpStatus, ?int $jsonRpcCode, bool $isBusinessOutcome, MessageSeverity $severity = MessageSeverity::Unrecoverable): void
     {
         (new \ReflectionProperty(ProtocolErrorCatalog::class, 'descriptors'))->setValue(null, null);
 
@@ -44,7 +44,7 @@ final class ProtocolErrorCatalogTest extends TestCase
         self::assertSame($httpStatus, $descriptor->httpStatus);
         self::assertSame($jsonRpcCode, $descriptor->jsonRpcCode);
         self::assertSame($isBusinessOutcome, $descriptor->isBusinessOutcome);
-        self::assertSame(MessageSeverity::Unrecoverable, $descriptor->severity);
+        self::assertSame($severity, $descriptor->severity);
         self::assertNotSame('', $descriptor->defaultContent);
     }
 
@@ -53,7 +53,10 @@ final class ProtocolErrorCatalogTest extends TestCase
      * overview/index.md`, tag v2026-08-25); JSON-RPC -32700, -32600, -32601 and -32602 are the
      * JSON-RPC 2.0 reserved codes. The HTTP statuses of the last four are the SDK's choice.
      *
-     * @return iterable<string, array{ProtocolErrorCode, int, ?int, bool}>
+     * The identity linking rows follow `common/identity-linking/index.md#error-handling`, whose
+     * examples carry `requires_buyer_review`.
+     *
+     * @return iterable<string, array{0: ProtocolErrorCode, 1: int, 2: ?int, 3: bool, 4?: MessageSeverity}>
      */
     public static function wireStatuses(): iterable
     {
@@ -67,6 +70,8 @@ final class ProtocolErrorCatalogTest extends TestCase
         yield 'overview: key_not_found' => [ProtocolErrorCode::KeyNotFound, 401, -32000, false];
         yield 'overview: digest_mismatch' => [ProtocolErrorCode::DigestMismatch, 400, -32600, false];
         yield 'overview: algorithm_unsupported' => [ProtocolErrorCode::AlgorithmUnsupported, 400, -32600, false];
+        yield 'identity linking: identity_required' => [ProtocolErrorCode::IdentityRequired, 401, -32000, false, MessageSeverity::RequiresBuyerReview];
+        yield 'identity linking: insufficient_scope' => [ProtocolErrorCode::InsufficientScope, 403, -32000, false, MessageSeverity::RequiresBuyerReview];
         yield 'overview 403: profile_not_trusted' => [ProtocolErrorCode::ProfileNotTrusted, 403, -32000, false];
         yield 'overview 409: idempotency_conflict' => [ProtocolErrorCode::IdempotencyConflict, 409, -32000, false];
         yield 'overview 429: rate_limited' => [ProtocolErrorCode::RateLimited, 429, -32000, false];

@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace Ucp\Example\Merchant\State;
 
 /**
- * Atomic file-locked JSON persistence for merchant domain state (carts, checkouts, orders).
+ * Atomic file-locked JSON persistence for merchant domain state (carts, checkouts, orders) and the
+ * demo's issued access tokens.
  *
  * Keeps commerce domain state cleanly separated from the SDK's Doctrine DBAL infrastructure tables.
  */
@@ -79,7 +80,7 @@ final class MerchantStateStore
      */
     private function loadUnlocked(): array
     {
-        $empty = ['carts' => [], 'checkouts' => [], 'orders' => []];
+        $empty = ['carts' => [], 'checkouts' => [], 'orders' => [], 'access_tokens' => []];
 
         if (! is_file($this->filePath)) {
             return $empty;

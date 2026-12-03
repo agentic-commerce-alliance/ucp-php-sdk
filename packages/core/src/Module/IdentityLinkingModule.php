@@ -10,6 +10,7 @@ use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
 use Ucp\Sdk\Kernel\Operation\ConfiguredCapabilityModuleInterface;
 use Ucp\Sdk\Kernel\Operation\OperationCall;
+use Ucp\Sdk\Kernel\Operation\OperationDefinition;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\IdentityLinkingProviderInterface;
 
@@ -83,6 +84,40 @@ final class IdentityLinkingModule implements ConfiguredCapabilityModuleInterface
     }
 
     /**
+     * The scopes in `config.scopes` that gate `$operation`, which the kernel enforces with a bearer
+     * token. Each capability's specification names its well-known scopes: `cart:manage` and
+     * `checkout:manage` cover every operation, `catalog.search:read` and `catalog.lookup:read` the
+     * catalog, `order:read` reading an order and `order:manage` everything else on it. A scope the
+     * business does not list gates nothing (identity linking index.md, "Scopes"). Custom scopes are
+     * the host's to enforce, with {@see \Ucp\Sdk\Error\BearerChallengeException}.
+     *
+     * @return list<string>
+     */
+    public function requiredScopes(OperationDefinition $operation, RequestContext $context): array
+    {
+        $scope = self::wellKnownScope($operation);
+
+        return $scope !== null && array_key_exists($scope, $this->provider->scopes($context)) ? [$scope] : [];
+    }
+
+    /**
+     * `realm` of a bearer challenge: the issuer in the RFC 8414 metadata.
+     */
+    public function challengeRealm(RequestContext $context): string
+    {
+        return $this->provider->authorizationServerMetadata($context)->issuer;
+    }
+
+    /**
+     * `resource_metadata` of a bearer challenge (RFC 9728 section 5.1): where the bundle serves the
+     * protected resource metadata.
+     */
+    public function resourceMetadataUrl(RequestContext $context): string
+    {
+        return rtrim($context->config->protocol->baseUri, '/') . '/.well-known/oauth-protected-resource';
+    }
+
+    /**
      * The RFC 9728 protected-resource metadata document.
      *
      * @return array<string, mixed>
@@ -90,5 +125,15 @@ final class IdentityLinkingModule implements ConfiguredCapabilityModuleInterface
     public function protectedResourceMetadata(RequestContext $context): array
     {
         return $this->provider->protectedResourceMetadata($context)->toWire();
+    }
+
+    private static function wellKnownScope(OperationDefinition $operation): ?string
+    {
+        return match ($operation->capability) {
+            UcpCapability::Cart->value, UcpCapability::Checkout->value => $operation->capability . ':manage',
+            UcpCapability::CatalogSearch->value, UcpCapability::CatalogLookup->value => $operation->capability . ':read',
+            UcpCapability::Order->value => $operation->capability . ($operation->httpMethod === 'GET' ? ':read' : ':manage'),
+            default => null,
+        };
     }
 }

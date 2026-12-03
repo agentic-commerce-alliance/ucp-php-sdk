@@ -23,6 +23,7 @@ final class StageOrder
     public const SIGNATURE = 500;
     public const RESPONSE_SIGNING = 550;
     public const RESOLUTION = 580;
+    public const IDENTITY = 590;
     public const IDEMPOTENCY = 600;
     public const NEGOTIATION = 700;
     public const DISPATCH = 800;
