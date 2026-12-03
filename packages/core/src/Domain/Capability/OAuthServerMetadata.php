@@ -12,6 +12,10 @@ namespace Ucp\Sdk\Domain\Capability;
  * `["S256"]` (RFC 7636 section 4.2 keeps `plain` for clients that cannot hash, which UCP does not
  * accept) and RFC 8414 would read an omitted value as "not supported". `iss` on the authorization
  * response (RFC 9207) is advertised by default so a client can detect mix-up attacks.
+ *
+ * `grant_types_supported` defaults to the authorization code grant alone. List `refresh_token` only
+ * with an {@see \Ucp\Sdk\Provider\IdentityLinkingRefreshInterface}; the bundle's token endpoint
+ * refuses a grant type the metadata does not list.
  */
 final class OAuthServerMetadata
 {
@@ -29,7 +33,7 @@ final class OAuthServerMetadata
         public readonly string $tokenEndpoint,
         public readonly array $scopesSupported = [],
         public readonly array $responseTypesSupported = ['code'],
-        public readonly array $grantTypesSupported = ['authorization_code', 'refresh_token'],
+        public readonly array $grantTypesSupported = ['authorization_code'],
         public readonly array $tokenEndpointAuthMethodsSupported = ['client_secret_post', 'private_key_jwt'],
         public readonly bool $authorizationResponseIssParameterSupported = true,
     ) {

@@ -192,7 +192,7 @@ controllers. The controllers are `RestFrontController`, `DiscoveryController`, `
 | `GET /ucp/v1/orders` | Removed. Only `GET /ucp/v1/orders/{id}` remains |
 | `PATCH` on `/ucp/v1/carts/{id}` and `/ucp/v1/checkout-sessions/{id}` | Removed. Use `PUT` |
 | `/ucp/v1/oauth/authorize` | Accepts `GET` and `POST`. `404` without an `IdentityLinkingAuthorizationInterface` service |
-| `/ucp/v1/oauth/token` | `404` without an `IdentityLinkingAuthorizationInterface` service. Requires `redirect_uri` and client authentication with a method the metadata advertises; `401 invalid_client` otherwise |
+| `/ucp/v1/oauth/token` | `404` without an `IdentityLinkingAuthorizationInterface` service. Requires `redirect_uri` and client authentication with a method the metadata advertises; `401 invalid_client` otherwise. `grant_type=refresh_token` only with an `IdentityLinkingRefreshInterface` service and `refresh_token` in `grant_types_supported` |
 | `/.well-known/oauth-authorization-server` | `404` while identity linking is not registered or not served |
 | `/.well-known/oauth-protected-resource` | New. `404` while identity linking is not registered or not served |
 | `/ucp/v1/permalink/{items}` | New |

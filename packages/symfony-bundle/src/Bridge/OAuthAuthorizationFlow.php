@@ -10,10 +10,14 @@ use Ucp\Sdk\Domain\Capability\OAuthAuthorizationDecision;
 use Ucp\Sdk\Domain\Capability\OAuthAuthorizationRequest;
 use Ucp\Sdk\Domain\Capability\OAuthClientCredentials;
 use Ucp\Sdk\Domain\Capability\OAuthGrant;
+use Ucp\Sdk\Domain\Capability\OAuthRefreshRequest;
+use Ucp\Sdk\Domain\Capability\OAuthServerMetadata;
+use Ucp\Sdk\Domain\Capability\OAuthTokenResponse;
 use Ucp\Sdk\Enum\OAuthClientAuthMethod;
 use Ucp\Sdk\Internal\Json;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface;
+use Ucp\Sdk\Provider\IdentityLinkingRefreshInterface;
 use Ucp\Sdk\Repository\OAuthStateRepositoryInterface;
 use Ucp\Sdk\Repository\Record\OAuthStateRecord;
 use Ucp\Sdk\Security\PkceVerifier;
@@ -23,7 +27,8 @@ use Ucp\Sdk\Service\ClockInterface;
  * The authorization code flow behind `OAuthController`, registered only when the host provides an
  * {@see IdentityLinkingAuthorizationInterface}. It owns PKCE `S256`, the single-use, hashed
  * authorization code bound to its client and `redirect_uri`, and reading the client's credentials at
- * the token endpoint; the host owns clients and checks their credentials, buyers and tokens.
+ * the token endpoint; the host owns clients and checks their credentials, buyers and tokens. The
+ * refresh token grant is served only with an {@see IdentityLinkingRefreshInterface}.
  *
  * @internal
  */
@@ -32,11 +37,14 @@ final class OAuthAuthorizationFlow
     private const INVALID_CODE = 'Authorization code is invalid, expired, or already used.';
     private const ONE_METHOD = 'Use exactly one client authentication method.';
     private const JWT_BEARER = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer';
+    private const AUTHORIZATION_CODE = 'authorization_code';
+    private const REFRESH_TOKEN = 'refresh_token';
 
     public function __construct(
         private readonly IdentityLinkingAuthorizationInterface $authorization,
         private readonly OAuthStateRepositoryInterface $oauthStates,
         private readonly ClockInterface $clock,
+        private readonly ?IdentityLinkingRefreshInterface $refresh = null,
     ) {
     }
 
@@ -73,23 +81,41 @@ final class OAuthAuthorizationFlow
         return $this->answer($this->authorization->authorize($authorizationRequest, $context), $authorizationRequest, $codeChallenge, $context);
     }
 
-    /**
-     * @param list<string> $authMethods the advertised `token_endpoint_auth_methods_supported`
-     */
-    public function token(Request $request, RequestContext $context, array $authMethods): Response
+    public function token(Request $request, RequestContext $context, OAuthServerMetadata $metadata): Response
     {
         $params = self::requestParams($request);
+        $grantType = self::param($params, 'grant_type');
 
-        if (self::param($params, 'grant_type') !== 'authorization_code') {
-            return self::oauthError('unsupported_grant_type', 'Only grant_type=authorization_code is supported.');
+        if (! $this->servesGrant($grantType, $metadata)) {
+            return self::oauthError('unsupported_grant_type', sprintf('grant_type must be one of: %s.', implode(', ', $this->servedGrants($metadata))));
         }
 
-        $clientId = $this->authenticateClient($request, $params, $authMethods, $context);
+        $clientId = $this->authenticateClient($request, $params, $metadata->tokenEndpointAuthMethodsSupported, $context);
 
         if ($clientId instanceof Response) {
             return $clientId;
         }
 
+        $tokens = $grantType === self::REFRESH_TOKEN
+            ? $this->refreshTokens($params, $clientId, $context)
+            : $this->exchangeCode($params, $clientId, $context);
+
+        if ($tokens instanceof Response) {
+            return $tokens;
+        }
+
+        return new Response(Json::encode($tokens->toWire()), Response::HTTP_OK, [
+            'Content-Type' => 'application/json',
+            'Cache-Control' => 'no-store',
+            'Pragma' => 'no-cache',
+        ]);
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    private function exchangeCode(array $params, string $clientId, RequestContext $context): OAuthTokenResponse|Response
+    {
         $code = self::param($params, 'code');
         $redirectUri = self::param($params, 'redirect_uri');
         $codeVerifier = self::param($params, 'code_verifier');
@@ -101,15 +127,41 @@ final class OAuthAuthorizationFlow
 
         $grant = $this->redeem($code, $clientId, $redirectUri, $codeVerifier, $context);
 
-        if (is_string($grant)) {
-            return self::oauthError('invalid_grant', $grant);
+        return is_string($grant) ? self::oauthError('invalid_grant', $grant) : $this->authorization->issueTokens($grant, $context);
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    private function refreshTokens(array $params, string $clientId, RequestContext $context): OAuthTokenResponse|Response
+    {
+        $refreshToken = self::param($params, 'refresh_token');
+
+        if ($refreshToken === null || $this->refresh === null) {
+            return self::oauthError('invalid_request', 'refresh_token is required.');
         }
 
-        return new Response(Json::encode($this->authorization->issueTokens($grant, $context)->toWire()), Response::HTTP_OK, [
-            'Content-Type' => 'application/json',
-            'Cache-Control' => 'no-store',
-            'Pragma' => 'no-cache',
-        ]);
+        return $this->refresh->refreshTokens(new OAuthRefreshRequest($refreshToken, $clientId, self::param($params, 'scope')), $context)
+            ?? self::oauthError('invalid_grant', 'Refresh token is invalid, expired, revoked, or was issued to another client.');
+    }
+
+    /**
+     * A grant is served when the metadata advertises it and the bundle can redeem it: the refresh
+     * token grant only with an {@see IdentityLinkingRefreshInterface}.
+     */
+    private function servesGrant(?string $grantType, OAuthServerMetadata $metadata): bool
+    {
+        return $grantType !== null && in_array($grantType, $this->servedGrants($metadata), true);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function servedGrants(OAuthServerMetadata $metadata): array
+    {
+        $redeemable = $this->refresh === null ? [self::AUTHORIZATION_CODE] : [self::AUTHORIZATION_CODE, self::REFRESH_TOKEN];
+
+        return array_values(array_intersect($redeemable, $metadata->grantTypesSupported));
     }
 
     /**

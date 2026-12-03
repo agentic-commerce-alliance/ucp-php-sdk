@@ -130,6 +130,8 @@ class Ucp\Sdk\Domain\Capability\OAuthClientCredentials
   - __construct(Ucp\Sdk\Enum\OAuthClientAuthMethod $method, ?string $clientId, ?string $clientSecret = null, ?string $clientAssertion = null)
 class Ucp\Sdk\Domain\Capability\OAuthGrant
   - __construct(string $subject, string $clientId, string $scope = '')
+class Ucp\Sdk\Domain\Capability\OAuthRefreshRequest
+  - __construct(string $refreshToken, string $clientId, ?string $scope = null)
 class Ucp\Sdk\Domain\Capability\OAuthServerMetadata
   - __construct(string $issuer, string $authorizationEndpoint, string $tokenEndpoint, array $scopesSupported = [], array $responseTypesSupported = [], array $grantTypesSupported = [], array $tokenEndpointAuthMethodsSupported = [], bool $authorizationResponseIssParameterSupported = true)
   - toWire(): array
@@ -558,6 +560,8 @@ interface Ucp\Sdk\Provider\IdentityLinkingProviderInterface
   - protectedResourceMetadata(Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\ProtectedResourceMetadata
   - providers(Ucp\Sdk\Kernel\RequestContext $context): array
   - scopes(Ucp\Sdk\Kernel\RequestContext $context): array
+interface Ucp\Sdk\Provider\IdentityLinkingRefreshInterface
+  - refreshTokens(Ucp\Sdk\Domain\Capability\OAuthRefreshRequest $request, Ucp\Sdk\Kernel\RequestContext $context): ?Ucp\Sdk\Domain\Capability\OAuthTokenResponse
 interface Ucp\Sdk\Provider\LocationProviderInterface
   - lookup(Ucp\Sdk\Domain\Capability\LocationLookupRequest $request, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\LocationLookupResult
   - search(Ucp\Sdk\Domain\Capability\LocationSearchRequest $request, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\LocationSearchResult

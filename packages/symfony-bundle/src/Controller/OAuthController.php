@@ -97,7 +97,7 @@ final class OAuthController
             return $this->notFound();
         }
 
-        return $this->flow->token($request, $context, $this->identityLinking->tokenEndpointAuthMethods($context));
+        return $this->flow->token($request, $context, $this->identityLinking->authorizationServer($context));
     }
 
     /**
