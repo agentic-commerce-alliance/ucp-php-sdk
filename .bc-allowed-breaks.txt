@@ -99,3 +99,8 @@
 # whole metadata instead of the auth methods alone. See CHANGELOG.md, "Changed (breaking)".
 [BC] REMOVED: Method Ucp\Sdk\Module\IdentityLinkingModule#tokenEndpointAuthMethods() was removed
 [BC] CHANGED: Default parameter value for parameter $grantTypesSupported of Ucp\Sdk\Domain\Capability\OAuthServerMetadata#__construct() changed from array (
+
+# Token revocation (v1 decision IL8 in docs/v1-decisions-log.md). UCP identity linking requires
+# RFC 7009 revocation of every business, so the hook is part of the existing interface rather than
+# an optional second one. See CHANGELOG.md, "Changed (breaking)" under Unreleased.
+[BC] ADDED: Method revokeToken() was added to interface Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface

@@ -69,6 +69,7 @@ final class DynamicVersionRouteLoader extends Loader
         $routes->add('ucp_oauth_authorization_server', self::route('/.well-known/oauth-authorization-server', ['_controller' => OAuthController::class . '::authorizationServerMetadata'], ['GET']));
         $routes->add('ucp_oauth_authorize', self::route('/ucp/v1/oauth/authorize', ['_controller' => OAuthController::class . '::authorize'], ['GET', 'POST']));
         $routes->add('ucp_oauth_token', self::route('/ucp/v1/oauth/token', ['_controller' => OAuthController::class . '::token'], ['POST']));
+        $routes->add('ucp_oauth_revoke', self::route('/ucp/v1/oauth/revoke', ['_controller' => OAuthController::class . '::revoke'], ['POST']));
         $routes->add('ucp_permalink_primary', self::route('/ucp/v1/permalink/{items}', ['_controller' => PermalinkController::class . '::redirect', 'items' => ''], ['GET'], ['items' => '.*']));
         $routes->add('ucp_a2a_agent_card_primary', self::route('/.well-known/agent-card.json', ['_controller' => A2aController::class . '::agentCard'], ['GET']));
         $routes->add('ucp_a2a_rpc_primary', self::route('/ucp/a2a', ['_controller' => A2aController::class . '::rpc'], ['POST']));

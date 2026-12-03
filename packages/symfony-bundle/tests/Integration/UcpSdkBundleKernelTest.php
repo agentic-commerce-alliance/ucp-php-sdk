@@ -27,6 +27,7 @@ use Ucp\Sdk\Domain\Capability\OAuthAuthorizationRequest;
 use Ucp\Sdk\Domain\Capability\OAuthClientCredentials;
 use Ucp\Sdk\Domain\Capability\OAuthGrant;
 use Ucp\Sdk\Domain\Capability\OAuthRefreshRequest;
+use Ucp\Sdk\Domain\Capability\OAuthRevocationRequest;
 use Ucp\Sdk\Domain\Capability\OAuthServerMetadata;
 use Ucp\Sdk\Domain\Capability\OAuthTokenResponse;
 use Ucp\Sdk\Domain\Capability\PermalinkIntent;
@@ -49,6 +50,7 @@ use Ucp\Sdk\Domain\Profile\ProfileEntity;
 use Ucp\Sdk\Domain\Security\AgentKeyDirectory;
 use Ucp\Sdk\Domain\Security\ManagedSigningKey;
 use Ucp\Sdk\Enum\OAuthClientAuthMethod;
+use Ucp\Sdk\Enum\OAuthRevocationOutcome;
 use Ucp\Sdk\Enum\SignatureAlgorithm;
 use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
@@ -988,6 +990,60 @@ final class UcpSdkBundleKernelTest extends TestCase
     }
 
     #[Test]
+    public function oauthRevocationEndpointRevokesForTheAuthenticatedClient(): void
+    {
+        $kernel = $this->bootKernel(['identity_linking' => true, 'oauth_authorization' => true]);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $revoked = $kernel->handle(Request::create('https://shop.example/ucp/v1/oauth/revoke', 'POST', ['token' => 'token-of-agent', 'token_type_hint' => 'refresh_token'], [], [], ['HTTP_AUTHORIZATION' => 'Basic ' . base64_encode('agent:secret-of-agent')]));
+        self::assertSame(200, $revoked->getStatusCode(), (string) $revoked->getContent());
+        self::assertSame('', $revoked->getContent());
+        self::assertTrue($revoked->headers->hasCacheControlDirective('no-store'));
+
+        $unknownHint = $this->revocationRequest($kernel, ['token' => 'unknown-token', 'token_type_hint' => 'id_token', 'client_id' => 'agent', 'client_secret' => 'secret-of-agent']);
+        self::assertSame(200, $unknownHint->getStatusCode(), (string) $unknownHint->getContent());
+    }
+
+    #[Test]
+    public function oauthRevocationEndpointRejectsEachInvalidRequestWithTheMatchingError(): void
+    {
+        $kernel = $this->bootKernel(['identity_linking' => true, 'oauth_authorization' => true]);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $this->assertOAuthError($this->revocationRequest($kernel, ['token' => 'token-of-agent']), 'invalid_client', 'Client authentication is required.', 401);
+        $this->assertOAuthError(
+            $this->revocationRequest($kernel, ['token' => 'token-of-agent', 'client_id' => 'agent', 'client_secret' => 'wrong']),
+            'invalid_client',
+            'Client authentication failed.',
+            401,
+        );
+        $this->assertOAuthError(
+            $this->revocationRequest($kernel, ['client_id' => 'agent', 'client_secret' => 'secret-of-agent']),
+            'invalid_request',
+            'token is required.',
+        );
+        $this->assertOAuthError(
+            $this->revocationRequest($kernel, ['token' => 'token-of-agent', 'client_id' => 'other-agent', 'client_secret' => 'secret-of-other-agent']),
+            'invalid_grant',
+            'The token was issued to another client.',
+        );
+        $this->assertOAuthError(
+            $this->revocationRequest($kernel, ['token' => 'self-contained', 'token_type_hint' => 'access_token', 'client_id' => 'agent', 'client_secret' => 'secret-of-agent']),
+            'unsupported_token_type',
+            'This token type cannot be revoked.',
+        );
+    }
+
+    #[Test]
+    public function oauthRevocationEndpointIsNotServedWithoutTheHostAuthorization(): void
+    {
+        $kernel = $this->bootKernel(['identity_linking' => true]);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $this->assertEndpointNotFound($this->revocationRequest($kernel, ['token' => 'token-of-agent', 'client_id' => 'agent', 'client_secret' => 'secret-of-agent']));
+    }
+
+    #[Test]
     public function oauthTokenEndpointChallengesAFailedBasicAuthentication(): void
     {
         $kernel = $this->bootKernel(['identity_linking' => true, 'oauth_authorization' => true]);
@@ -1248,6 +1304,14 @@ final class UcpSdkBundleKernelTest extends TestCase
     private function tokenRequest(BundleTestKernel $kernel, array $params): Response
     {
         return $kernel->handle(Request::create('https://shop.example/ucp/v1/oauth/token', 'POST', $params));
+    }
+
+    /**
+     * @param array<string, string> $params
+     */
+    private function revocationRequest(BundleTestKernel $kernel, array $params): Response
+    {
+        return $kernel->handle(Request::create('https://shop.example/ucp/v1/oauth/revoke', 'POST', $params));
     }
 
     private function assertOAuthError(Response $response, string $error, string $description, int $status = 400): void
@@ -1759,7 +1823,8 @@ final class FakeIdentityLinkingProvider implements IdentityLinkingProviderInterf
  * Accepts `https://agent.example/cb` for every client. Client `agent-denied` is refused,
  * `agent-login` has to sign in first, every other client is granted for `buyer-1`. A client
  * authenticates with the secret `secret-of-{client_id}`, or as `agent` with the assertion
- * `assertion-of-agent`.
+ * `assertion-of-agent`. Revocation refuses `self-contained` as an unsupported type, refuses
+ * `token-of-{owner}` for any other client, and treats every other token as revoked.
  */
 final class FakeIdentityLinkingAuthorization implements IdentityLinkingAuthorizationInterface
 {
@@ -1788,6 +1853,15 @@ final class FakeIdentityLinkingAuthorization implements IdentityLinkingAuthoriza
     public function issueTokens(OAuthGrant $grant, RequestContext $context): OAuthTokenResponse
     {
         return new OAuthTokenResponse('token-for-' . $grant->subject . '-to-' . $grant->clientId, 600, scope: $grant->scope);
+    }
+
+    public function revokeToken(OAuthRevocationRequest $request, RequestContext $context): OAuthRevocationOutcome
+    {
+        return match (true) {
+            $request->token === 'self-contained' => OAuthRevocationOutcome::UnsupportedTokenType,
+            str_starts_with($request->token, 'token-of-') && $request->token !== 'token-of-' . $request->clientId => OAuthRevocationOutcome::IssuedToAnotherClient,
+            default => OAuthRevocationOutcome::Revoked,
+        };
     }
 }
 

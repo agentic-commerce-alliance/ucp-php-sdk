@@ -132,8 +132,10 @@ class Ucp\Sdk\Domain\Capability\OAuthGrant
   - __construct(string $subject, string $clientId, string $scope = '')
 class Ucp\Sdk\Domain\Capability\OAuthRefreshRequest
   - __construct(string $refreshToken, string $clientId, ?string $scope = null)
+class Ucp\Sdk\Domain\Capability\OAuthRevocationRequest
+  - __construct(string $token, string $clientId, ?string $tokenTypeHint = null)
 class Ucp\Sdk\Domain\Capability\OAuthServerMetadata
-  - __construct(string $issuer, string $authorizationEndpoint, string $tokenEndpoint, array $scopesSupported = [], array $responseTypesSupported = [], array $grantTypesSupported = [], array $tokenEndpointAuthMethodsSupported = [], bool $authorizationResponseIssParameterSupported = true)
+  - __construct(string $issuer, string $authorizationEndpoint, string $tokenEndpoint, array $scopesSupported = [], array $responseTypesSupported = [], array $grantTypesSupported = [], array $tokenEndpointAuthMethodsSupported = [], bool $authorizationResponseIssParameterSupported = true, ?string $revocationEndpoint = null)
   - toWire(): array
 class Ucp\Sdk\Domain\Capability\OAuthTokenResponse
   - __construct(string $accessToken, int $expiresIn, ?string $refreshToken = null, ?string $scope = null, string $tokenType = 'Bearer')
@@ -426,6 +428,8 @@ enum Ucp\Sdk\Enum\OAuthClientAuthMethod
   - static cases(): array
   - static from(string|int $value): static
   - static tryFrom(string|int $value): ?static
+enum Ucp\Sdk\Enum\OAuthRevocationOutcome
+  - static cases(): array
 enum Ucp\Sdk\Enum\OrderAdjustmentStatus
   - static cases(): array
   - static from(string|int $value): static
@@ -555,6 +559,7 @@ interface Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface
   - authorize(Ucp\Sdk\Domain\Capability\OAuthAuthorizationRequest $request, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\OAuthAuthorizationDecision
   - isRedirectUriAllowed(string $clientId, string $redirectUri, Ucp\Sdk\Kernel\RequestContext $context): bool
   - issueTokens(Ucp\Sdk\Domain\Capability\OAuthGrant $grant, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\OAuthTokenResponse
+  - revokeToken(Ucp\Sdk\Domain\Capability\OAuthRevocationRequest $request, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Enum\OAuthRevocationOutcome
 interface Ucp\Sdk\Provider\IdentityLinkingProviderInterface
   - authorizationServerMetadata(Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\OAuthServerMetadata
   - protectedResourceMetadata(Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\ProtectedResourceMetadata
