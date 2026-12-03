@@ -26,6 +26,7 @@ use Ucp\Sdk\Domain\Capability\OAuthAuthorizationDecision;
 use Ucp\Sdk\Domain\Capability\OAuthAuthorizationRequest;
 use Ucp\Sdk\Domain\Capability\OAuthClientCredentials;
 use Ucp\Sdk\Domain\Capability\OAuthGrant;
+use Ucp\Sdk\Domain\Capability\OAuthRefreshRequest;
 use Ucp\Sdk\Domain\Capability\OAuthServerMetadata;
 use Ucp\Sdk\Domain\Capability\OAuthTokenResponse;
 use Ucp\Sdk\Domain\Capability\PermalinkIntent;
@@ -62,6 +63,7 @@ use Ucp\Sdk\Provider\CheckoutProviderInterface;
 use Ucp\Sdk\Provider\Extension\CheckoutAp2KeysInterface;
 use Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface;
 use Ucp\Sdk\Provider\IdentityLinkingProviderInterface;
+use Ucp\Sdk\Provider\IdentityLinkingRefreshInterface;
 use Ucp\Sdk\Provider\LoyaltyProviderInterface;
 use Ucp\Sdk\Provider\PermalinkProviderInterface;
 use Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface;
@@ -801,7 +803,7 @@ final class UcpSdkBundleKernelTest extends TestCase
         $this->assertOAuthError(
             $this->tokenRequest($kernel, ['grant_type' => 'refresh_token']),
             'unsupported_grant_type',
-            'Only grant_type=authorization_code is supported.',
+            'grant_type must be one of: authorization_code.',
         );
         $this->assertOAuthError(
             $this->tokenRequest($kernel, ['grant_type' => 'authorization_code', 'code' => $this->authorizationCode($kernel, $challenge), 'client_id' => 'agent', 'client_secret' => 'secret-of-agent', 'code_verifier' => $verifier]),
@@ -924,6 +926,65 @@ final class UcpSdkBundleKernelTest extends TestCase
             'invalid_request',
             'Use exactly one client authentication method.',
         );
+    }
+
+    #[Test]
+    public function oauthTokenEndpointRedeemsARefreshTokenThroughTheHostHook(): void
+    {
+        $kernel = $this->bootKernel(['identity_linking' => true, 'oauth_authorization' => true, 'advertise_refresh' => true, 'oauth_refresh' => true]);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $token = $this->tokenRequest($kernel, ['grant_type' => 'refresh_token', 'refresh_token' => 'refresh-of-agent', 'scope' => 'dev.ucp.shopping.order:read', 'client_id' => 'agent', 'client_secret' => 'secret-of-agent']);
+
+        self::assertSame(200, $token->getStatusCode(), (string) $token->getContent());
+        self::assertTrue($token->headers->hasCacheControlDirective('no-store'));
+        $tokenData = json_decode((string) $token->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($tokenData);
+        self::assertSame('refreshed-token-to-agent', $tokenData['access_token']);
+        self::assertSame('dev.ucp.shopping.order:read', $tokenData['scope']);
+    }
+
+    #[Test]
+    public function oauthTokenEndpointRejectsEachInvalidRefreshRequestWithTheMatchingError(): void
+    {
+        $kernel = $this->bootKernel(['identity_linking' => true, 'oauth_authorization' => true, 'advertise_refresh' => true, 'oauth_refresh' => true]);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $this->assertOAuthError(
+            $this->tokenRequest($kernel, ['grant_type' => 'refresh_token', 'refresh_token' => 'refresh-of-agent']),
+            'invalid_client',
+            'Client authentication is required.',
+            401,
+        );
+        $this->assertOAuthError(
+            $this->tokenRequest($kernel, ['grant_type' => 'refresh_token', 'client_id' => 'agent', 'client_secret' => 'secret-of-agent']),
+            'invalid_request',
+            'refresh_token is required.',
+        );
+        $this->assertOAuthError(
+            $this->tokenRequest($kernel, ['grant_type' => 'refresh_token', 'refresh_token' => 'refresh-of-agent', 'client_id' => 'other-agent', 'client_secret' => 'secret-of-other-agent']),
+            'invalid_grant',
+            'Refresh token is invalid, expired, revoked, or was issued to another client.',
+        );
+        $this->assertOAuthError(
+            $this->tokenRequest($kernel, ['grant_type' => 'password', 'client_id' => 'agent', 'client_secret' => 'secret-of-agent']),
+            'unsupported_grant_type',
+            'grant_type must be one of: authorization_code, refresh_token.',
+        );
+    }
+
+    #[Test]
+    public function oauthTokenEndpointRefusesTheRefreshGrantWithoutTheHookOrWithoutAdvertisingIt(): void
+    {
+        $refresh = ['grant_type' => 'refresh_token', 'refresh_token' => 'refresh-of-agent', 'client_id' => 'agent', 'client_secret' => 'secret-of-agent'];
+
+        $hookOnly = $this->bootKernel(['identity_linking' => true, 'oauth_authorization' => true, 'oauth_refresh' => true]);
+        $this->bootstrapAndGenerateKey($hookOnly);
+        $this->assertOAuthError($this->tokenRequest($hookOnly, $refresh), 'unsupported_grant_type', 'grant_type must be one of: authorization_code.');
+
+        $advertisedOnly = $this->bootKernel(['identity_linking' => true, 'oauth_authorization' => true, 'advertise_refresh' => true]);
+        $this->bootstrapAndGenerateKey($advertisedOnly);
+        $this->assertOAuthError($this->tokenRequest($advertisedOnly, $refresh), 'unsupported_grant_type', 'grant_type must be one of: authorization_code.');
     }
 
     #[Test]
@@ -1481,11 +1542,16 @@ final class BundleTestKernel extends Kernel
         }
 
         if (($this->options['identity_linking'] ?? false) === true) {
-            $container->register(IdentityLinkingProviderInterface::class, FakeIdentityLinkingProvider::class);
+            $container->register(IdentityLinkingProviderInterface::class, FakeIdentityLinkingProvider::class)
+                ->setArguments([($this->options['advertise_refresh'] ?? false) === true]);
         }
 
         if (($this->options['oauth_authorization'] ?? false) === true) {
             $container->register(IdentityLinkingAuthorizationInterface::class, FakeIdentityLinkingAuthorization::class);
+        }
+
+        if (($this->options['oauth_refresh'] ?? false) === true) {
+            $container->register(IdentityLinkingRefreshInterface::class, FakeIdentityLinkingRefresh::class);
         }
 
         if (($this->options['original_request_uri'] ?? false) === true) {
@@ -1655,6 +1721,10 @@ final class FakePermalinkProvider implements PermalinkProviderInterface
 /** @internal */
 final class FakeIdentityLinkingProvider implements IdentityLinkingProviderInterface
 {
+    public function __construct(private readonly bool $advertiseRefresh = false)
+    {
+    }
+
     public function authorizationServerMetadata(RequestContext $context): OAuthServerMetadata
     {
         return new OAuthServerMetadata(
@@ -1662,6 +1732,7 @@ final class FakeIdentityLinkingProvider implements IdentityLinkingProviderInterf
             'https://shop.example/ucp/v1/oauth/authorize',
             'https://shop.example/ucp/v1/oauth/token',
             ['dev.ucp.shopping.order:read'],
+            grantTypesSupported: $this->advertiseRefresh ? ['authorization_code', 'refresh_token'] : ['authorization_code'],
             tokenEndpointAuthMethodsSupported: ['client_secret_basic', 'client_secret_post', 'private_key_jwt'],
         );
     }
@@ -1717,6 +1788,21 @@ final class FakeIdentityLinkingAuthorization implements IdentityLinkingAuthoriza
     public function issueTokens(OAuthGrant $grant, RequestContext $context): OAuthTokenResponse
     {
         return new OAuthTokenResponse('token-for-' . $grant->subject . '-to-' . $grant->clientId, 600, scope: $grant->scope);
+    }
+}
+
+/**
+ * @internal
+ *
+ * Redeems `refresh-of-{client_id}` for that client only, echoing the requested scope.
+ */
+final class FakeIdentityLinkingRefresh implements IdentityLinkingRefreshInterface
+{
+    public function refreshTokens(OAuthRefreshRequest $request, RequestContext $context): ?OAuthTokenResponse
+    {
+        return $request->refreshToken === 'refresh-of-' . $request->clientId
+            ? new OAuthTokenResponse('refreshed-token-to-' . $request->clientId, 600, scope: $request->scope)
+            : null;
     }
 }
 

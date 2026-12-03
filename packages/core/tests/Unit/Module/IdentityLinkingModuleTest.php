@@ -123,12 +123,12 @@ final class IdentityLinkingModuleTest extends TestCase
     }
 
     #[Test]
-    public function theTokenEndpointAcceptsTheAuthMethodsTheMetadataAdvertises(): void
+    public function theTokenEndpointServesTheAuthorizationServerTheProviderDescribes(): void
     {
-        self::assertSame(
-            ['client_secret_post', 'private_key_jwt'],
-            $this->module->tokenEndpointAuthMethods($this->context(UcpProtocolVersion::V20260825)),
-        );
+        $server = $this->module->authorizationServer($this->context(UcpProtocolVersion::V20260825));
+
+        self::assertSame(['client_secret_post', 'private_key_jwt'], $server->tokenEndpointAuthMethodsSupported);
+        self::assertSame(['authorization_code'], $server->grantTypesSupported);
     }
 
     #[Test]

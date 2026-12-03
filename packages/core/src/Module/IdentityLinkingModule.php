@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Module;
 
+use Ucp\Sdk\Domain\Capability\OAuthServerMetadata;
 use Ucp\Sdk\Domain\Common\JsonObject;
 use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
@@ -73,14 +74,12 @@ final class IdentityLinkingModule implements ConfiguredCapabilityModuleInterface
     }
 
     /**
-     * The client authentication methods the token endpoint accepts: the metadata's
-     * `token_endpoint_auth_methods_supported`.
-     *
-     * @return list<string>
+     * The authorization server the token endpoint serves: the client authentication methods and
+     * grant types it accepts are the ones its metadata advertises.
      */
-    public function tokenEndpointAuthMethods(RequestContext $context): array
+    public function authorizationServer(RequestContext $context): OAuthServerMetadata
     {
-        return $this->provider->authorizationServerMetadata($context)->tokenEndpointAuthMethodsSupported;
+        return $this->provider->authorizationServerMetadata($context);
     }
 
     /**

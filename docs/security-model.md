@@ -96,6 +96,7 @@ Operators should create keys ahead of time and rotate them deliberately.
 - PKCE `S256` is required; `plain` is not offered
 - the token endpoint requires the `redirect_uri` the code was issued for, and the same `client_id`
 - the token endpoint authenticates the client with exactly one method the metadata advertises in `token_endpoint_auth_methods_supported`; the bundle parses `client_secret_basic`, `client_secret_post`, `private_key_jwt` and `none`, the host checks the credential, and every failure is `401 invalid_client` (RFC 6749 sections 2.3 and 5.2)
+- the token endpoint serves a grant type only when the metadata lists it in `grant_types_supported` and the bundle can redeem it; `refresh_token` needs an `IdentityLinkingRefreshInterface` service, which must refuse a token issued to another client, refuse a wider scope, and rotate refresh tokens with reuse detection (RFC 6749 section 6, RFC 9700 section 2.2.2). The default metadata lists `authorization_code` only
 - every authorize redirect carries `iss` (RFC 9207)
 
 ## OAuth State

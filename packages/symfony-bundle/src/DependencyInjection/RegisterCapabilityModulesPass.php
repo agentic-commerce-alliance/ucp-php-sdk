@@ -28,6 +28,7 @@ use Ucp\Sdk\Provider\Extension\CheckoutAp2KeysInterface;
 use Ucp\Sdk\Provider\Extension\PaymentMandateVerifierInterface;
 use Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface;
 use Ucp\Sdk\Provider\IdentityLinkingProviderInterface;
+use Ucp\Sdk\Provider\IdentityLinkingRefreshInterface;
 use Ucp\Sdk\Provider\LocationProviderInterface;
 use Ucp\Sdk\Provider\LoyaltyProviderInterface;
 use Ucp\Sdk\Provider\OrderProviderInterface;
@@ -87,6 +88,7 @@ final class RegisterCapabilityModulesPass implements CompilerPassInterface
             new Reference(IdentityLinkingAuthorizationInterface::class),
             new Reference(OAuthStateRepositoryInterface::class),
             new Reference(ClockInterface::class),
+            $this->hasService($container, IdentityLinkingRefreshInterface::class) ? new Reference(IdentityLinkingRefreshInterface::class) : null,
         ]));
     }
 
