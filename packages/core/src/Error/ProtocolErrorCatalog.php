@@ -104,7 +104,9 @@ final class ProtocolErrorCatalog
             return new ProtocolError($descriptor, $descriptor->defaultContent);
         }
 
-        return new ProtocolError($descriptor, self::contentOf($failure, $descriptor), $failure->continueUrl, null, $failure->details);
+        $headers = $failure instanceof BearerChallengeException ? ['WWW-Authenticate' => $failure->challenge] : [];
+
+        return new ProtocolError($descriptor, self::contentOf($failure, $descriptor), $failure->continueUrl, null, $failure->details, headers: $headers);
     }
 
     private static function contentOf(\Throwable $failure, ProtocolErrorDescriptor $descriptor): string
@@ -131,6 +133,8 @@ final class ProtocolErrorCatalog
             self::row(ProtocolErrorCode::DigestMismatch, 400, -32600, 'The request body does not match its Content-Digest.'),
             self::row(ProtocolErrorCode::AlgorithmUnsupported, 400, -32600, 'The signature algorithm is not supported.'),
             self::row(ProtocolErrorCode::InvalidProfileUrl, 400, self::JSON_RPC_DISCOVERY_ERROR, 'The UCP-Agent profile URL is missing or invalid.'),
+            new ProtocolErrorDescriptor(ProtocolErrorCode::IdentityRequired->value, 401, self::JSON_RPC_SERVER_ERROR, MessageSeverity::RequiresBuyerReview, false, 'User identity is required for this operation.'),
+            new ProtocolErrorDescriptor(ProtocolErrorCode::InsufficientScope->value, 403, self::JSON_RPC_SERVER_ERROR, MessageSeverity::RequiresBuyerReview, false, 'The access token lacks a scope this operation requires.'),
             self::row(ProtocolErrorCode::ProfileNotTrusted, 403, self::JSON_RPC_SERVER_ERROR, 'The platform profile is not trusted by this business.'),
             self::row(ProtocolErrorCode::ProfileUnreachable, 424, self::JSON_RPC_DISCOVERY_ERROR, 'The platform profile could not be fetched.'),
             self::row(ProtocolErrorCode::ProfileMalformed, 422, self::JSON_RPC_DISCOVERY_ERROR, 'The platform profile is not valid.'),

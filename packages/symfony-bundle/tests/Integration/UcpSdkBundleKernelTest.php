@@ -20,6 +20,7 @@ use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 use Symfony\Component\Routing\RouterInterface;
 use Ucp\Sdk\Config\RuntimeConfig;
+use Ucp\Sdk\Domain\Capability\BuyerIdentity;
 use Ucp\Sdk\Domain\Capability\LoyaltyEnrichmentRequest;
 use Ucp\Sdk\Domain\Capability\LoyaltyMembership;
 use Ucp\Sdk\Domain\Capability\OAuthAuthorizationDecision;
@@ -66,6 +67,7 @@ use Ucp\Sdk\Provider\Extension\CheckoutAp2KeysInterface;
 use Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface;
 use Ucp\Sdk\Provider\IdentityLinkingProviderInterface;
 use Ucp\Sdk\Provider\IdentityLinkingRefreshInterface;
+use Ucp\Sdk\Provider\IdentityLinkingTokenVerifierInterface;
 use Ucp\Sdk\Provider\LoyaltyProviderInterface;
 use Ucp\Sdk\Provider\PermalinkProviderInterface;
 use Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface;
@@ -192,6 +194,70 @@ final class UcpSdkBundleKernelTest extends TestCase
         self::assertSame('cart_1', $payload['id']);
         self::assertIsArray($payload['ucp']);
         self::assertSame('2026-08-25', $payload['ucp']['version']);
+    }
+
+    #[Test]
+    public function aGatedOperationChallengesARequestWithoutAUserIdentityToken(): void
+    {
+        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
+        $kernel = $this->bootKernel(['agent_public_jwk' => (new DefaultSigningKeyManager())->toPublicKey($agentKey)->toJwk(), 'trust_local_proxy' => true, 'identity_linking' => true, 'gate_cart' => true, 'token_verifier' => true]);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $response = $kernel->handle($this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey));
+
+        self::assertSame(401, $response->getStatusCode(), (string) $response->getContent());
+        self::assertSame('Bearer realm="https://shop.example", resource_metadata="https://shop.example/.well-known/oauth-protected-resource"', $response->headers->get('WWW-Authenticate'));
+        self::assertStringContainsString('"identity_required"', (string) $response->getContent());
+    }
+
+    #[Test]
+    public function aGatedOperationRefusesAnInvalidTokenAndATokenWithoutTheScope(): void
+    {
+        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
+        $kernel = $this->bootKernel(['agent_public_jwk' => (new DefaultSigningKeyManager())->toPublicKey($agentKey)->toJwk(), 'trust_local_proxy' => true, 'identity_linking' => true, 'gate_cart' => true, 'token_verifier' => true]);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $invalid = $kernel->handle($this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey, 'nonce-1', ['authorization' => 'Bearer forged']));
+        self::assertSame(401, $invalid->getStatusCode(), (string) $invalid->getContent());
+        self::assertSame('Bearer realm="https://shop.example", error="invalid_token", error_description="The access token is invalid, expired, or cannot be verified.", resource_metadata="https://shop.example/.well-known/oauth-protected-resource"', $invalid->headers->get('WWW-Authenticate'));
+
+        $narrow = $kernel->handle($this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey, 'nonce-2', ['authorization' => 'Bearer order-token']));
+        self::assertSame(403, $narrow->getStatusCode(), (string) $narrow->getContent());
+        self::assertSame('Bearer realm="https://shop.example", error="insufficient_scope", scope="dev.ucp.shopping.cart:manage", resource_metadata="https://shop.example/.well-known/oauth-protected-resource"', $narrow->headers->get('WWW-Authenticate'));
+        self::assertStringContainsString('"insufficient_scope"', (string) $narrow->getContent());
+
+        $granted = $kernel->handle($this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey, 'nonce-3', ['authorization' => 'Bearer cart-token']));
+        self::assertSame(201, $granted->getStatusCode(), (string) $granted->getContent());
+    }
+
+    #[Test]
+    public function aGatedOperationFailsClosedWithoutATokenVerifier(): void
+    {
+        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
+        $kernel = $this->bootKernel(['agent_public_jwk' => (new DefaultSigningKeyManager())->toPublicKey($agentKey)->toJwk(), 'trust_local_proxy' => true, 'identity_linking' => true, 'gate_cart' => true]);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $response = $kernel->handle($this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey, headers: ['authorization' => 'Bearer cart-token']));
+
+        self::assertSame(401, $response->getStatusCode(), (string) $response->getContent());
+        self::assertStringContainsString('error="invalid_token"', (string) $response->headers->get('WWW-Authenticate'));
+    }
+
+    #[Test]
+    public function anUngatedOperationVerifiesAPresentedTokenOnlyWhenAVerifierExists(): void
+    {
+        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
+        $jwk = (new DefaultSigningKeyManager())->toPublicKey($agentKey)->toJwk();
+
+        $verifying = $this->bootKernel(['agent_public_jwk' => $jwk, 'trust_local_proxy' => true, 'identity_linking' => true, 'token_verifier' => true]);
+        $this->bootstrapAndGenerateKey($verifying);
+        $forged = $verifying->handle($this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey, headers: ['authorization' => 'Bearer forged']));
+        self::assertSame(401, $forged->getStatusCode(), (string) $forged->getContent());
+
+        $ignoring = $this->bootKernel(['agent_public_jwk' => $jwk, 'trust_local_proxy' => true, 'identity_linking' => true]);
+        $this->bootstrapAndGenerateKey($ignoring);
+        $ignored = $ignoring->handle($this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey, headers: ['authorization' => 'Bearer forged']));
+        self::assertSame(201, $ignored->getStatusCode(), (string) $ignored->getContent());
     }
 
     #[Test]
@@ -1607,11 +1673,15 @@ final class BundleTestKernel extends Kernel
 
         if (($this->options['identity_linking'] ?? false) === true) {
             $container->register(IdentityLinkingProviderInterface::class, FakeIdentityLinkingProvider::class)
-                ->setArguments([($this->options['advertise_refresh'] ?? false) === true]);
+                ->setArguments([($this->options['advertise_refresh'] ?? false) === true, ($this->options['gate_cart'] ?? false) === true]);
         }
 
         if (($this->options['oauth_authorization'] ?? false) === true) {
             $container->register(IdentityLinkingAuthorizationInterface::class, FakeIdentityLinkingAuthorization::class);
+        }
+
+        if (($this->options['token_verifier'] ?? false) === true) {
+            $container->register(FakeIdentityLinkingTokenVerifier::class);
         }
 
         if (($this->options['oauth_refresh'] ?? false) === true) {
@@ -1785,8 +1855,10 @@ final class FakePermalinkProvider implements PermalinkProviderInterface
 /** @internal */
 final class FakeIdentityLinkingProvider implements IdentityLinkingProviderInterface
 {
-    public function __construct(private readonly bool $advertiseRefresh = false)
-    {
+    public function __construct(
+        private readonly bool $advertiseRefresh = false,
+        private readonly bool $gateCart = false,
+    ) {
     }
 
     public function authorizationServerMetadata(RequestContext $context): OAuthServerMetadata
@@ -1808,7 +1880,7 @@ final class FakeIdentityLinkingProvider implements IdentityLinkingProviderInterf
 
     public function scopes(RequestContext $context): array
     {
-        return ['dev.ucp.shopping.order:read' => []];
+        return ['dev.ucp.shopping.order:read' => []] + ($this->gateCart ? ['dev.ucp.shopping.cart:manage' => []] : []);
     }
 
     public function providers(RequestContext $context): array
@@ -1861,6 +1933,24 @@ final class FakeIdentityLinkingAuthorization implements IdentityLinkingAuthoriza
             $request->token === 'self-contained' => OAuthRevocationOutcome::UnsupportedTokenType,
             str_starts_with($request->token, 'token-of-') && $request->token !== 'token-of-' . $request->clientId => OAuthRevocationOutcome::IssuedToAnotherClient,
             default => OAuthRevocationOutcome::Revoked,
+        };
+    }
+}
+
+/**
+ * @internal
+ *
+ * `cart-token` stands for `buyer-1` with `cart:manage`, `order-token` for `buyer-1` with `order:read`
+ * only; every other token is invalid.
+ */
+final class FakeIdentityLinkingTokenVerifier implements IdentityLinkingTokenVerifierInterface
+{
+    public function verifyAccessToken(#[\SensitiveParameter] string $accessToken, RequestContext $context): ?BuyerIdentity
+    {
+        return match ($accessToken) {
+            'cart-token' => new BuyerIdentity('buyer-1', 'agent', ['dev.ucp.shopping.cart:manage']),
+            'order-token' => new BuyerIdentity('buyer-1', 'agent', ['dev.ucp.shopping.order:read']),
+            default => null,
         };
     }
 }

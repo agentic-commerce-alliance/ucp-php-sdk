@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Ucp\Sdk\Error\BearerChallengeException;
 use Ucp\Sdk\Error\BusinessOutcomeException;
 use Ucp\Sdk\Error\JsonRpcErrorRenderer;
 use Ucp\Sdk\Error\ProtocolError;
@@ -45,6 +46,8 @@ final class ProtocolErrorRenderingTest extends TestCase
         yield 'digest_mismatch' => ['digest_mismatch', 400, -32600];
         yield 'algorithm_unsupported' => ['algorithm_unsupported', 400, -32600];
         yield 'invalid_profile_url' => ['invalid_profile_url', 400, -32001];
+        yield 'identity_required' => ['identity_required', 401, -32000];
+        yield 'insufficient_scope' => ['insufficient_scope', 403, -32000];
         yield 'profile_not_trusted' => ['profile_not_trusted', 403, -32000];
         yield 'profile_unreachable' => ['profile_unreachable', 424, -32001];
         yield 'profile_malformed' => ['profile_malformed', 422, -32001];
@@ -166,6 +169,21 @@ final class ProtocolErrorRenderingTest extends TestCase
         self::assertSame(429, $rest->statusCode);
         self::assertSame('30', $rest->headers['Retry-After']);
         self::assertSame(30, WireJson::at($rpcBody, 'error', 'data', 'retry_after'));
+    }
+
+    #[Test]
+    public function itSendsTheBearerChallengeOnRestAndOnJsonRpc(): void
+    {
+        $error = ProtocolErrorCatalog::resolve(BearerChallengeException::identityRequired('https://shop.example', 'https://shop.example/.well-known/oauth-protected-resource'));
+
+        $rest = (new RestErrorRenderer())->render($error);
+        $rpc = (new JsonRpcErrorRenderer())->render($error, 1);
+
+        $challenge = 'Bearer realm="https://shop.example", resource_metadata="https://shop.example/.well-known/oauth-protected-resource"';
+        self::assertSame(401, $rest->statusCode);
+        self::assertSame($challenge, $rest->headers['WWW-Authenticate']);
+        self::assertSame('application/json', $rest->headers['Content-Type']);
+        self::assertSame($challenge, $rpc->headers['WWW-Authenticate']);
     }
 
     #[Test]

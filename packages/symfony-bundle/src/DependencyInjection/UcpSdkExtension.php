@@ -37,6 +37,7 @@ use Ucp\Sdk\Kernel\Pipeline\AgentProfileStage;
 use Ucp\Sdk\Kernel\Pipeline\BodySizeLimitStage;
 use Ucp\Sdk\Kernel\Pipeline\CapabilityNegotiationStage;
 use Ucp\Sdk\Kernel\Pipeline\IdempotencyStage;
+use Ucp\Sdk\Kernel\Pipeline\IdentityStage;
 use Ucp\Sdk\Kernel\Pipeline\JsonRpcEnvelopeStage;
 use Ucp\Sdk\Kernel\Pipeline\OperationDispatchStage;
 use Ucp\Sdk\Kernel\Pipeline\OperationResolutionStage;
@@ -57,6 +58,7 @@ use Ucp\Sdk\Protocol\Version\V20260825\ProtocolPack as ProtocolPack20260825;
 use Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface;
 use Ucp\Sdk\Provider\Extension\CheckoutSplitPaymentsExtension;
 use Ucp\Sdk\Provider\Extension\OrderWebhookEnricherInterface;
+use Ucp\Sdk\Provider\IdentityLinkingTokenVerifierInterface;
 use Ucp\Sdk\Provider\PaymentHandlerCatalog;
 use Ucp\Sdk\Provider\PaymentHandlerInterface;
 use Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface;
@@ -433,6 +435,12 @@ final class UcpSdkExtension extends Extension
             new TaggedIteratorArgument(self::TAG_BINDING),
         ]))->addTag(self::TAG_STAGE));
         $container->setDefinition(OperationResolutionStage::class, (new Definition(OperationResolutionStage::class, [new Reference(OperationDispatchStage::class)]))->addTag(self::TAG_STAGE));
+        $container->setDefinition(IdentityStage::class, (new Definition(IdentityStage::class, [
+            new Reference(OperationDispatchStage::class),
+            new Reference(OperationRegistry::class),
+            new Reference(IdentityLinkingModule::class, ContainerInterface::NULL_ON_INVALID_REFERENCE),
+            new Reference(IdentityLinkingTokenVerifierInterface::class, ContainerInterface::NULL_ON_INVALID_REFERENCE),
+        ]))->addTag(self::TAG_STAGE));
         $container->setDefinition(IdempotencyStage::class, (new Definition(IdempotencyStage::class, [
             new Reference(IdempotencyRepositoryInterface::class),
             new Reference(OperationDispatchStage::class),

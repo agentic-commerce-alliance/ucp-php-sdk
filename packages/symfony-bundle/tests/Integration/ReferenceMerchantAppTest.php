@@ -315,9 +315,24 @@ final class ReferenceMerchantAppTest extends TestCase
             self::assertIsString($completed['order']['id']);
             $orderId = $completed['order']['id'];
 
-            // 5. Order retrieval + simulation advance
-            $order = $this->jsonRequest($kernel, 'GET', 'https://merchant.ucp.test/ucp/v1/orders/' . $orderId, 200);
+            // 5. Order retrieval + simulation advance. The demo gates dev.ucp.shopping.order:read, so
+            // reading the order needs a linked buyer.
+            $anonymous = $kernel->handle(Request::create('https://merchant.ucp.test/ucp/v1/orders/' . $orderId, 'GET', [], [], [], [
+                'HTTP_UCP_AGENT' => sprintf('profile="%s"', self::AGENT_PROFILE_URI),
+            ]));
+            self::assertSame(401, $anonymous->getStatusCode(), (string) $anonymous->getContent());
+            self::assertSame(
+                'Bearer realm="https://merchant.ucp.test", resource_metadata="https://merchant.ucp.test/.well-known/oauth-protected-resource"',
+                $anonymous->headers->get('WWW-Authenticate'),
+            );
+            $accessToken = $this->linkBuyer($kernel, 'dev.ucp.shopping.order:read');
+            $this->jsonRequest($kernel, 'GET', 'https://merchant.ucp.test/ucp/v1/orders/' . $orderId, 401, null, self::AGENT_PROFILE_URI, 'not-a-token');
+            $this->jsonRequest($kernel, 'GET', 'https://merchant.ucp.test/ucp/v1/orders/' . $orderId, 403, null, self::AGENT_PROFILE_URI, $this->linkBuyer($kernel, ''));
+            $order = $this->jsonRequest($kernel, 'GET', 'https://merchant.ucp.test/ucp/v1/orders/' . $orderId, 200, null, self::AGENT_PROFILE_URI, $accessToken);
             self::assertSame($orderId, $order['id']);
+            $revoked = $kernel->handle(Request::create('https://merchant.ucp.test/ucp/v1/oauth/revoke', 'POST', ['token' => $accessToken, 'client_id' => 'https://127.0.0.1/.well-known/ucp']));
+            self::assertSame(200, $revoked->getStatusCode(), (string) $revoked->getContent());
+            $this->jsonRequest($kernel, 'GET', 'https://merchant.ucp.test/ucp/v1/orders/' . $orderId, 401, null, self::AGENT_PROFILE_URI, $accessToken);
 
             $sim = $kernel->handle(Request::create(
                 'https://merchant.ucp.test/simulation/orders/' . $orderId . '/advance',
@@ -540,6 +555,41 @@ final class ReferenceMerchantAppTest extends TestCase
     }
 
     /**
+     * Runs the demo's authorization code flow for the test platform, whose `client_id` shares the
+     * origin of its profile, and returns the access token.
+     */
+    private function linkBuyer(MerchantKernel $kernel, string $scope): string
+    {
+        $verifier = str_repeat('v', 43);
+        $clientId = 'https://127.0.0.1/.well-known/ucp';
+        $authorized = $kernel->handle(Request::create('https://merchant.ucp.test/ucp/v1/oauth/authorize', 'GET', [
+            'response_type' => 'code',
+            'client_id' => $clientId,
+            'redirect_uri' => 'https://127.0.0.1/cb',
+            'code_challenge' => PkceVerifier::challengeFor($verifier),
+            'code_challenge_method' => 'S256',
+            'scope' => $scope,
+        ]));
+        self::assertSame(302, $authorized->getStatusCode(), (string) $authorized->getContent());
+        parse_str((string) parse_url((string) $authorized->headers->get('Location'), \PHP_URL_QUERY), $query);
+        self::assertIsString($query['code'] ?? null);
+
+        $token = $kernel->handle(Request::create('https://merchant.ucp.test/ucp/v1/oauth/token', 'POST', [
+            'grant_type' => 'authorization_code',
+            'code' => $query['code'],
+            'client_id' => $clientId,
+            'redirect_uri' => 'https://127.0.0.1/cb',
+            'code_verifier' => $verifier,
+        ]));
+        self::assertSame(200, $token->getStatusCode(), (string) $token->getContent());
+        $tokenData = json_decode((string) $token->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($tokenData);
+        self::assertIsString($tokenData['access_token']);
+
+        return $tokenData['access_token'];
+    }
+
+    /**
      * @param array<string, mixed>|null $payload
      *
      * @return array<string, mixed>
@@ -551,8 +601,10 @@ final class ReferenceMerchantAppTest extends TestCase
         int $expectedStatus,
         ?array $payload = null,
         string $agentProfileUri = self::AGENT_PROFILE_URI,
+        ?string $accessToken = null,
     ): array {
         $content = $payload !== null ? json_encode($payload, \JSON_THROW_ON_ERROR) : '';
+        $bearer = $accessToken !== null ? ['HTTP_AUTHORIZATION' => 'Bearer ' . $accessToken] : [];
         $response = $kernel->handle(Request::create(
             $uri,
             $method,
@@ -562,7 +614,7 @@ final class ReferenceMerchantAppTest extends TestCase
             [
                 'CONTENT_TYPE' => 'application/json',
                 'HTTP_UCP_AGENT' => sprintf('profile="%s"', $agentProfileUri),
-            ],
+            ] + $bearer,
             $content,
         ));
         self::assertSame($expectedStatus, $response->getStatusCode(), sprintf('%s %s => %s', $method, $uri, (string) $response->getContent()));

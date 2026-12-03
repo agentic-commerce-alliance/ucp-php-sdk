@@ -86,6 +86,9 @@ class Ucp\Sdk\Config\TransportConfig
   - withVersionEndpoints(array $versionEndpoints): self
 class Ucp\Sdk\Config\WebhookConfig
   - __construct(int $timeoutSeconds = 10, int $maxResponseBodyBytes = 262144, int $maxRetries = 3)
+class Ucp\Sdk\Domain\Capability\BuyerIdentity
+  - __construct(string $subject, string $clientId, array $scopes)
+  - hasScope(string $scope): bool
 class Ucp\Sdk\Domain\Capability\EarningBreakdown
   - __construct(string $id, int $amount, string $description, ?string $benefitId = null)
 class Ucp\Sdk\Domain\Capability\EarningForecast
@@ -480,6 +483,9 @@ enum Ucp\Sdk\Enum\VersionNegotiationOutcome
   - static cases(): array
   - static from(string|int $value): static
   - static tryFrom(string|int $value): ?static
+class Ucp\Sdk\Error\BearerChallengeException
+  - static identityRequired(string $realm, string $resourceMetadata, ?string $invalidTokenDescription = null, string $message = ''): self
+  - static insufficientScope(string $realm, string $resourceMetadata, array $requiredScopes, string $message = ''): self
 class Ucp\Sdk\Error\BusinessOutcomeException
   - __construct(string $errorCode, string $content, Ucp\Sdk\Error\MessageSeverity $severity = Ucp\Sdk\Error\MessageSeverity::Unrecoverable, ?string $path = null, ?string $continueUrl = null)
   - messages(): array
@@ -493,7 +499,7 @@ enum Ucp\Sdk\Error\MessageSeverity
   - static from(string|int $value): static
   - static tryFrom(string|int $value): ?static
 class Ucp\Sdk\Error\ProtocolError
-  - __construct(Ucp\Sdk\Error\ProtocolErrorDescriptor $descriptor, string $content, ?string $continueUrl = null, ?string $path = null, array $details = [], array $messages = [])
+  - __construct(Ucp\Sdk\Error\ProtocolErrorDescriptor $descriptor, string $content, ?string $continueUrl = null, ?string $path = null, array $details = [], array $messages = [], array $headers = [])
 class Ucp\Sdk\Error\ProtocolErrorCatalog
   - static business(string $code, Ucp\Sdk\Error\MessageSeverity $severity = Ucp\Sdk\Error\MessageSeverity::Unrecoverable): Ucp\Sdk\Error\ProtocolErrorDescriptor
   - static forCode(Ucp\Sdk\Error\ProtocolErrorCode|string $code): Ucp\Sdk\Error\ProtocolErrorDescriptor
@@ -567,6 +573,8 @@ interface Ucp\Sdk\Provider\IdentityLinkingProviderInterface
   - scopes(Ucp\Sdk\Kernel\RequestContext $context): array
 interface Ucp\Sdk\Provider\IdentityLinkingRefreshInterface
   - refreshTokens(Ucp\Sdk\Domain\Capability\OAuthRefreshRequest $request, Ucp\Sdk\Kernel\RequestContext $context): ?Ucp\Sdk\Domain\Capability\OAuthTokenResponse
+interface Ucp\Sdk\Provider\IdentityLinkingTokenVerifierInterface
+  - verifyAccessToken(string $accessToken, Ucp\Sdk\Kernel\RequestContext $context): ?Ucp\Sdk\Domain\Capability\BuyerIdentity
 interface Ucp\Sdk\Provider\LocationProviderInterface
   - lookup(Ucp\Sdk\Domain\Capability\LocationLookupRequest $request, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\LocationLookupResult
   - search(Ucp\Sdk\Domain\Capability\LocationSearchRequest $request, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\LocationSearchResult
