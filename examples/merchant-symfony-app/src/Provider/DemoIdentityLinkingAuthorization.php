@@ -8,8 +8,10 @@ use Ucp\Sdk\Domain\Capability\OAuthAuthorizationDecision;
 use Ucp\Sdk\Domain\Capability\OAuthAuthorizationRequest;
 use Ucp\Sdk\Domain\Capability\OAuthClientCredentials;
 use Ucp\Sdk\Domain\Capability\OAuthGrant;
+use Ucp\Sdk\Domain\Capability\OAuthRevocationRequest;
 use Ucp\Sdk\Domain\Capability\OAuthTokenResponse;
 use Ucp\Sdk\Enum\OAuthClientAuthMethod;
+use Ucp\Sdk\Enum\OAuthRevocationOutcome;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface;
 
@@ -53,6 +55,16 @@ final class DemoIdentityLinkingAuthorization implements IdentityLinkingAuthoriza
     public function issueTokens(OAuthGrant $grant, RequestContext $context): OAuthTokenResponse
     {
         return new OAuthTokenResponse(rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '='), 3600, scope: $grant->scope);
+    }
+
+    /**
+     * The demo keeps no tokens and no endpoint accepts them, so every token is already invalid. A real
+     * shop looks the token up, refuses another client's, and on a refresh token also invalidates the
+     * access tokens issued from it.
+     */
+    public function revokeToken(OAuthRevocationRequest $request, RequestContext $context): OAuthRevocationOutcome
+    {
+        return OAuthRevocationOutcome::Revoked;
     }
 
     private static function origin(string $uri): ?string

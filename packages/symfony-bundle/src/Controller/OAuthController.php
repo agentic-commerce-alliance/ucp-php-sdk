@@ -25,10 +25,11 @@ use Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge;
  * - `GET /.well-known/oauth-authorization-server` (RFC 8414)
  * - `GET|POST /ucp/v1/oauth/authorize`
  * - `POST /ucp/v1/oauth/token`
+ * - `POST /ucp/v1/oauth/revoke` (RFC 7009)
  *
  * The metadata documents exist only while identity linking is served: an
  * {@see IdentityLinkingModule} is registered and `enabledCapabilities` does not exclude it. The
- * authorize and token endpoints additionally need the host's
+ * authorize, token and revocation endpoints additionally need the host's
  * `Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface`, which knows the clients and the buyer and
  * mints the tokens. Anything not served answers `404`.
  */
@@ -98,6 +99,21 @@ final class OAuthController
         }
 
         return $this->flow->token($request, $context, $this->identityLinking->authorizationServer($context));
+    }
+
+    public function revoke(Request $request): Response
+    {
+        $context = $this->requestContext($request);
+
+        if ($context instanceof Response) {
+            return $context;
+        }
+
+        if ($this->flow === null || $this->identityLinking === null || ! $this->served($context)) {
+            return $this->notFound();
+        }
+
+        return $this->flow->revoke($request, $context, $this->identityLinking->authorizationServer($context));
     }
 
     /**

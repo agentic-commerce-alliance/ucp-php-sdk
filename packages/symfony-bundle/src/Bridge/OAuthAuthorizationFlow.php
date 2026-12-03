@@ -11,9 +11,11 @@ use Ucp\Sdk\Domain\Capability\OAuthAuthorizationRequest;
 use Ucp\Sdk\Domain\Capability\OAuthClientCredentials;
 use Ucp\Sdk\Domain\Capability\OAuthGrant;
 use Ucp\Sdk\Domain\Capability\OAuthRefreshRequest;
+use Ucp\Sdk\Domain\Capability\OAuthRevocationRequest;
 use Ucp\Sdk\Domain\Capability\OAuthServerMetadata;
 use Ucp\Sdk\Domain\Capability\OAuthTokenResponse;
 use Ucp\Sdk\Enum\OAuthClientAuthMethod;
+use Ucp\Sdk\Enum\OAuthRevocationOutcome;
 use Ucp\Sdk\Internal\Json;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface;
@@ -28,7 +30,8 @@ use Ucp\Sdk\Service\ClockInterface;
  * {@see IdentityLinkingAuthorizationInterface}. It owns PKCE `S256`, the single-use, hashed
  * authorization code bound to its client and `redirect_uri`, and reading the client's credentials at
  * the token endpoint; the host owns clients and checks their credentials, buyers and tokens. The
- * refresh token grant is served only with an {@see IdentityLinkingRefreshInterface}.
+ * refresh token grant is served only with an {@see IdentityLinkingRefreshInterface}. Token
+ * revocation (RFC 7009) authenticates the client the same way and leaves the token to the host.
  *
  * @internal
  */
@@ -39,6 +42,7 @@ final class OAuthAuthorizationFlow
     private const JWT_BEARER = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer';
     private const AUTHORIZATION_CODE = 'authorization_code';
     private const REFRESH_TOKEN = 'refresh_token';
+    private const ACCESS_TOKEN = 'access_token';
 
     public function __construct(
         private readonly IdentityLinkingAuthorizationInterface $authorization,
@@ -109,6 +113,39 @@ final class OAuthAuthorizationFlow
             'Cache-Control' => 'no-store',
             'Pragma' => 'no-cache',
         ]);
+    }
+
+    /**
+     * Token revocation (RFC 7009), authenticated with the methods the token endpoint accepts, as UCP
+     * identity linking requires.
+     */
+    public function revoke(Request $request, RequestContext $context, OAuthServerMetadata $metadata): Response
+    {
+        $params = self::requestParams($request);
+        $clientId = $this->authenticateClient($request, $params, $metadata->tokenEndpointAuthMethodsSupported, $context);
+
+        if ($clientId instanceof Response) {
+            return $clientId;
+        }
+
+        $token = self::param($params, 'token');
+
+        if ($token === null) {
+            return self::oauthError('invalid_request', 'token is required.');
+        }
+
+        $hint = self::param($params, 'token_type_hint');
+        $outcome = $this->authorization->revokeToken(new OAuthRevocationRequest(
+            $token,
+            $clientId,
+            $hint === self::ACCESS_TOKEN || $hint === self::REFRESH_TOKEN ? $hint : null,
+        ), $context);
+
+        return match ($outcome) {
+            OAuthRevocationOutcome::Revoked => new Response('', Response::HTTP_OK, ['Cache-Control' => 'no-store']),
+            OAuthRevocationOutcome::IssuedToAnotherClient => self::oauthError('invalid_grant', 'The token was issued to another client.'),
+            OAuthRevocationOutcome::UnsupportedTokenType => self::oauthError('unsupported_token_type', 'This token type cannot be revoked.'),
+        };
     }
 
     /**

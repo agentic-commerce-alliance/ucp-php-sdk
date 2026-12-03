@@ -78,6 +78,34 @@ final class OAuthMetadataTest extends TestCase
     }
 
     #[Test]
+    public function itAdvertisesTheRevocationEndpointWithTheTokenEndpointAuthMethods(): void
+    {
+        $without = (new OAuthServerMetadata('https://shop.example', 'https://shop.example/authorize', 'https://shop.example/token'))->toWire();
+        self::assertArrayNotHasKey('revocation_endpoint', $without);
+        self::assertArrayNotHasKey('revocation_endpoint_auth_methods_supported', $without);
+
+        $with = (new OAuthServerMetadata(
+            'https://shop.example',
+            'https://shop.example/authorize',
+            'https://shop.example/token',
+            tokenEndpointAuthMethodsSupported: ['private_key_jwt', 'none'],
+            revocationEndpoint: 'https://shop.example/revoke',
+        ))->toWire();
+
+        self::assertSame('https://shop.example/revoke', $with['revocation_endpoint']);
+        // RFC 8414 reads an omitted list as client_secret_basic alone; UCP requires the token endpoint's credentials.
+        self::assertSame(['private_key_jwt', 'none'], $with['revocation_endpoint_auth_methods_supported']);
+    }
+
+    #[Test]
+    public function itRefusesARevocationEndpointThatIsNotAnHttpsUrl(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new OAuthServerMetadata('https://shop.example', 'https://shop.example/authorize', 'https://shop.example/token', revocationEndpoint: 'http://shop.example/revoke');
+    }
+
+    #[Test]
     public function itRefusesEmptyResponseTypes(): void
     {
         $this->expectException(\InvalidArgumentException::class);

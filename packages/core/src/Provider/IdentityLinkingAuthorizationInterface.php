@@ -8,17 +8,19 @@ use Ucp\Sdk\Domain\Capability\OAuthAuthorizationDecision;
 use Ucp\Sdk\Domain\Capability\OAuthAuthorizationRequest;
 use Ucp\Sdk\Domain\Capability\OAuthClientCredentials;
 use Ucp\Sdk\Domain\Capability\OAuthGrant;
+use Ucp\Sdk\Domain\Capability\OAuthRevocationRequest;
 use Ucp\Sdk\Domain\Capability\OAuthTokenResponse;
+use Ucp\Sdk\Enum\OAuthRevocationOutcome;
 use Ucp\Sdk\Kernel\RequestContext;
 
 /**
- * The host side of the authorization server the Symfony bundle serves at `/ucp/v1/oauth/authorize`
- * and `/ucp/v1/oauth/token`. The bundle handles the protocol: PKCE `S256`, single-use hashed
+ * The host side of the authorization server the Symfony bundle serves at `/ucp/v1/oauth/authorize`,
+ * `/ucp/v1/oauth/token` and `/ucp/v1/oauth/revoke`. The bundle handles the protocol: PKCE `S256`, single-use hashed
  * authorization codes, binding a code to its client and `redirect_uri`, and parsing the client's
  * credentials. The host decides who the clients are and whether their credentials hold, who the buyer
  * is and what they consented to, and mints the tokens.
  *
- * Optional. Without an implementation both endpoints answer `404`, and a host that runs its own
+ * Optional. Without an implementation the endpoints answer `404`, and a host that runs its own
  * authorization server points the metadata of its {@see IdentityLinkingProviderInterface} at it.
  */
 interface IdentityLinkingAuthorizationInterface
@@ -53,4 +55,15 @@ interface IdentityLinkingAuthorizationInterface
      * `redirect_uri`, and its PKCE verifier matches.
      */
     public function issueTokens(OAuthGrant $grant, RequestContext $context): OAuthTokenResponse;
+
+    /**
+     * Revokes a token for the client the bundle has authenticated with the token endpoint's methods,
+     * as UCP identity linking requires (RFC 7009).
+     *
+     * Return {@see OAuthRevocationOutcome::Revoked} for a token that is unknown, expired or already
+     * revoked too, and {@see OAuthRevocationOutcome::IssuedToAnotherClient} without revoking anything
+     * for another client's token. Revoking a refresh token MUST immediately invalidate every access
+     * token issued from it; revoking an access token MAY revoke its refresh token as well.
+     */
+    public function revokeToken(OAuthRevocationRequest $request, RequestContext $context): OAuthRevocationOutcome;
 }
