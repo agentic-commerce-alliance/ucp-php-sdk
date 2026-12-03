@@ -140,9 +140,11 @@ not serve one. The plugin's MCP controller should hand every JSON-RPC message to
 `UcpKernel::handle()` on `Transport::Mcp`, so `tools/call` gets signature verification,
 idempotency and negotiation, and every message gets the body-size limit and one JSON-RPC decode.
 The MCP session methods (`initialize`, `tools/list`, notifications) belong to the plugin's MCP
-server; answer them from a pipeline stage ordered before the agent-profile stage, describing tools
-with `ToolDescriptorGenerator::generate()`. The reference merchant's `ReferenceMcpController` and
-`ReferenceMcpSessionStage` show the shape.
+server. They are signed like every other request, so they go through the same checks: answer them
+from a pipeline stage ordered after the signature stage, describing tools with
+`ToolDescriptorGenerator::generate()`, or, when another MCP server answers them, call
+`UcpKernel::authenticate()` first and forward only when it returns `null`. The reference
+merchant's `ReferenceMcpController` and `ReferenceMcpSessionStage` show the first shape.
 
 ### Order webhooks
 

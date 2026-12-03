@@ -212,7 +212,9 @@ final class UcpKernelTest extends TestCase
         $this->extraStages[] = $this->stage(750, static function (RequestContext $context, $next): never {
             throw new \RuntimeException('database exploded');
         });
-        $this->logger->expects(self::once())->method('log')->with('error');
+        $this->logger->expects(self::once())->method('log')->with('error', self::anything(), self::callback(
+            static fn (array $context): bool => is_string($context['request_id'] ?? null) && strlen($context['request_id']) === 16 && ($context['exception'] ?? null) instanceof \RuntimeException,
+        ));
 
         $response = $this->handle('GET', '/ucp/v1/gift-wraps/1');
 
@@ -499,6 +501,19 @@ final class UcpKernelTest extends TestCase
     }
 
     #[Test]
+    public function itRendersABusinessOutcomeRaisedBeforeAnyContextExistsAsTheRestBody(): void
+    {
+        $this->uriFailure = new ResourceNotFoundException(ProtocolErrorCode::NotFound, 'gone');
+
+        $response = $this->handle('GET', '/ucp/v1/gift-wraps/1');
+        $body = WireJson::object($response->response->body);
+
+        self::assertSame(200, $response->response->statusCode);
+        self::assertSame('not_found', WireJson::at($body, 'messages', 0, 'code'));
+        self::assertSame(UcpProtocolVersion::current()->value, WireJson::at($body, 'ucp', 'version'));
+    }
+
+    #[Test]
     public function itAnswers404WhenNoStageHandlesTheRequest(): void
     {
         $this->withDefaultStages = false;
@@ -507,6 +522,70 @@ final class UcpKernelTest extends TestCase
 
         self::assertSame(404, $response->response->statusCode);
         self::assertSame('endpoint_not_found', WireJson::at(WireJson::object($response->response->body), 'code'));
+    }
+
+    #[Test]
+    public function itAuthenticatesAnMcpSessionMethodThroughSignatureVerificationAndNoFurther(): void
+    {
+        $this->config = RuntimeConfig::builder(self::BASE)->withTransport(new TransportConfig([Transport::Mcp], [Transport::Mcp->value => self::BASE . '/mcp']))->build();
+        $trail = [];
+        $this->extraStages[] = $this->stage(StageOrder::SIGNATURE, static function (RequestContext $context, $next) use (&$trail): TransportResponse {
+            $trail[] = ['signature', $context->attribute(RequestContext::ATTR_JSON_RPC_METHOD)];
+
+            return $next($context);
+        });
+        $this->extraStages[] = $this->stage(StageOrder::IDEMPOTENCY, static function (RequestContext $context, $next) use (&$trail): TransportResponse {
+            $trail[] = 'idempotency';
+
+            return $next($context);
+        });
+
+        $refusal = $this->authenticate('{"jsonrpc":"2.0","id":"init-1","method":"initialize","params":{}}');
+
+        self::assertNull($refusal);
+        self::assertSame([['signature', 'initialize']], $trail);
+    }
+
+    #[Test]
+    public function itAnswersAnOuterStageWithNoContentWhenAuthenticationPassed(): void
+    {
+        $this->config = RuntimeConfig::builder(self::BASE)->withTransport(new TransportConfig([Transport::Mcp], [Transport::Mcp->value => self::BASE . '/mcp']))->build();
+        $seen = [];
+        $this->extraStages[] = $this->stage(50, static function (RequestContext $context, $next) use (&$seen): TransportResponse {
+            $response = $next($context);
+            $seen[] = $response->response->statusCode;
+
+            return $response;
+        });
+
+        self::assertNull($this->authenticate('{"jsonrpc":"2.0","id":1,"method":"tools/list"}'));
+        self::assertSame([204], $seen);
+    }
+
+    #[Test]
+    public function itReturnsTheSignatureRefusalOfAnAuthenticatedMessageRenderedForItsTransport(): void
+    {
+        $this->config = RuntimeConfig::builder(self::BASE)->withTransport(new TransportConfig([Transport::Mcp], [Transport::Mcp->value => self::BASE . '/mcp']))->build();
+        $this->extraStages[] = $this->stage(StageOrder::SIGNATURE, static function (RequestContext $context, $next): never {
+            throw new UcpProtocolException(ProtocolErrorCode::SignatureMissing, 'The request carries no signature.');
+        });
+
+        $refusal = $this->authenticate('{"jsonrpc":"2.0","id":"init-1","method":"initialize","params":{}}');
+
+        self::assertNotNull($refusal);
+        $body = WireJson::object($refusal->response->body);
+        self::assertSame(401, $refusal->response->statusCode);
+        self::assertSame('init-1', WireJson::at($body, 'id'));
+        self::assertSame('signature_missing', WireJson::at($body, 'error', 'data', 'code'));
+    }
+
+    #[Test]
+    public function itRefusesToAuthenticateAMessageOnADisabledTransport(): void
+    {
+        $refusal = $this->authenticate('{"jsonrpc":"2.0","id":1,"method":"tools/list"}');
+
+        self::assertNotNull($refusal);
+        self::assertSame(404, $refusal->response->statusCode);
     }
 
     private static function a2aMessage(int $id, string $action): string
@@ -527,6 +606,11 @@ final class UcpKernelTest extends TestCase
         $http = new HttpRequest($method, self::BASE . $path, $headers, [], $body);
 
         return $this->kernel()->handle(new TransportRequest($transport, $http, $routeVersion));
+    }
+
+    private function authenticate(string $body): ?TransportResponse
+    {
+        return $this->kernel()->authenticate(new TransportRequest(Transport::Mcp, new HttpRequest('POST', self::BASE . '/mcp', [], [], $body)));
     }
 
     private function kernel(): UcpKernel

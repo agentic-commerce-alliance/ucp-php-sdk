@@ -20,15 +20,16 @@ use Ucp\Sdk\Kernel\RequestContext;
  * Answers the MCP session methods, `initialize`, `tools/list` and `notifications/*`, inside the
  * kernel, standing in for the host's own MCP server.
  *
- * It runs after the protocol version stage, so a session method gets the same transport
- * availability, body-size limit, JSON-RPC parsing (`-32700` for a body that is not JSON) and
- * version check as a `tools/call`. It runs before the agent-profile and signature stages, because
- * a session method carries no UCP `meta` and is not signed. `tools/call` passes through to the
- * operation stages; any other method is `-32601`.
+ * It runs after signature verification, so a session method gets the same transport
+ * availability, body-size limit, JSON-RPC parsing (`-32700` for a body that is not JSON), version
+ * check, `UCP-Agent` profile and signature policy as a `tools/call`: platforms sign every request,
+ * and on MCP the signature and `UCP-Agent` are HTTP headers like on REST (`signatures.md`, "When
+ * Signatures Apply" and "MCP Transport"). It runs before response signing, so its answers are not
+ * signed. `tools/call` passes through to the operation stages; any other method is `-32601`.
  */
 final class ReferenceMcpSessionStage implements PipelineStageInterface
 {
-    public const ORDER = StageOrder::PROTOCOL_VERSION + 50;
+    public const ORDER = StageOrder::SIGNATURE + 10;
 
     /** The MCP revision this reference server speaks: Streamable HTTP, 202 for notifications. */
     private const MCP_PROTOCOL_VERSION = '2025-03-26';

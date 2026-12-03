@@ -428,7 +428,7 @@ final class ReferenceMerchantAppTest extends TestCase
                 'id' => 1,
                 'method' => 'tools/list',
                 'params' => [],
-            ]);
+            ], 'https://127.0.0.1/.well-known/ucp/2026-04-08');
             self::assertIsArray($mcpList08['result']);
             self::assertIsArray($mcpList08['result']['tools']);
             self::assertNotContains('search_locations', array_column($mcpList08['result']['tools'], 'name'));
@@ -458,24 +458,17 @@ final class ReferenceMerchantAppTest extends TestCase
     #[Test]
     public function referenceMcpEndpointRunsSessionMethodsThroughTheKernel(): void
     {
-        putenv('UCP_MERCHANT_STATE_DIR=' . $this->tmpDir . '/state');
-        putenv('UCP_MERCHANT_CACHE_DIR=' . $this->tmpDir . '/cache');
-        putenv('UCP_MERCHANT_BASE_URI=https://merchant.ucp.test');
-        putenv('UCP_SIGNATURE_POLICY=strict');
-
-        $kernel = new MerchantKernel('test_' . bin2hex(random_bytes(4)), false);
-        $kernel->boot();
-        $post = static fn (string $body, string $path = '/ucp/mcp'): \Symfony\Component\HttpFoundation\Response => $kernel->handle(
-            Request::create('https://merchant.ucp.test' . $path, 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], $body),
+        $kernel = $this->bootMcpMerchant('log');
+        $post = static fn (string $body, string $path = '/ucp/mcp', string $agent = self::AGENT_PROFILE_URI): \Symfony\Component\HttpFoundation\Response => $kernel->handle(
+            Request::create('https://merchant.ucp.test' . $path, 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_UCP_AGENT' => sprintf('profile="%s"', $agent)], $body),
         );
 
         try {
-            // A notification is acknowledged with 202 and no body, even under a strict signature policy.
             $notification = $post('{"jsonrpc":"2.0","method":"notifications/initialized"}');
-            self::assertSame(202, $notification->getStatusCode());
+            self::assertSame(202, $notification->getStatusCode(), (string) $notification->getContent());
             self::assertSame('', (string) $notification->getContent());
 
-            $initialize = WireJson::object((string) $post('{"jsonrpc":"2.0","id":"init-1","method":"initialize","params":{}}', '/ucp/2026-04-08/mcp')->getContent());
+            $initialize = WireJson::object((string) $post('{"jsonrpc":"2.0","id":"init-1","method":"initialize","params":{}}', '/ucp/2026-04-08/mcp', 'https://127.0.0.1/.well-known/ucp/2026-04-08')->getContent());
             self::assertSame('init-1', WireJson::at($initialize, 'id'));
             self::assertSame('2026-04-08', WireJson::at($initialize, 'result', 'serverInfo', 'version'));
 
@@ -500,6 +493,45 @@ final class ReferenceMerchantAppTest extends TestCase
         } finally {
             $kernel->shutdown();
         }
+    }
+
+    #[Test]
+    public function referenceMcpEndpointRefusesAnUnsignedSessionMethodUnderTheStrictPolicy(): void
+    {
+        $kernel = $this->bootMcpMerchant('strict');
+
+        try {
+            $response = $kernel->handle(Request::create('https://merchant.ucp.test/ucp/mcp', 'POST', [], [], [], [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_UCP_AGENT' => sprintf('profile="%s"', self::AGENT_PROFILE_URI),
+            ], '{"jsonrpc":"2.0","id":"init-1","method":"initialize","params":{}}'));
+            $body = WireJson::object((string) $response->getContent());
+
+            self::assertSame(401, $response->getStatusCode(), (string) $response->getContent());
+            self::assertSame('init-1', WireJson::at($body, 'id'));
+            self::assertSame('signature_missing', WireJson::at($body, 'error', 'data', 'code'));
+        } finally {
+            $kernel->shutdown();
+        }
+    }
+
+    private function bootMcpMerchant(string $signaturePolicy): MerchantKernel
+    {
+        putenv('UCP_MERCHANT_STATE_DIR=' . $this->tmpDir . '/state');
+        putenv('UCP_MERCHANT_CACHE_DIR=' . $this->tmpDir . '/cache');
+        putenv('UCP_MERCHANT_BASE_URI=https://merchant.ucp.test');
+        putenv('UCP_SIGNATURE_POLICY=' . $signaturePolicy);
+        putenv('UCP_PLATFORM_POLICY=all');
+        putenv('UCP_PROFILE_FETCHING_DEV_MODE=1');
+
+        $kernel = new MerchantKernel('test_' . bin2hex(random_bytes(4)), false);
+        $kernel->boot();
+        $this->runCommand(new Application($kernel), 'ucp:storage:bootstrap');
+        $sqlitePath = $this->tmpDir . '/state/ucp_sdk.sqlite';
+        $this->seedAgentProfile($sqlitePath, '2026-08-25', self::AGENT_PROFILE_URI);
+        $this->seedAgentProfile($sqlitePath, '2026-04-08', 'https://127.0.0.1/.well-known/ucp/2026-04-08');
+
+        return $kernel;
     }
 
     private function seedAgentProfile(

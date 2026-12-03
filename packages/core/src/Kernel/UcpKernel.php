@@ -19,6 +19,7 @@ use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Internal\Json;
 use Ucp\Sdk\Kernel\Pipeline\BusinessOutcomeRendererInterface;
 use Ucp\Sdk\Kernel\Pipeline\PipelineStageInterface;
+use Ucp\Sdk\Kernel\Pipeline\StageOrder;
 use Ucp\Sdk\Service\DiagnosticLoggerInterface;
 use Ucp\Sdk\Service\PublicRequestUriResolverInterface;
 use Ucp\Sdk\Service\RuntimeConfigResolverInterface;
@@ -61,6 +62,49 @@ final class UcpKernel
 
     public function handle(TransportRequest $request, ?string $operationName = null): TransportResponse
     {
+        return $this->start($request, $operationName, \PHP_INT_MAX, static function (): TransportResponse {
+            throw new UcpProtocolException(ProtocolErrorCode::EndpointNotFound);
+        });
+    }
+
+    /**
+     * Runs a request through the stages up to and including signature verification, and no further:
+     * no operation is resolved, no idempotency key is spent and nothing is dispatched.
+     *
+     * For a message the host answers itself, such as an MCP session method (`initialize`,
+     * `tools/list`, notifications), which is not a UCP operation and so never reaches
+     * {@see handle()}. Platforms sign every request (`signatures.md`, "When Signatures Apply"), and
+     * this applies the same transport availability, body-size limit, JSON-RPC framing, version
+     * check, agent profile and {@see \Ucp\Sdk\Enum\SignaturePolicy} to it that an operation gets.
+     *
+     * Call it only for messages that do not also go through {@see handle()}: both verify the
+     * signature, and a nonce the first consumed is a replay to the second.
+     *
+     * A stage ordered before the signature stage sees `204 No Content` from its `$next` when the
+     * request passed.
+     *
+     * @return TransportResponse|null null when the request passed every stage; otherwise the
+     *                                response the refusing stage rendered, ready to send
+     */
+    public function authenticate(TransportRequest $request): ?TransportResponse
+    {
+        $passed = false;
+
+        $response = $this->start($request, null, StageOrder::SIGNATURE, static function () use ($request, &$passed): TransportResponse {
+            $passed = true;
+
+            return new TransportResponse($request->transport, new HttpResponse(204));
+        });
+
+        return $passed ? null : $response;
+    }
+
+    /**
+     * @param int                                          $lastOrder the order of the last stage to run
+     * @param \Closure(RequestContext): TransportResponse $terminal  answers once every stage up to $lastOrder has called next
+     */
+    private function start(TransportRequest $request, ?string $operationName, int $lastOrder, \Closure $terminal): TransportResponse
+    {
         $requestId = bin2hex(random_bytes(8));
 
         try {
@@ -71,17 +115,22 @@ final class UcpKernel
             return new TransportResponse($request->transport, $this->renderFailure($failure, $request->transport, null, $requestId));
         }
 
-        return $this->run(0, $context);
+        return $this->run(0, $lastOrder, $context, $terminal);
     }
 
-    private function run(int $position, RequestContext $context): TransportResponse
+    /**
+     * @param \Closure(RequestContext): TransportResponse $terminal
+     */
+    private function run(int $position, int $lastOrder, RequestContext $context, \Closure $terminal): TransportResponse
     {
         try {
-            if (! isset($this->stages[$position])) {
-                throw new UcpProtocolException(ProtocolErrorCode::EndpointNotFound);
+            $stage = $this->stages[$position] ?? null;
+
+            if ($stage === null || $stage->order() > $lastOrder) {
+                return $terminal($context);
             }
 
-            return $this->stages[$position]->process($context, fn (RequestContext $next): TransportResponse => $this->run($position + 1, $next));
+            return $stage->process($context, fn (RequestContext $next): TransportResponse => $this->run($position + 1, $lastOrder, $next, $terminal));
         } catch (\Throwable $failure) {
             return new TransportResponse($context->transport, $this->renderFailure($failure, $context->transport, $context, $context->requestId));
         }
