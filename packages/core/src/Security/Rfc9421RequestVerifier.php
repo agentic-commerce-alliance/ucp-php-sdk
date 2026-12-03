@@ -102,7 +102,7 @@ final class Rfc9421RequestVerifier
         }
 
         if ($signature->signature === null) {
-            throw new SignatureInvalidException(sprintf('Signature-Input names "%s" but the Signature header has no such member.', $signature->label));
+            throw new MissingSignatureException(sprintf('Signature-Input names "%s" but the Signature header has no such member.', $signature->label));
         }
 
         $this->assertWebBotAuthParameters($signature);

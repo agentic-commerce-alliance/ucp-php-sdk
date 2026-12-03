@@ -94,13 +94,26 @@ final class Rfc9421RequestVerifierTest extends TestCase
         $this->verifier->verify(new HttpRequest('GET', 'https://shop.test/x'), [$this->public]);
     }
 
-    public function testSignatureInputWithoutASignatureMemberIsInvalid(): void
+    public function testSignatureInputWithoutASignatureMemberIsMissingASignature(): void
     {
         $request = $this->signedRequest('GET', 'https://shop.test/x');
         $request = $this->withHeaders($request, ['signature' => 'other=:AAAA:']);
 
-        $this->expectException(SignatureInvalidException::class);
-        $this->expectExceptionMessage('no such member');
+        $this->expectException(MissingSignatureException::class);
+        $this->expectExceptionMessage('"sig1" but the Signature header has no such member');
+
+        $this->verifier->verify($request, [$this->public]);
+    }
+
+    public function testSignatureInputWithoutASignatureHeaderIsMissingASignature(): void
+    {
+        $request = $this->signedRequest('GET', 'https://shop.test/x');
+        $request = new HttpRequest($request->method, $request->absoluteUri, [
+            'signature-input' => $request->headers['signature-input'],
+        ]);
+
+        $this->expectException(MissingSignatureException::class);
+        $this->expectExceptionMessage('"sig1" but the Signature header has no such member');
 
         $this->verifier->verify($request, [$this->public]);
     }
