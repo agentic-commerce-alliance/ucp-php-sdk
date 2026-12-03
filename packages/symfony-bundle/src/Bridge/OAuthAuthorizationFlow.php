@@ -8,7 +8,9 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Ucp\Sdk\Domain\Capability\OAuthAuthorizationDecision;
 use Ucp\Sdk\Domain\Capability\OAuthAuthorizationRequest;
+use Ucp\Sdk\Domain\Capability\OAuthClientCredentials;
 use Ucp\Sdk\Domain\Capability\OAuthGrant;
+use Ucp\Sdk\Enum\OAuthClientAuthMethod;
 use Ucp\Sdk\Internal\Json;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface;
@@ -19,14 +21,17 @@ use Ucp\Sdk\Service\ClockInterface;
 
 /**
  * The authorization code flow behind `OAuthController`, registered only when the host provides an
- * {@see IdentityLinkingAuthorizationInterface}. It owns PKCE `S256` and the single-use, hashed
- * authorization code bound to its client and `redirect_uri`; the host owns clients, buyers and tokens.
+ * {@see IdentityLinkingAuthorizationInterface}. It owns PKCE `S256`, the single-use, hashed
+ * authorization code bound to its client and `redirect_uri`, and reading the client's credentials at
+ * the token endpoint; the host owns clients and checks their credentials, buyers and tokens.
  *
  * @internal
  */
 final class OAuthAuthorizationFlow
 {
     private const INVALID_CODE = 'Authorization code is invalid, expired, or already used.';
+    private const ONE_METHOD = 'Use exactly one client authentication method.';
+    private const JWT_BEARER = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer';
 
     public function __construct(
         private readonly IdentityLinkingAuthorizationInterface $authorization,
@@ -68,7 +73,10 @@ final class OAuthAuthorizationFlow
         return $this->answer($this->authorization->authorize($authorizationRequest, $context), $authorizationRequest, $codeChallenge, $context);
     }
 
-    public function token(Request $request, RequestContext $context): Response
+    /**
+     * @param list<string> $authMethods the advertised `token_endpoint_auth_methods_supported`
+     */
+    public function token(Request $request, RequestContext $context, array $authMethods): Response
     {
         $params = self::requestParams($request);
 
@@ -76,14 +84,19 @@ final class OAuthAuthorizationFlow
             return self::oauthError('unsupported_grant_type', 'Only grant_type=authorization_code is supported.');
         }
 
+        $clientId = $this->authenticateClient($request, $params, $authMethods, $context);
+
+        if ($clientId instanceof Response) {
+            return $clientId;
+        }
+
         $code = self::param($params, 'code');
-        $clientId = self::param($params, 'client_id');
         $redirectUri = self::param($params, 'redirect_uri');
         $codeVerifier = self::param($params, 'code_verifier');
 
         // Every code was issued for a redirect_uri, so RFC 6749 section 4.1.3 makes it mandatory here.
-        if ($code === null || $clientId === null || $redirectUri === null || $codeVerifier === null) {
-            return self::oauthError('invalid_request', 'code, client_id, redirect_uri, and code_verifier are required.');
+        if ($code === null || $redirectUri === null || $codeVerifier === null) {
+            return self::oauthError('invalid_request', 'code, redirect_uri, and code_verifier are required.');
         }
 
         $grant = $this->redeem($code, $clientId, $redirectUri, $codeVerifier, $context);
@@ -97,6 +110,134 @@ final class OAuthAuthorizationFlow
             'Cache-Control' => 'no-store',
             'Pragma' => 'no-cache',
         ]);
+    }
+
+    /**
+     * The id of the client the host authenticated, or the `invalid_request` / `invalid_client` answer.
+     *
+     * @param array<string, mixed> $params
+     * @param list<string> $authMethods
+     */
+    private function authenticateClient(Request $request, array $params, array $authMethods, RequestContext $context): string|Response
+    {
+        $credentials = self::credentials($request, $params);
+        $basic = self::basicHeader($request) !== null;
+
+        if (is_string($credentials)) {
+            return $credentials === self::ONE_METHOD
+                ? self::oauthError('invalid_request', $credentials)
+                : $this->invalidClient($credentials, $basic, $context);
+        }
+
+        if (! in_array($credentials->method->value, $authMethods, true)) {
+            return $this->invalidClient(sprintf('Client authentication method %s is not supported.', $credentials->method->value), $basic, $context);
+        }
+
+        $clientId = $this->authorization->authenticateClient($credentials, $context);
+
+        if ($clientId === null) {
+            return $this->invalidClient('Client authentication failed.', $basic, $context);
+        }
+
+        // The body's client_id, not the credential's: with Basic the two can differ.
+        $requestedClientId = self::param($params, 'client_id');
+
+        if ($requestedClientId !== null && $requestedClientId !== $clientId) {
+            return $this->invalidClient('client_id does not match the authenticated client.', $basic, $context);
+        }
+
+        return $clientId;
+    }
+
+    /**
+     * The credentials of the one method the request uses (RFC 6749 section 2.3), or why there is none.
+     *
+     * @param array<string, mixed> $params
+     */
+    private static function credentials(Request $request, array $params): OAuthClientCredentials|string
+    {
+        $basic = self::basicHeader($request);
+        $inBody = array_filter([
+            self::param($params, 'client_secret'),
+            self::param($params, 'client_assertion_type') ?? self::param($params, 'client_assertion'),
+        ], static fn (?string $value): bool => $value !== null);
+
+        if (count($inBody) + ($basic === null ? 0 : 1) > 1) {
+            return self::ONE_METHOD;
+        }
+
+        return $basic === null ? self::bodyCredentials($params) : self::basicCredentials($basic);
+    }
+
+    /**
+     * The credentials of `Authorization: Basic`, `''` when the scheme carries none, or `null` when the
+     * request does not use the scheme.
+     */
+    private static function basicHeader(Request $request): ?string
+    {
+        $authorization = trim((string) $request->headers->get('Authorization', ''));
+
+        return preg_match('/^Basic(?:\s+(.*))?$/is', $authorization, $match) === 1 ? ($match[1] ?? '') : null;
+    }
+
+    /**
+     * `client_secret_post`, `private_key_jwt` or `none`, whichever the body carries.
+     *
+     * @param array<string, mixed> $params
+     */
+    private static function bodyCredentials(array $params): OAuthClientCredentials|string
+    {
+        $clientId = self::param($params, 'client_id');
+        $secret = self::param($params, 'client_secret');
+        $assertionType = self::param($params, 'client_assertion_type');
+        $assertion = self::param($params, 'client_assertion');
+
+        if ($secret !== null) {
+            return $clientId === null ? 'client_id is required with client_secret.' : new OAuthClientCredentials(OAuthClientAuthMethod::ClientSecretPost, $clientId, $secret);
+        }
+
+        if ($assertionType !== null || $assertion !== null) {
+            return $assertionType === self::JWT_BEARER && $assertion !== null
+                ? new OAuthClientCredentials(OAuthClientAuthMethod::PrivateKeyJwt, $clientId, clientAssertion: $assertion)
+                : 'client_assertion must be a JWT with client_assertion_type ' . self::JWT_BEARER . '.';
+        }
+
+        return $clientId === null ? 'Client authentication is required.' : new OAuthClientCredentials(OAuthClientAuthMethod::None, $clientId);
+    }
+
+    /**
+     * RFC 6749 section 2.3.1: the client id and secret are form-encoded, then joined by `:` and
+     * base64-encoded as in RFC 7617.
+     */
+    private static function basicCredentials(string $encoded): OAuthClientCredentials|string
+    {
+        $decoded = base64_decode($encoded, true);
+        $separator = is_string($decoded) ? strpos($decoded, ':') : false;
+
+        if (! is_string($decoded) || $separator === false || $separator === 0) {
+            return 'The Basic authorization header is malformed.';
+        }
+
+        return new OAuthClientCredentials(
+            OAuthClientAuthMethod::ClientSecretBasic,
+            urldecode(substr($decoded, 0, $separator)),
+            urldecode(substr($decoded, $separator + 1)),
+        );
+    }
+
+    /**
+     * RFC 6749 section 5.2: `401`, and a `Basic` challenge when the client tried that scheme.
+     */
+    private function invalidClient(string $description, bool $basic, RequestContext $context): Response
+    {
+        $response = self::oauthError('invalid_client', $description, Response::HTTP_UNAUTHORIZED);
+
+        if ($basic) {
+            $realm = rtrim($context->config->oauth->issuer ?? $context->config->protocol->baseUri, '/');
+            $response->headers->set('WWW-Authenticate', sprintf('Basic realm="%s"', addcslashes($realm, '"\\')));
+        }
+
+        return $response;
     }
 
     private function answer(OAuthAuthorizationDecision $decision, OAuthAuthorizationRequest $request, string $codeChallenge, RequestContext $context): Response
@@ -222,11 +363,11 @@ final class OAuthAuthorizationFlow
         return is_string($value) && trim($value) !== '' ? trim($value) : null;
     }
 
-    private static function oauthError(string $error, string $description): Response
+    private static function oauthError(string $error, string $description, int $status = Response::HTTP_BAD_REQUEST): Response
     {
         return new Response(
             Json::encode(['error' => $error, 'error_description' => $description]),
-            Response::HTTP_BAD_REQUEST,
+            $status,
             ['Content-Type' => 'application/json', 'Cache-Control' => 'no-store'],
         );
     }

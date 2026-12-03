@@ -93,7 +93,11 @@ final class OAuthController
             return $context;
         }
 
-        return $this->flow !== null && $this->served($context) ? $this->flow->token($request, $context) : $this->notFound();
+        if ($this->flow === null || $this->identityLinking === null || ! $this->served($context)) {
+            return $this->notFound();
+        }
+
+        return $this->flow->token($request, $context, $this->identityLinking->tokenEndpointAuthMethods($context));
     }
 
     /**

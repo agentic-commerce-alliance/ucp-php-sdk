@@ -126,6 +126,8 @@ class Ucp\Sdk\Domain\Capability\OAuthAuthorizationDecision
   - requiresInteraction(): bool
 class Ucp\Sdk\Domain\Capability\OAuthAuthorizationRequest
   - __construct(string $clientId, string $redirectUri, string $scope = '', ?string $state = null)
+class Ucp\Sdk\Domain\Capability\OAuthClientCredentials
+  - __construct(Ucp\Sdk\Enum\OAuthClientAuthMethod $method, ?string $clientId, ?string $clientSecret = null, ?string $clientAssertion = null)
 class Ucp\Sdk\Domain\Capability\OAuthGrant
   - __construct(string $subject, string $clientId, string $scope = '')
 class Ucp\Sdk\Domain\Capability\OAuthServerMetadata
@@ -418,6 +420,10 @@ class Ucp\Sdk\Domain\Security\SignatureVerificationResult
   - __construct(bool $verified, ?string $kid = null, ?Ucp\Sdk\Enum\SignatureAlgorithm $algorithm = null, ?string $label = null, ?string $tag = null, ?string $keyUri = null, ?int $created = null, ?int $expires = null, ?string $nonce = null, bool $contentDigestVerified = false, bool $replayChecked = false, ?string $failureCode = null, ?string $failureReason = null)
 class Ucp\Sdk\Domain\Webhook\WebhookDispatchResult
   - __construct(string $webhookId, string $endpoint, bool $delivered, int $attempts, ?int $statusCode = null, string $failure = '')
+enum Ucp\Sdk\Enum\OAuthClientAuthMethod
+  - static cases(): array
+  - static from(string|int $value): static
+  - static tryFrom(string|int $value): ?static
 enum Ucp\Sdk\Enum\OrderAdjustmentStatus
   - static cases(): array
   - static from(string|int $value): static
@@ -543,6 +549,7 @@ interface Ucp\Sdk\Provider\Extension\OrderWebhookEnricherInterface
 interface Ucp\Sdk\Provider\Extension\PaymentMandateVerifierInterface
   - verify(string $paymentMandate, array $checkout, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Security\MandateVerificationResult
 interface Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface
+  - authenticateClient(Ucp\Sdk\Domain\Capability\OAuthClientCredentials $credentials, Ucp\Sdk\Kernel\RequestContext $context): ?string
   - authorize(Ucp\Sdk\Domain\Capability\OAuthAuthorizationRequest $request, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\OAuthAuthorizationDecision
   - isRedirectUriAllowed(string $clientId, string $redirectUri, Ucp\Sdk\Kernel\RequestContext $context): bool
   - issueTokens(Ucp\Sdk\Domain\Capability\OAuthGrant $grant, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\OAuthTokenResponse

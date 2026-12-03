@@ -21,6 +21,7 @@ final class DemoIdentityLinkingProvider implements IdentityLinkingProviderInterf
             $base . '/ucp/v1/oauth/authorize',
             $base . '/ucp/v1/oauth/token',
             ['dev.ucp.shopping.order:read', 'dev.ucp.shopping.checkout:write'],
+            tokenEndpointAuthMethodsSupported: ['none'],
         );
     }
 

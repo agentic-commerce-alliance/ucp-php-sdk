@@ -6,8 +6,10 @@ namespace Ucp\Example\Merchant\Provider;
 
 use Ucp\Sdk\Domain\Capability\OAuthAuthorizationDecision;
 use Ucp\Sdk\Domain\Capability\OAuthAuthorizationRequest;
+use Ucp\Sdk\Domain\Capability\OAuthClientCredentials;
 use Ucp\Sdk\Domain\Capability\OAuthGrant;
 use Ucp\Sdk\Domain\Capability\OAuthTokenResponse;
+use Ucp\Sdk\Enum\OAuthClientAuthMethod;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface;
 
@@ -17,6 +19,10 @@ use Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface;
  * buyer accounts, so every request is granted for one demo buyer without a login or consent page; a
  * real shop returns {@see OAuthAuthorizationDecision::interactionRequired()} until the buyer has
  * signed in and agreed.
+ *
+ * Every platform is a public client: the demo registers no secrets or keys, so it advertises only
+ * `none` (see {@see DemoIdentityLinkingProvider}) and relies on PKCE. A real shop registers its
+ * platforms and should require `private_key_jwt`.
  */
 final class DemoIdentityLinkingAuthorization implements IdentityLinkingAuthorizationInterface
 {
@@ -33,6 +39,15 @@ final class DemoIdentityLinkingAuthorization implements IdentityLinkingAuthoriza
     public function authorize(OAuthAuthorizationRequest $request, RequestContext $context): OAuthAuthorizationDecision
     {
         return OAuthAuthorizationDecision::granted(self::DEMO_BUYER);
+    }
+
+    public function authenticateClient(OAuthClientCredentials $credentials, RequestContext $context): ?string
+    {
+        $clientId = $credentials->clientId;
+
+        return $credentials->method === OAuthClientAuthMethod::None && $clientId !== null && str_starts_with((string) self::origin($clientId), 'https://')
+            ? $clientId
+            : null;
     }
 
     public function issueTokens(OAuthGrant $grant, RequestContext $context): OAuthTokenResponse

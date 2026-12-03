@@ -73,6 +73,17 @@ final class IdentityLinkingModule implements ConfiguredCapabilityModuleInterface
     }
 
     /**
+     * The client authentication methods the token endpoint accepts: the metadata's
+     * `token_endpoint_auth_methods_supported`.
+     *
+     * @return list<string>
+     */
+    public function tokenEndpointAuthMethods(RequestContext $context): array
+    {
+        return $this->provider->authorizationServerMetadata($context)->tokenEndpointAuthMethodsSupported;
+    }
+
+    /**
      * The RFC 9728 protected-resource metadata document.
      *
      * @return array<string, mixed>
