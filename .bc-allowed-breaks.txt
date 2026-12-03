@@ -86,3 +86,9 @@
 [BC] CHANGED: The number of required arguments for Ucp\Sdk\Symfony\Controller\EmbeddedController#__construct() increased from 3 to 4
 [BC] CHANGED: The parameter $renderers of Ucp\Sdk\Symfony\Controller\EmbeddedController#__construct() changed from iterable to a non-contravariant Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge
 [BC] CHANGED: The number of required arguments for Ucp\Sdk\Symfony\Controller\A2aController#__construct() increased from 4 to 5
+
+# The token endpoint authenticates the client (v1 decision IL1 and IL3 in
+# docs/v1-decisions-log.md). Client authentication is a MUST in UCP identity linking, so the hook
+# is part of the existing interface rather than an optional second one. See CHANGELOG.md,
+# "Changed (breaking)" under Unreleased: the token endpoint authenticates the client.
+[BC] ADDED: Method authenticateClient() was added to interface Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface
