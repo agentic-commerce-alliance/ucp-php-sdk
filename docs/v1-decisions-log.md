@@ -46,6 +46,7 @@ Newest entries go at the bottom of each section.
 | A9 | `JcsCanonicalizer` sorts member names by UTF-16 code units through a dedicated comparison. | PHP's `<=>` on arrays compares length first; the RFC 8785 vectors caught it. |
 | A10 | `composer mutation:security` (`infection.security.json.dist`, 85% on `packages/core/src/Security`) runs as its own CI step next to the full sweep. | The plan sets a stricter bar for the crypto engine; a gate that only exists as a composer script is never enforced. |
 | A11 | `Security/Exception/SecurityException` carries its own `ucpErrorCode()` and `httpStatus()` until H02's `UcpProtocolException` and error catalog are on `v1`; the re-parenting is a follow-up PR, not part of H03. | H03 and H02 ran in parallel off H01, so the catalog did not exist on H03's base. |
+| A12 | A `Signature-Input` member whose label has no member in the `Signature` header, including a request with no `Signature` header at all, yields `signature_missing`, not `signature_invalid`. | The UCP error table defines `signature_missing` as "Required signature header/field not present" (signatures.md, overview Error Handling); no signature bytes were presented, so nothing failed verification. Same reasoning as A6. |
 
 ## H01 foundation
 
