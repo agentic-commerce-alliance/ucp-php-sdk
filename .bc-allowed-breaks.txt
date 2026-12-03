@@ -104,3 +104,9 @@
 # RFC 7009 revocation of every business, so the hook is part of the existing interface rather than
 # an optional second one. See CHANGELOG.md, "Changed (breaking)" under Unreleased.
 [BC] ADDED: Method revokeToken() was added to interface Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface
+
+# identity_required and insufficient_scope (v1 decisions IL11 to IL16 in docs/v1-decisions-log.md),
+# which UCP identity linking requires and both pinned error_code.json files define. A new case
+# breaks only an exhaustive match over ProtocolErrorCode. See CHANGELOG.md under Unreleased.
+[BC] ADDED: Case Ucp\Sdk\Error\ProtocolErrorCode::IdentityRequired was added
+[BC] ADDED: Case Ucp\Sdk\Error\ProtocolErrorCode::InsufficientScope was added
