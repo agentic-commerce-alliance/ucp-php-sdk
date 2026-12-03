@@ -95,6 +95,7 @@ Operators should create keys ahead of time and rotate them deliberately.
 - an unregistered `redirect_uri` or a missing `client_id` is answered with `400` and never redirected (RFC 6749 section 4.1.2.1)
 - PKCE `S256` is required; `plain` is not offered
 - the token endpoint requires the `redirect_uri` the code was issued for, and the same `client_id`
+- the token endpoint authenticates the client with exactly one method the metadata advertises in `token_endpoint_auth_methods_supported`; the bundle parses `client_secret_basic`, `client_secret_post`, `private_key_jwt` and `none`, the host checks the credential, and every failure is `401 invalid_client` (RFC 6749 sections 2.3 and 5.2)
 - every authorize redirect carries `iss` (RFC 9207)
 
 ## OAuth State

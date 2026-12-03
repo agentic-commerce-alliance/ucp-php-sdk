@@ -123,6 +123,15 @@ final class IdentityLinkingModuleTest extends TestCase
     }
 
     #[Test]
+    public function theTokenEndpointAcceptsTheAuthMethodsTheMetadataAdvertises(): void
+    {
+        self::assertSame(
+            ['client_secret_post', 'private_key_jwt'],
+            $this->module->tokenEndpointAuthMethods($this->context(UcpProtocolVersion::V20260825)),
+        );
+    }
+
+    #[Test]
     public function itServesTheRfc9728ProtectedResourceMetadata(): void
     {
         $wire = $this->module->protectedResourceMetadata($this->context(UcpProtocolVersion::V20260825));

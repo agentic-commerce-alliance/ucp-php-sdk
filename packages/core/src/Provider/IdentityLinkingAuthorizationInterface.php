@@ -6,6 +6,7 @@ namespace Ucp\Sdk\Provider;
 
 use Ucp\Sdk\Domain\Capability\OAuthAuthorizationDecision;
 use Ucp\Sdk\Domain\Capability\OAuthAuthorizationRequest;
+use Ucp\Sdk\Domain\Capability\OAuthClientCredentials;
 use Ucp\Sdk\Domain\Capability\OAuthGrant;
 use Ucp\Sdk\Domain\Capability\OAuthTokenResponse;
 use Ucp\Sdk\Kernel\RequestContext;
@@ -13,8 +14,9 @@ use Ucp\Sdk\Kernel\RequestContext;
 /**
  * The host side of the authorization server the Symfony bundle serves at `/ucp/v1/oauth/authorize`
  * and `/ucp/v1/oauth/token`. The bundle handles the protocol: PKCE `S256`, single-use hashed
- * authorization codes, and binding a code to its client and `redirect_uri`. The host decides who the
- * clients are, who the buyer is and what they consented to, and mints the tokens.
+ * authorization codes, binding a code to its client and `redirect_uri`, and parsing the client's
+ * credentials. The host decides who the clients are and whether their credentials hold, who the buyer
+ * is and what they consented to, and mints the tokens.
  *
  * Optional. Without an implementation both endpoints answer `404`, and a host that runs its own
  * authorization server points the metadata of its {@see IdentityLinkingProviderInterface} at it.
@@ -37,8 +39,18 @@ interface IdentityLinkingAuthorizationInterface
     public function authorize(OAuthAuthorizationRequest $request, RequestContext $context): OAuthAuthorizationDecision;
 
     /**
-     * Mints the tokens for a code the bundle has verified: it was issued to this client, not used
-     * before, not expired, presented with the same `redirect_uri`, and its PKCE verifier matches.
+     * Authenticates the client at the token endpoint, which UCP and RFC 6749 section 3.2.1 require
+     * for every confidential client. Return the authenticated client id, or `null` to refuse the
+     * request with `401 invalid_client`. The bundle passes only a method the authorization server
+     * metadata advertises in `token_endpoint_auth_methods_supported`, and refuses the request if the
+     * returned id differs from the request's `client_id`.
+     */
+    public function authenticateClient(OAuthClientCredentials $credentials, RequestContext $context): ?string;
+
+    /**
+     * Mints the tokens for a code the bundle has verified: it was issued to this client, the client
+     * authenticated, the code was not used before and has not expired, it was presented with the same
+     * `redirect_uri`, and its PKCE verifier matches.
      */
     public function issueTokens(OAuthGrant $grant, RequestContext $context): OAuthTokenResponse;
 }
