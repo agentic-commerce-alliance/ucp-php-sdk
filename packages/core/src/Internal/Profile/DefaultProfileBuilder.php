@@ -151,7 +151,7 @@ final class DefaultProfileBuilder implements ProfileBuilderInterface
      */
     private function serviceMap(RuntimeConfig $config, ProtocolPackInterface $pack, string $base): array
     {
-        $map = [self::SERVICE => $this->services(self::SERVICE, 'shopping', $config->transport->enabled, $config, $pack, $base)];
+        $map = [self::SERVICE => $this->services(self::SERVICE, $config->transport->enabled, $config, $pack, $base)];
 
         // A `dev.ucp.common.*` capability with operations (location search and lookup) tells a platform
         // where to call them through `services["dev.ucp.common"][transport=...].endpoint`; the pinned
@@ -164,7 +164,7 @@ final class DefaultProfileBuilder implements ProfileBuilderInterface
             ));
 
             if ($transports !== []) {
-                $map[self::COMMON_SERVICE] = $this->services(self::COMMON_SERVICE, 'common', $transports, $config, $pack, $base);
+                $map[self::COMMON_SERVICE] = $this->services(self::COMMON_SERVICE, $transports, $config, $pack, $base);
             }
         }
 
@@ -183,14 +183,18 @@ final class DefaultProfileBuilder implements ProfileBuilderInterface
     }
 
     /**
+     * The service schemas live in a folder named after the last segment of the service id
+     * (`dev.ucp.shopping` → `services/shopping/`, `dev.ucp.common` → `services/common/`).
+     *
      * @param list<Transport> $transports
      *
      * @return list<ProfileEntity>
      */
-    private function services(string $service, string $schemaFolder, array $transports, RuntimeConfig $config, ProtocolPackInterface $pack, string $base): array
+    private function services(string $service, array $transports, RuntimeConfig $config, ProtocolPackInterface $pack, string $base): array
     {
         $version = $pack->version();
         $spec = $pack->spec()->specUrl;
+        $schemaFolder = substr($service, strrpos($service, '.') + 1);
         $services = [];
 
         foreach ($transports as $transport) {
