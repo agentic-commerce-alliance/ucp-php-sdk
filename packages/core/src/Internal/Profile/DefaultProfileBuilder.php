@@ -192,7 +192,7 @@ final class DefaultProfileBuilder implements ProfileBuilderInterface
         foreach ($this->servedCapabilityIds($config, $version) as $id) {
             $known = UcpCapability::tryFrom($id);
             $name = $known !== null ? $pack->mapCapabilityName($known) : $id;
-            $facts = CapabilityCatalog::describe($name, $version);
+            $facts = CapabilityCatalog::describe($name, $version, $config->protocol->fulfillmentOnCatalog);
             $capabilityConfig = $context !== null ? $this->operations->capabilityConfig($id, $context) : null;
 
             $capabilities[$name][] = new ProfileEntity(

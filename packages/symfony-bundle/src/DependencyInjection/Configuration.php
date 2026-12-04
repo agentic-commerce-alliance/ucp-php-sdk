@@ -65,6 +65,7 @@ final class Configuration implements ConfigurationInterface
                         ->scalarPrototype()->end()
                         ->defaultValue([])
                     ->end()
+                    ->booleanNode('fulfillment_on_catalog')->defaultFalse()->end()
                 ->end()
             ->end()
         ->end();

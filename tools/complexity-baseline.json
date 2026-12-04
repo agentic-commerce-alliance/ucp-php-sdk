@@ -9,6 +9,7 @@
         "Ucp\\Sdk\\Security\\SignatureComponentResolver::normaliseParameters": 12
     },
     "parameters": {
+        "Ucp\\Sdk\\Config\\ProtocolConfig::__construct": 6,
         "Ucp\\Sdk\\Config\\RuntimeConfig::__construct": 9,
         "Ucp\\Sdk\\Config\\RuntimeConfigBuilder::__construct": 9,
         "Ucp\\Sdk\\Config\\SecurityConfig::__construct": 8,

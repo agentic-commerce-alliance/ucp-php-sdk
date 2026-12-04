@@ -57,7 +57,7 @@ Groups under `ucp_sdk` (see `DependencyInjection/Configuration.php`):
 
 - `tenant_id`
 - `protocol`: `base_uri`, `primary_version`, `enabled_versions`, `enabled_capabilities`,
-  `external_supported_versions`
+  `external_supported_versions`, `fulfillment_on_catalog`
 - `security`: `signature_policy`, `response_signing_enabled`, `signature_max_lifetime_seconds`,
   `platform_policy`, `allowed_profile_hosts`, `allowed_agent_domains`, `max_request_body_bytes`,
   `ap2_enabled`

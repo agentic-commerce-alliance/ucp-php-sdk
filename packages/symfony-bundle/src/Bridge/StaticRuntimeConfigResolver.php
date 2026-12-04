@@ -47,6 +47,7 @@ final class StaticRuntimeConfigResolver implements RuntimeConfigResolverInterfac
                 $p->enabledVersions,
                 $p->enabledCapabilities,
                 $p->externalSupportedVersions,
+                $p->fulfillmentOnCatalog,
             ))
             ->build();
     }

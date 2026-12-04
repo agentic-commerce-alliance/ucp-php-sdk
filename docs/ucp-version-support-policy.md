@@ -115,6 +115,7 @@ means pinning it, adding its manifest to `scripts/compile-ucp-schemas.sh` and re
 | `ucp_sdk.protocol.primary_version` | `UcpProtocolVersion::current()` (`2026-08-25`) | The version served at the unversioned routes. Must be servable by this release |
 | `ucp_sdk.protocol.enabled_versions` | `[]`, which means the primary version only | Every version mounted. Must contain the primary version, and every entry must be servable |
 | `ucp_sdk.protocol.external_supported_versions` | `[]` | Older versions served by **another** deployment, keyed by `YYYY-MM-DD`, valued with that deployment's profile URI. Advertised only |
+| `ucp_sdk.protocol.fulfillment_on_catalog` | `false` | Lists `catalog.search` and `catalog.lookup` in fulfillment's `extends` (2026-08-25 and later). Off, fulfillment extends checkout only. Turn it on only when catalog responses carry `fulfillment` on each variant, which the SDK's catalog codec does not write yet |
 
 `Ucp\Sdk\Config\ProtocolConfig` enforces the constraints. The same fields are available on
 `RuntimeConfig::$protocol` for code that builds its configuration through

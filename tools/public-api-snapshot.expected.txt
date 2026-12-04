@@ -15,7 +15,7 @@ class Ucp\Sdk\Config\IdempotencyConfig
 class Ucp\Sdk\Config\OAuthConfig
   - __construct(int $authorizationCodeTtlSeconds = 600, ?string $issuer = null)
 class Ucp\Sdk\Config\ProtocolConfig
-  - __construct(string $baseUri, Ucp\Sdk\Enum\UcpProtocolVersion $primaryVersion = Ucp\Sdk\Enum\UcpProtocolVersion::V20260825, ?array $enabledVersions = null, array $enabledCapabilities = [], array $externalSupportedVersions = [])
+  - __construct(string $baseUri, Ucp\Sdk\Enum\UcpProtocolVersion $primaryVersion = Ucp\Sdk\Enum\UcpProtocolVersion::V20260825, ?array $enabledVersions = null, array $enabledCapabilities = [], array $externalSupportedVersions = [], bool $fulfillmentOnCatalog = false)
   - serves(Ucp\Sdk\Enum\UcpProtocolVersion $version): bool
 class Ucp\Sdk\Config\RuntimeConfig
   - __construct(Ucp\Sdk\Config\ProtocolConfig $protocol, Ucp\Sdk\Config\SecurityConfig $security, Ucp\Sdk\Config\TransportConfig $transport, Ucp\Sdk\Config\DiscoveryConfig $discovery = \Ucp\Sdk\Config\DiscoveryConfig::__set_state(array(
