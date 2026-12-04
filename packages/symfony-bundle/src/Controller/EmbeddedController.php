@@ -22,6 +22,8 @@ use Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge;
  * - Always emits `Content-Security-Policy: frame-ancestors 'self' <frame ancestors>` regardless of
  *   whether the browser sent an `Origin` header, and never emits `X-Frame-Options`. The frame
  *   ancestors are `transport.embedded_frame_ancestors`, else the allowed origins below.
+ * - A refusal before the runtime configuration is known (transport off, version not served) sends
+ *   `Content-Security-Policy: frame-ancestors 'none'`, since no frame ancestors are configured yet.
  * - Enforces CORS allowlist when `Origin` is present (`403` for disallowed origins).
  * - Sends `Cache-Control: no-store, private`, `Referrer-Policy: no-referrer` and
  *   `X-Robots-Tag: noindex, nofollow` on every response, refusals included: the page URL carries
@@ -47,7 +49,7 @@ final class EmbeddedController
         $resolved = ResolvedRequest::resolve($request, $_ucp_version, Transport::Embedded, $this->bridge, $this->configs);
 
         if (! $resolved instanceof ResolvedRequest) {
-            return $this->applyPrivacyHeaders(ResolvedRequest::error($this->restErrors, $resolved));
+            return $this->applyRefusalHeaders(ResolvedRequest::error($this->restErrors, $resolved));
         }
 
         [$config, $version] = [$resolved->config, $resolved->version];
@@ -146,6 +148,21 @@ final class EmbeddedController
             $response->headers->set('Access-Control-Allow-Methods', 'GET, OPTIONS');
             $response->headers->set('Access-Control-Allow-Headers', 'Content-Type, Authorization, UCP-Agent, Signature, Signature-Input, Content-Digest');
         }
+
+        return $response;
+    }
+
+    /**
+     * A refusal before a runtime configuration exists (transport off, version not served) knows no
+     * frame ancestors, and the response is an error body with nothing to frame. It still carries the
+     * policy the embedded protocol requires of every business response and never `X-Frame-Options`;
+     * with no host origin to name, the only safe value is `'none'`.
+     */
+    private function applyRefusalHeaders(Response $response): Response
+    {
+        $this->applyPrivacyHeaders($response);
+        $response->headers->remove('X-Frame-Options');
+        $response->headers->set('Content-Security-Policy', "frame-ancestors 'none'");
 
         return $response;
     }
