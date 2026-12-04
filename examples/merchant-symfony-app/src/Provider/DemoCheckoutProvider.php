@@ -37,6 +37,7 @@ use Ucp\Sdk\Error\ResourceNotFoundException;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\CheckoutProviderInterface;
 use Ucp\Sdk\Provider\PaymentHandlerInterface;
+use Ucp\Sdk\Provider\PaymentProcessorInterface;
 
 final class DemoCheckoutProvider implements CheckoutProviderInterface
 {
@@ -247,10 +248,10 @@ final class DemoCheckoutProvider implements CheckoutProviderInterface
         return $this->hydrate($record, $baseUri);
     }
 
-    private function matchHandler(PaymentInstrument $instrument): ?PaymentHandlerInterface
+    private function matchHandler(PaymentInstrument $instrument): ?PaymentProcessorInterface
     {
         foreach ($this->paymentHandlers as $handler) {
-            if ($handler->supports($instrument)) {
+            if ($handler instanceof PaymentProcessorInterface && $handler->supports($instrument)) {
                 return $handler;
             }
         }

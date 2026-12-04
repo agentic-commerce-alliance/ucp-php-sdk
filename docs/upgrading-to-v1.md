@@ -83,7 +83,7 @@ For reference wiring, see [examples/bootstrap-symfony-app](../examples/bootstrap
 | `Adapter\DiscountAdapterInterface` | `Provider\DiscountProviderInterface` | `applyCartDiscount` becomes `apply(Cart, codes, context): Discounts` |
 | `Adapter\OrderAdapterInterface` | `Provider\OrderProviderInterface` | `getOrder(): OrderView` becomes `find(): ?Order` |
 | `Adapter\IdentityLinkingAdapterInterface` | `Provider\IdentityLinkingProviderInterface` | `getMetadata`, `authorize`, `issueToken` become `authorizationServerMetadata`, `protectedResourceMetadata`, `scopes`, `providers` |
-| `Adapter\PaymentAdapterInterface`, `PaymentAwareCheckoutAdapterInterface` | Removed | Payments go through `Provider\PaymentHandlerInterface` (`descriptor`, `supports`, `process`) and `Provider\TokenizationProviderInterface` |
+| `Adapter\PaymentAdapterInterface`, `PaymentAwareCheckoutAdapterInterface` | Removed | Payments go through `Provider\PaymentHandlerInterface` (`descriptor`), the optional `Provider\PaymentProcessorInterface` (`supports`, `process`) and `Provider\TokenizationProviderInterface` |
 
 Read the provider interfaces for exact signatures. They return `Ucp\Sdk\Domain\*` objects.
 

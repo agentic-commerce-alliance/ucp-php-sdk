@@ -11,7 +11,7 @@ use Ucp\Sdk\Domain\Checkout\PaymentOutcome;
 use Ucp\Sdk\Domain\Checkout\PaymentOutcomeStatus;
 use Ucp\Sdk\Domain\Common\Actions;
 use Ucp\Sdk\Kernel\RequestContext;
-use Ucp\Sdk\Provider\PaymentHandlerInterface;
+use Ucp\Sdk\Provider\PaymentProcessorInterface;
 
 /**
  * Synthetic card payment handler (`dev.ucp.demo.card`) demonstrating:
@@ -19,7 +19,7 @@ use Ucp\Sdk\Provider\PaymentHandlerInterface;
  * - 3DS2 challenge trigger via `actions[]` when credential token contains `3ds2` (#275)
  * - Deterministic decline when credential token contains `decline`
  */
-final class DemoCardPaymentHandler implements PaymentHandlerInterface
+final class DemoCardPaymentHandler implements PaymentProcessorInterface
 {
     public const HANDLER_NAME = 'dev.ucp.demo.card';
 

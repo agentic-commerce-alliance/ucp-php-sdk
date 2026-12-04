@@ -473,3 +473,14 @@ and the pinned `shopping/fulfillment.json` of both versions.
 | FX3 | 2026-04-08 stays checkout-only, whatever the flag. | That version's `shopping/fulfillment.json` defines only the `dev.ucp.shopping.checkout` parent. |
 | FX4 | Per-variant `fulfillment` in the catalog domain and codec is not part of this change. | It is additive later. Until then the flag is for a host that writes the field itself, which the CHANGELOG and the config docs say. |
 
+## Payment processing
+
+Found porting the Shopware plugin's payment handlers onto `1.0.0-beta6`: the plugin implemented
+`process()` by throwing, because Shopware charges through its own payment flow when the checkout
+completes.
+
+| # | Decision | Reason |
+|---|---|---|
+| PP1 | `PaymentHandlerInterface` declares `descriptor()` only; `supports()` and `process()` live in `PaymentProcessorInterface`, which extends it. Decided with the maintainer before 1.0.0. | No SDK code calls `supports()` or `process()`: `PaymentHandlerCatalog` reads descriptors, and charging happens inside `CheckoutProviderInterface::complete()`. Requiring both on every handler forced a host whose platform charges elsewhere to ship a method that throws. Splitting later would be a break after 1.0.0. |
+| PP2 | `PaymentProcessorInterface` extends `PaymentHandlerInterface` rather than standing alone. | A processor without a published descriptor is not reachable by any platform, and the extension keeps one tag (`ucp_sdk.payment_handler`) and one iterable: a checkout provider takes the tagged handlers and selects processors with `instanceof`, as the reference merchant does. |
+| PP3 | No `501` error code is added for an unprocessable instrument. | With the split, nothing in the SDK reaches a handler that cannot process; a checkout provider that finds no processor for an instrument answers `payment_failed`, as the reference merchant already does. |

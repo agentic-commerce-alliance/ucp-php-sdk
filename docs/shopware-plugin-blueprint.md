@@ -121,7 +121,7 @@ boundary rule in [AGENTS.md](../AGENTS.md):
 | `OrderProviderInterface` | order read |
 | `IdentityLinkingProviderInterface` | identity linking |
 | `LocationProviderInterface`, `LoyaltyProviderInterface`, `PermalinkProviderInterface` | optional capabilities |
-| `PaymentHandlerInterface` | one service per payment handler, tagged `ucp_sdk.payment_handler` automatically |
+| `PaymentHandlerInterface` | one service per payment handler, tagged `ucp_sdk.payment_handler` automatically; it publishes the descriptor only. `PaymentProcessorInterface` (`supports`, `process`) is optional and only for a checkout provider that charges through its handlers |
 | `Extension\CheckoutAp2KeysInterface` | AP2 mandates (see [security-model.md](security-model.md#ap2-mandates)) |
 
 Defining the service is enough; the bundle registers the matching module. Providers

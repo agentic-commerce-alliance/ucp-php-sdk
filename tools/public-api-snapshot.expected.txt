@@ -587,6 +587,7 @@ class Ucp\Sdk\Provider\PaymentHandlerCatalog
   - handlersFor(Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Common\JsonObject
 interface Ucp\Sdk\Provider\PaymentHandlerInterface
   - descriptor(Ucp\Sdk\Kernel\RequestContext $context): ?Ucp\Sdk\Domain\Checkout\PaymentHandlerDescriptor
+interface Ucp\Sdk\Provider\PaymentProcessorInterface
   - process(Ucp\Sdk\Domain\Checkout\Checkout $checkout, Ucp\Sdk\Domain\Checkout\PaymentInstrument $instrument, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Checkout\PaymentOutcome
   - supports(Ucp\Sdk\Domain\Checkout\PaymentInstrument $instrument): bool
 interface Ucp\Sdk\Provider\PermalinkProviderInterface
