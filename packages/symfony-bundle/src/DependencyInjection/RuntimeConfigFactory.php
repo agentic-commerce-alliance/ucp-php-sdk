@@ -66,6 +66,7 @@ final class RuntimeConfigFactory
             $enabledVersions,
             self::stringList($protocol, 'enabled_capabilities'),
             self::stringMap($protocol, 'external_supported_versions'),
+            self::bool($protocol, 'fulfillment_on_catalog', false),
         );
     }
 

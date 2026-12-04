@@ -34,6 +34,7 @@ final class StaticRuntimeConfigResolverTest extends TestCase
                 'https://configured.example',
                 UcpProtocolVersion::V20260825,
                 [UcpProtocolVersion::V20260825, UcpProtocolVersion::V20260408],
+                fulfillmentOnCatalog: true,
             ))
             ->withWebhooks(new WebhookConfig(timeoutSeconds: 3))
             ->withTenantId('tenant-1')
@@ -74,6 +75,7 @@ final class StaticRuntimeConfigResolverTest extends TestCase
         self::assertSame($this->config->protocol->enabledVersions, $resolved->protocol->enabledVersions);
         self::assertSame($this->config->protocol->enabledCapabilities, $resolved->protocol->enabledCapabilities);
         self::assertSame($this->config->protocol->externalSupportedVersions, $resolved->protocol->externalSupportedVersions);
+        self::assertTrue($resolved->protocol->fulfillmentOnCatalog);
         self::assertSame($this->config->security, $resolved->security);
         self::assertSame($this->config->transport, $resolved->transport);
         self::assertSame($this->config->discovery, $resolved->discovery);

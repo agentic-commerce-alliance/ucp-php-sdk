@@ -21,6 +21,9 @@ final class ProtocolConfig
      * @param list<UcpProtocolVersion>|null $enabledVersions         the versions mounted side by side; null serves only the primary one
      * @param list<string>                  $enabledCapabilities     capability ids to publish; empty publishes whatever is registered
      * @param array<string, string>         $externalSupportedVersions older versions served by another deployment, keyed by `YYYY-MM-DD`, valued with that deployment's profile URI; advertised only
+     * @param bool                          $fulfillmentOnCatalog    whether `dev.ucp.shopping.fulfillment` also extends `catalog.search` and `catalog.lookup` (2026-08-25 and later).
+     *                                                               Turn it on only when the catalog provider fills `fulfillment` on every variant; off, the
+     *                                                               profile scopes fulfillment to checkout, as the spec lets a business do
      */
     public function __construct(
         public readonly string $baseUri,
@@ -28,6 +31,7 @@ final class ProtocolConfig
         ?array $enabledVersions = null,
         public readonly array $enabledCapabilities = [],
         public readonly array $externalSupportedVersions = [],
+        public readonly bool $fulfillmentOnCatalog = false,
     ) {
         ConfigAssert::baseUri($baseUri, 'ProtocolConfig::$baseUri');
 

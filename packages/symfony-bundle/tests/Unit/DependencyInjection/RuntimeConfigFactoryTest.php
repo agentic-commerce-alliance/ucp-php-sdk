@@ -56,6 +56,13 @@ final class RuntimeConfigFactoryTest extends TestCase
         self::assertSame(['2025-12-01' => 'https://shop.test/.well-known/ucp/2025-12-01'], $config->protocol->externalSupportedVersions);
     }
 
+    #[Test]
+    public function fulfillmentStaysOffCatalogUnlessTheBusinessOptsIn(): void
+    {
+        self::assertFalse($this->runtimeConfig([])->protocol->fulfillmentOnCatalog);
+        self::assertTrue($this->runtimeConfig(['protocol' => ['fulfillment_on_catalog' => true]])->protocol->fulfillmentOnCatalog);
+    }
+
     /**
      * @param array<string, mixed> $bundleConfig
      */

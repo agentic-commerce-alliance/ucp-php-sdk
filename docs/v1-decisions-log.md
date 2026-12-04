@@ -460,3 +460,16 @@ Gaps found while porting the Shopware plugin's identity linking onto `1.0.0-beta
 | IL16 | Both codes have severity `requires_buyer_review` and JSON-RPC code `-32000`; `realm` is the RFC 8414 issuer and `resource_metadata` is `{baseUri}/.well-known/oauth-protected-resource`. | Severity and `realm` are what the spec's examples and text give. `-32000` is the server error the catalog already uses for the other authentication failures. `resource_metadata` points where the bundle serves the RFC 9728 document. |
 | IL17 | The reference merchant keeps gating `order:read`, stores issued access tokens as hashes in its state store, verifies them only for the platform whose profile shares the `client_id`'s origin, and revokes them for real. Decided with the maintainer. | The demo is the conformance oracle's target and the copyable example, so it shows a working gate, verification and revocation rather than declaring a scope it does not enforce. |
 
+## Fulfillment extends
+
+Found porting the Shopware plugin's fulfillment onto `1.0.0-beta6`, checked against
+`docs/specification/shopping/extensions/fulfillment.md` ("Configuration") of the 2026-08-25 release
+and the pinned `shopping/fulfillment.json` of both versions.
+
+| # | Decision | Reason |
+|---|---|---|
+| FX1 | A 2026-08-25 profile publishes fulfillment with `extends: ["dev.ucp.shopping.checkout"]`; `ProtocolConfig::$fulfillmentOnCatalog` (`protocol.fulfillment_on_catalog`, default `false`) adds `catalog.search` and `catalog.lookup`. Decided with the maintainer before 1.0.0. | The spec says a business lists the catalog capabilities to expose fulfillment on catalog or omits them to stay checkout-only. `CapabilityCatalog` listed all three unconditionally, and neither `ProductVariant` nor `AbstractCatalogCodec` carries a per-variant `fulfillment`, so every adopter's profile promised catalog fulfillment no response delivered, and negotiation kept fulfillment for a catalog-only platform. Changing the default after 1.0.0 would change every installed profile. |
+| FX2 | The setting is a protocol config flag, not something a module declares. | Fulfillment is not an SDK module: the host registers the capability through its own module, and whether catalog responses carry fulfillment is a fact about the host's catalog, which the business states. A flag keeps the profile and negotiation (both read `CapabilityCatalog` through `DefaultProfileBuilder`, see RC5) in step without a new module contract. |
+| FX3 | 2026-04-08 stays checkout-only, whatever the flag. | That version's `shopping/fulfillment.json` defines only the `dev.ucp.shopping.checkout` parent. |
+| FX4 | Per-variant `fulfillment` in the catalog domain and codec is not part of this change. | It is additive later. Until then the flag is for a host that writes the field itself, which the CHANGELOG and the config docs say. |
+

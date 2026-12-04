@@ -149,6 +149,41 @@ final class DefaultProfileBuilderTest extends TestCase
     }
 
     #[Test]
+    public function fulfillmentExtendsOnlyCheckoutByDefault(): void
+    {
+        $profile = $this->builder->build($this->config(), $this->pack(UcpProtocolVersion::V20260825));
+
+        self::assertSame(['dev.ucp.shopping.checkout'], $profile->capabilities['dev.ucp.shopping.fulfillment'][0]->extends);
+    }
+
+    #[Test]
+    public function aBusinessThatOptsInExtendsFulfillmentToCatalogSearchAndLookup(): void
+    {
+        $profile = $this->builder->build($this->config(fulfillmentOnCatalog: true), $this->pack(UcpProtocolVersion::V20260825));
+
+        self::assertSame(
+            ['dev.ucp.shopping.checkout', 'dev.ucp.shopping.catalog.search', 'dev.ucp.shopping.catalog.lookup'],
+            $profile->capabilities['dev.ucp.shopping.fulfillment'][0]->extends,
+        );
+    }
+
+    #[Test]
+    public function fulfillmentStaysCheckoutOnlyIn20260408WhereTheSchemaHasNoCatalogParent(): void
+    {
+        $profile = $this->builder->build($this->config(fulfillmentOnCatalog: true), $this->pack(UcpProtocolVersion::V20260408));
+
+        self::assertSame(['dev.ucp.shopping.checkout'], $profile->capabilities['dev.ucp.shopping.fulfillment'][0]->extends);
+    }
+
+    #[Test]
+    public function theOptInLeavesOtherCapabilitiesAlone(): void
+    {
+        $profile = $this->builder->build($this->config(fulfillmentOnCatalog: true), $this->pack(UcpProtocolVersion::V20260825));
+
+        self::assertSame([], $profile->capabilities['dev.ucp.shopping.checkout'][0]->extends);
+    }
+
+    #[Test]
     public function capabilitiesAreListedByNameWhateverOrderTheModulesDeclareThem(): void
     {
         $this->capabilityIds = ['dev.ucp.shopping.fulfillment', 'dev.ucp.shopping.checkout'];
@@ -210,7 +245,7 @@ final class DefaultProfileBuilderTest extends TestCase
     /**
      * @param array<string, string> $externalSupportedVersions
      */
-    private function config(array $externalSupportedVersions = []): RuntimeConfig
+    private function config(array $externalSupportedVersions = [], bool $fulfillmentOnCatalog = false): RuntimeConfig
     {
         return RuntimeConfig::builder('https://shop.example')
             ->withProtocol(new ProtocolConfig(
@@ -218,6 +253,7 @@ final class DefaultProfileBuilderTest extends TestCase
                 UcpProtocolVersion::V20260825,
                 [UcpProtocolVersion::V20260825, UcpProtocolVersion::V20260408],
                 externalSupportedVersions: $externalSupportedVersions,
+                fulfillmentOnCatalog: $fulfillmentOnCatalog,
             ))
             ->withTransport(new TransportConfig([Transport::Rest, Transport::A2a, Transport::Embedded]))
             ->build();

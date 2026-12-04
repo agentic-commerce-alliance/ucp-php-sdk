@@ -23,13 +23,21 @@ final class CapabilityCatalog
     private const EXTENDS_20260825 = [
         'dev.ucp.shopping.discount' => self::SHOPPING_PARENTS,
         'dev.ucp.shopping.buyer_consent' => self::SHOPPING_PARENTS,
-        'dev.ucp.shopping.fulfillment' => ['dev.ucp.shopping.checkout', 'dev.ucp.shopping.catalog.search', 'dev.ucp.shopping.catalog.lookup'],
+        // Checkout only: catalog is added by `ProtocolConfig::$fulfillmentOnCatalog`, see FULFILLMENT_CATALOG_PARENTS.
+        'dev.ucp.shopping.fulfillment' => ['dev.ucp.shopping.checkout'],
         'dev.ucp.common.loyalty' => ['dev.ucp.shopping.catalog.search', 'dev.ucp.shopping.catalog.lookup', 'dev.ucp.shopping.cart', 'dev.ucp.shopping.checkout'],
         'dev.ucp.common.payment.ap2_mandate' => ['dev.ucp.shopping.checkout'],
         'dev.ucp.common.payment.authentication' => ['dev.ucp.shopping.checkout'],
         'dev.ucp.common.payment.split_payments' => ['dev.ucp.shopping.checkout'],
         'dev.ucp.common.payment.terms' => ['dev.ucp.shopping.checkout', 'dev.ucp.shopping.order'],
     ];
+
+    /**
+     * The catalog parents `shopping/fulfillment.json` defines from 2026-08-25 on. The spec lets a
+     * business list them to expose fulfillment on catalog or omit them to stay checkout-only, so they
+     * are published only when the host says its catalog responses carry fulfillment.
+     */
+    private const FULFILLMENT_CATALOG_PARENTS = ['dev.ucp.shopping.catalog.search', 'dev.ucp.shopping.catalog.lookup'];
 
     /** @var array<string, list<string>> */
     private const EXTENDS_20260408 = [
@@ -80,16 +88,21 @@ final class CapabilityCatalog
     /**
      * @return array{spec: string, schema: string, extends: list<string>}
      */
-    public static function describe(string $name, UcpProtocolVersion $version): array
+    public static function describe(string $name, UcpProtocolVersion $version, bool $fulfillmentOnCatalog = false): array
     {
         $is0825 = $version === UcpProtocolVersion::V20260825;
         $pages = $is0825 ? self::SPEC_PAGES_20260825 : self::SPEC_PAGES_20260408;
         $page = $pages[$name] ?? 'overview';
+        $extends = ($is0825 ? self::EXTENDS_20260825 : self::EXTENDS_20260408)[$name] ?? [];
+
+        if ($is0825 && $fulfillmentOnCatalog && $name === 'dev.ucp.shopping.fulfillment') {
+            $extends = [...$extends, ...self::FULFILLMENT_CATALOG_PARENTS];
+        }
 
         return [
             'spec' => sprintf('https://ucp.dev/%s/specification/%s', $version->value, $page),
             'schema' => self::schemaUrl($name, $version),
-            'extends' => ($is0825 ? self::EXTENDS_20260825 : self::EXTENDS_20260408)[$name] ?? [],
+            'extends' => $extends,
         ];
     }
 
