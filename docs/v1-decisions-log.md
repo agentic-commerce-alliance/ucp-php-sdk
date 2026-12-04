@@ -485,6 +485,12 @@ completes.
 | PP2 | `PaymentProcessorInterface` extends `PaymentHandlerInterface` rather than standing alone. | A processor without a published descriptor is not reachable by any platform, and the extension keeps one tag (`ucp_sdk.payment_handler`) and one iterable: a checkout provider takes the tagged handlers and selects processors with `instanceof`, as the reference merchant does. |
 | PP3 | No `501` error code is added for an unprocessable instrument. | With the split, nothing in the SDK reaches a handler that cannot process; a checkout provider that finds no processor for an instrument answers `payment_failed`, as the reference merchant already does. |
 
+## Architecture report follow-ups
+
+| # | Decision | Reason |
+|---|---|---|
+| AR-S2 | `EmbeddedController` answers a refusal made before a runtime configuration exists (transport disabled, version not served, resolver refusal) with `Content-Security-Policy: frame-ancestors 'none'`, no `X-Frame-Options`, and the privacy headers it already sent. `'none'`, not `'self'`: no frame ancestors are configured yet, and the body is an error JSON that nothing needs to render in a frame. Responses after resolution are unchanged (`'self'` plus the configured ancestors). | `embedded-protocol.md` says the Business MUST set `frame-ancestors <host_origin>`, and `AGENTS.md` promised the header on every embedded response; a refusal sent only the privacy headers. With no resolved config there is no host origin to name, so the most restrictive valid value is the safe one. |
+
 ## Architecture report follow-ups: checkout API
 
 Found checking `docs/architecture-validation-report.md` against `v1` before 1.0.0. Both changes
