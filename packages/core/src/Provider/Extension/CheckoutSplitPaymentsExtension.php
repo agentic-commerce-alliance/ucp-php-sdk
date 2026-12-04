@@ -28,7 +28,7 @@ final class CheckoutSplitPaymentsExtension implements CheckoutExtensionInterface
     {
     }
 
-    public function guard(object $command, ?array $current, RequestContext $context): void
+    public function guard(object $command, ?StoredCheckout $stored, RequestContext $context): void
     {
         $payment = $this->payment($command);
         if ($payment === null || count($payment->instruments) < 2) {
@@ -45,7 +45,7 @@ final class CheckoutSplitPaymentsExtension implements CheckoutExtensionInterface
             }
         }
 
-        $this->assertSum($payment, $current);
+        $this->assertSum($payment, $stored);
 
         if ($this->config !== null && ! $this->config->allows($payment->instruments)) {
             throw $this->invalid('The instrument types are not an allowed combination.', '/payment/instruments');
@@ -60,11 +60,11 @@ final class CheckoutSplitPaymentsExtension implements CheckoutExtensionInterface
     }
 
     /**
-     * @param array<array-key, mixed>|null $current
+     * Reads the stored session only here, so a single-instrument payment never loads it.
      */
-    private function assertSum(Payment $payment, ?array $current): void
+    private function assertSum(Payment $payment, ?StoredCheckout $stored): void
     {
-        $total = $this->total($current);
+        $total = $stored === null ? null : $this->total($stored->wire());
         if ($total === null) {
             return;
         }
@@ -76,9 +76,9 @@ final class CheckoutSplitPaymentsExtension implements CheckoutExtensionInterface
     }
 
     /**
-     * @param array<array-key, mixed>|null $current
+     * @param array<array-key, mixed> $current
      */
-    private function total(?array $current): ?int
+    private function total(array $current): ?int
     {
         $totals = $current['totals'] ?? [];
         if (! is_array($totals)) {

@@ -110,3 +110,13 @@
 # breaks only an exhaustive match over ProtocolErrorCode. See CHANGELOG.md under Unreleased.
 [BC] ADDED: Case Ucp\Sdk\Error\ProtocolErrorCode::IdentityRequired was added
 [BC] ADDED: Case Ucp\Sdk\Error\ProtocolErrorCode::InsufficientScope was added
+
+# Lazy stored session for checkout guards (v1 decision AR-C1 in docs/v1-decisions-log.md).
+# guard() takes ?StoredCheckout instead of ?array, so a completion reads the stored session only
+# when a guard needs it. See CHANGELOG.md, "Changed (breaking)" under Unreleased.
+[BC] CHANGED: The parameter $current of Ucp\Sdk\Module\Ap2MandateModule#guard() changed from array|null to a non-contravariant Ucp\Sdk\Provider\Extension\StoredCheckout|null
+[BC] ADDED: Parameter stored was added to Method guard() of class Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface
+[BC] CHANGED: The parameter $current of Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface#guard() changed from array|null to a non-contravariant Ucp\Sdk\Provider\Extension\StoredCheckout|null
+[BC] CHANGED: The parameter $current of Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface#guard() changed from array|null to Ucp\Sdk\Provider\Extension\StoredCheckout|null
+[BC] CHANGED: Parameter 1 of Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface#guard() changed name from current to stored
+[BC] CHANGED: The parameter $current of Ucp\Sdk\Provider\Extension\CheckoutSplitPaymentsExtension#guard() changed from array|null to a non-contravariant Ucp\Sdk\Provider\Extension\StoredCheckout|null

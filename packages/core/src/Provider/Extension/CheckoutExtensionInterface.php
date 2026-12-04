@@ -13,8 +13,9 @@ use Ucp\Sdk\Kernel\RequestContext;
 interface CheckoutExtensionInterface
 {
     /**
-     * @param object                    $command the decoded `Checkout*Command`
-     * @param array<array-key, mixed>|null $current wire form of the stored session, given on `complete_checkout` only
+     * @param object              $command the decoded `Checkout*Command`
+     * @param StoredCheckout|null $stored  the stored session, given on `complete_checkout` only and
+     *                                     read from the provider only when a guard calls `wire()`
      */
-    public function guard(object $command, ?array $current, RequestContext $context): void;
+    public function guard(object $command, ?StoredCheckout $stored, RequestContext $context): void;
 }
