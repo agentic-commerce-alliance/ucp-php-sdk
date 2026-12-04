@@ -66,4 +66,92 @@ final class ProtocolConfig
     {
         return in_array($version, $this->enabledVersions, true);
     }
+
+    public function withBaseUri(string $baseUri): self
+    {
+        return new self(
+            baseUri: $baseUri,
+            primaryVersion: $this->primaryVersion,
+            enabledVersions: $this->enabledVersions,
+            enabledCapabilities: $this->enabledCapabilities,
+            externalSupportedVersions: $this->externalSupportedVersions,
+            fulfillmentOnCatalog: $this->fulfillmentOnCatalog,
+        );
+    }
+
+    /**
+     * The primary version must be one of the enabled versions, so the two are validated together:
+     * pass `$enabledVersions` to replace both at once, for example when the primary moves to a
+     * version this config did not serve yet.
+     *
+     * @param list<UcpProtocolVersion>|null $enabledVersions null keeps the current versions
+     */
+    public function withPrimaryVersion(UcpProtocolVersion $primaryVersion, ?array $enabledVersions = null): self
+    {
+        return new self(
+            baseUri: $this->baseUri,
+            primaryVersion: $primaryVersion,
+            enabledVersions: $enabledVersions ?? $this->enabledVersions,
+            enabledCapabilities: $this->enabledCapabilities,
+            externalSupportedVersions: $this->externalSupportedVersions,
+            fulfillmentOnCatalog: $this->fulfillmentOnCatalog,
+        );
+    }
+
+    /**
+     * @param list<UcpProtocolVersion> $enabledVersions must contain the primary version
+     */
+    public function withEnabledVersions(array $enabledVersions): self
+    {
+        return new self(
+            baseUri: $this->baseUri,
+            primaryVersion: $this->primaryVersion,
+            enabledVersions: $enabledVersions,
+            enabledCapabilities: $this->enabledCapabilities,
+            externalSupportedVersions: $this->externalSupportedVersions,
+            fulfillmentOnCatalog: $this->fulfillmentOnCatalog,
+        );
+    }
+
+    /**
+     * @param list<string> $enabledCapabilities
+     */
+    public function withEnabledCapabilities(array $enabledCapabilities): self
+    {
+        return new self(
+            baseUri: $this->baseUri,
+            primaryVersion: $this->primaryVersion,
+            enabledVersions: $this->enabledVersions,
+            enabledCapabilities: $enabledCapabilities,
+            externalSupportedVersions: $this->externalSupportedVersions,
+            fulfillmentOnCatalog: $this->fulfillmentOnCatalog,
+        );
+    }
+
+    /**
+     * @param array<string, string> $externalSupportedVersions
+     */
+    public function withExternalSupportedVersions(array $externalSupportedVersions): self
+    {
+        return new self(
+            baseUri: $this->baseUri,
+            primaryVersion: $this->primaryVersion,
+            enabledVersions: $this->enabledVersions,
+            enabledCapabilities: $this->enabledCapabilities,
+            externalSupportedVersions: $externalSupportedVersions,
+            fulfillmentOnCatalog: $this->fulfillmentOnCatalog,
+        );
+    }
+
+    public function withFulfillmentOnCatalog(bool $fulfillmentOnCatalog): self
+    {
+        return new self(
+            baseUri: $this->baseUri,
+            primaryVersion: $this->primaryVersion,
+            enabledVersions: $this->enabledVersions,
+            enabledCapabilities: $this->enabledCapabilities,
+            externalSupportedVersions: $this->externalSupportedVersions,
+            fulfillmentOnCatalog: $fulfillmentOnCatalog,
+        );
+    }
 }
