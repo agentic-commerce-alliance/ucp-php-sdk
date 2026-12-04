@@ -10,13 +10,13 @@ use Ucp\Sdk\Domain\Checkout\PaymentInstrument;
 use Ucp\Sdk\Domain\Checkout\PaymentOutcome;
 use Ucp\Sdk\Domain\Checkout\PaymentOutcomeStatus;
 use Ucp\Sdk\Kernel\RequestContext;
-use Ucp\Sdk\Provider\PaymentHandlerInterface;
+use Ucp\Sdk\Provider\PaymentProcessorInterface;
 
 /**
  * Synthetic digital wallet payment handler (`dev.ucp.demo.wallet`) for multi-handler discovery
  * and split-payment testing (#270, #277).
  */
-final class DemoWalletPaymentHandler implements PaymentHandlerInterface
+final class DemoWalletPaymentHandler implements PaymentProcessorInterface
 {
     public const HANDLER_NAME = 'dev.ucp.demo.wallet';
 

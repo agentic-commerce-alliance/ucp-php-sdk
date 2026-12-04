@@ -20,7 +20,7 @@ Commerce platforms should only need to map their own services and entities into 
 - `LoyaltyProviderInterface`
 - `PermalinkProviderInterface`
 - `TokenizationProviderInterface`
-- `PaymentHandlerInterface`
+- `PaymentHandlerInterface`, and optionally `PaymentProcessorInterface` for a handler that also charges the instruments naming it
 
 ## Recommended Integration Pattern
 
