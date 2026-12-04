@@ -79,7 +79,7 @@ For reference wiring, see [examples/bootstrap-symfony-app](../examples/bootstrap
 |---|---|---|
 | `Adapter\CatalogAdapterInterface` | `Provider\CatalogProviderInterface` | `search`, `lookup`, `getProduct` become `search`, `lookup`, `product` |
 | `Adapter\CartAdapterInterface` | `Provider\CartProviderInterface` | `createCart`, `getCart`, `updateCart`, `cancelCart` become `create`, `get(CartReference)`, `update(id, command)`, `cancel(CartReference)` |
-| `Adapter\CheckoutAdapterInterface` | `Provider\CheckoutProviderInterface` | `create`, `get`, `update`, `complete(CheckoutCompleteCommand)`, `cancel` |
+| `Adapter\CheckoutAdapterInterface` | `Provider\CheckoutProviderInterface` | `create`, `get`, `update`, `complete(CheckoutCompleteCommand)`, `cancel`. `complete()` throws `Error\ResourceNotFoundException` for an unknown id itself: the SDK reads the stored session before it only when a guard needs it |
 | `Adapter\DiscountAdapterInterface` | `Provider\DiscountProviderInterface` | `applyCartDiscount` becomes `apply(Cart, codes, context): Discounts` |
 | `Adapter\OrderAdapterInterface` | `Provider\OrderProviderInterface` | `getOrder(): OrderView` becomes `find(): ?Order` |
 | `Adapter\IdentityLinkingAdapterInterface` | `Provider\IdentityLinkingProviderInterface` | `getMetadata`, `authorize`, `issueToken` become `authorizationServerMetadata`, `protectedResourceMetadata`, `scopes`, `providers` |

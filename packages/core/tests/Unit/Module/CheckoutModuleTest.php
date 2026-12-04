@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Ucp\Sdk\Config\RuntimeConfig;
+use Ucp\Sdk\Config\SecurityConfig;
 use Ucp\Sdk\Domain\Checkout\Checkout;
 use Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand;
 use Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand;
@@ -22,6 +23,8 @@ use Ucp\Sdk\Domain\Common\Link;
 use Ucp\Sdk\Domain\Common\Total;
 use Ucp\Sdk\Domain\Http\HttpRequest;
 use Ucp\Sdk\Enum\Transport;
+use Ucp\Sdk\Enum\UcpCapability;
+use Ucp\Sdk\Error\BusinessOutcomeException;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Kernel\Operation\OperationCall;
@@ -144,16 +147,48 @@ final class CheckoutModuleTest extends TestCase
     }
 
     #[Test]
+    public function itReadsTheStoredSessionOnceWhenAp2IsEnabledAndNegotiated(): void
+    {
+        $this->provider->expects(self::once())->method('get')->with('chk_1')->willReturn($this->checkout);
+        $this->provider->expects(self::never())->method('complete');
+        $pack = $this->createMock(ProtocolPackInterface::class);
+        $pack->method('wireEncoder')->willReturn(new CheckoutCodec());
+        $pack->method('mapCapabilityName')->willReturnCallback(static fn (UcpCapability $capability): string => $capability->value);
+        $context = new RequestContext(
+            Transport::Rest,
+            new HttpRequest('POST', 'https://shop.example/ucp/v1/checkout-sessions/chk_1/complete'),
+            RuntimeConfig::builder('https://shop.example')->withSecurity(new SecurityConfig(ap2Enabled: true))->build(),
+            'req-1',
+            null,
+            $pack,
+            attributes: [RequestContext::ATTR_NEGOTIATED_CAPABILITIES => [UcpCapability::PaymentAp2Mandate->value => [['version' => '2026-08-25']]]],
+        );
+        $ap2 = new Ap2MandateModule($this->createMock(CheckoutAp2KeysInterface::class), new SdJwtMandateVerifier(new SystemClock()));
+        $command = new CheckoutCompleteCommand('', new Payment([new PaymentInstrument('pi_1', 'h1', 'card', ['token' => 'tok'])]));
+
+        try {
+            (new CheckoutModule($this->provider, [$ap2, new CheckoutSplitPaymentsExtension()]))->execute(new OperationCall('complete_checkout', [], 'chk_1'), $command, $context);
+            self::fail('A completion without a checkout mandate was accepted although AP2 was negotiated.');
+        } catch (BusinessOutcomeException $exception) {
+            self::assertSame('mandate_required', $exception->errorCode);
+        }
+    }
+
+    #[Test]
     public function itReadsTheStoredSessionOnceForAllGuardsOfACompletion(): void
     {
         $this->provider->expects(self::once())->method('get')->with('chk_1')->willReturn($this->checkout);
         $this->provider->method('complete')->willReturn($this->checkout);
-        $reader = $this->createMock(CheckoutExtensionInterface::class);
-        $reader->expects(self::exactly(2))->method('guard')->willReturnCallback(static function (object $command, ?StoredCheckout $stored): void {
+        $first = $this->createMock(CheckoutExtensionInterface::class);
+        $first->expects(self::once())->method('guard')->willReturnCallback(static function (object $command, ?StoredCheckout $stored): void {
             self::assertSame('chk_1', $stored?->wire()['id']);
         });
+        $second = $this->createMock(CheckoutExtensionInterface::class);
+        $second->expects(self::once())->method('guard')->willReturnCallback(static function (object $command, ?StoredCheckout $stored): void {
+            self::assertSame('ready_for_complete', $stored?->wire()['status']);
+        });
 
-        (new CheckoutModule($this->provider, [$reader, $reader]))->execute(new OperationCall('complete_checkout', [], 'chk_1'), new CheckoutCompleteCommand('', new Payment()), $this->context);
+        (new CheckoutModule($this->provider, [$first, $second]))->execute(new OperationCall('complete_checkout', [], 'chk_1'), new CheckoutCompleteCommand('', new Payment()), $this->context);
     }
 
     #[Test]
