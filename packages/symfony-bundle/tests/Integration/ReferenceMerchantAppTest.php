@@ -278,6 +278,18 @@ final class ReferenceMerchantAppTest extends TestCase
             ]);
             self::assertIsString($checkout['id']);
             $checkoutId = $checkout['id'];
+            // The cart's codes carry forward (discount.md, "Cart-to-checkout continuity"), and an
+            // update without `discounts.codes` keeps them, as on the cart.
+            self::assertIsArray($checkout['discounts']);
+            self::assertSame(['SAVE10', 'BOGUS'], $checkout['discounts']['codes']);
+            self::assertIsArray($checkout['discounts']['applied']);
+            self::assertCount(1, $checkout['discounts']['applied']);
+            $keptCheckout = $this->jsonRequest($kernel, 'PUT', 'https://merchant.ucp.test/ucp/v1/checkout-sessions/' . $checkoutId, 200, [
+                'line_items' => [['item' => ['id' => 'sku-jacket-m'], 'quantity' => 1]],
+                'buyer' => ['email' => 'alex@example.com'],
+            ]);
+            self::assertIsArray($keptCheckout['discounts']);
+            self::assertSame(['SAVE10', 'BOGUS'], $keptCheckout['discounts']['codes']);
             self::assertIsArray($checkout['ucp']);
             // The agent profile lists no payment handlers; the business's own still reach the response.
             self::assertIsArray($checkout['ucp']['payment_handlers']);

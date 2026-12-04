@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Protocol\Version\Shared;
 
+use Ucp\Sdk\Domain\Cart\AppliedDiscount;
+use Ucp\Sdk\Domain\Cart\DiscountAllocation;
+use Ucp\Sdk\Domain\Cart\Discounts;
 use Ucp\Sdk\Domain\Common\ActionInstance;
 use Ucp\Sdk\Domain\Common\Actions;
 use Ucp\Sdk\Domain\Common\Attribution;
@@ -272,6 +275,40 @@ abstract class AbstractCommonCodec
         }
 
         return self::objectOrEmpty($encoded);
+    }
+
+    /**
+     * The discount extension's `discounts` object, the same on a cart and a checkout
+     * (`shopping/discount.json`, `$defs/discounts_object`).
+     *
+     * @return array<string, mixed>|JsonObject
+     */
+    public function encodeDiscounts(Discounts $discounts): array|JsonObject
+    {
+        $encoded = array_filter([
+            'codes' => $discounts->codes === [] ? null : $discounts->codes,
+            'applied' => $discounts->applied === [] ? null : array_map($this->encodeAppliedDiscount(...), $discounts->applied),
+        ], static fn (mixed $value): bool => $value !== null);
+
+        return self::objectOrEmpty($encoded);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function encodeAppliedDiscount(AppliedDiscount $discount): array
+    {
+        return array_filter([
+            'code' => $discount->code,
+            'title' => $discount->title,
+            'amount' => $discount->amount,
+            'automatic' => $discount->automatic ? true : null,
+            'method' => $discount->method,
+            'priority' => $discount->priority,
+            'provisional' => $discount->provisional ? true : null,
+            'eligibility' => $discount->eligibility,
+            'allocations' => $discount->allocations === [] ? null : array_map(static fn (DiscountAllocation $allocation): array => ['path' => $allocation->path, 'amount' => $allocation->amount], $discount->allocations),
+        ], static fn (mixed $value): bool => $value !== null);
     }
 
     /**

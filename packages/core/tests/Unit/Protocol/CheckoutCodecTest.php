@@ -8,6 +8,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Ucp\Sdk\Domain\Cart\AppliedDiscount;
+use Ucp\Sdk\Domain\Cart\Discounts;
 use Ucp\Sdk\Domain\Checkout\Ap2Data;
 use Ucp\Sdk\Domain\Checkout\Checkout;
 use Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand;
@@ -59,6 +61,7 @@ use Ucp\Sdk\Tests\Support\PinnedSchema;
 #[CoversClass(AbstractCheckoutCodec::class)]
 #[CoversClass(Codec20260825::class)]
 #[CoversClass(Codec20260408::class)]
+#[CoversClass(Checkout::class)]
 #[CoversClass(CheckoutRequestReader::class)]
 #[CoversClass(CheckoutResponseWriter::class)]
 #[CoversClass(CheckoutBuyerReader::class)]
@@ -89,9 +92,8 @@ final class CheckoutCodecTest extends TestCase
         foreach (['2026-08-25', '2026-04-08'] as $version) {
             yield 'standard ' . $version => ['standard', $version, static fn (): Checkout => self::standard(self::buyer($version === '2026-08-25')), ['shopping/buyer_consent.json']];
             yield 'discount and fulfillment ' . $version => ['discount_fulfillment', $version, static fn (): Checkout => self::standard(null, extensions: [
-                'discounts' => ['codes' => ['SAVE10'], 'applied' => [['code' => 'SAVE10', 'title' => '10% off', 'amount' => 250]]],
                 'fulfillment' => ['methods' => [['id' => 'ship', 'type' => 'shipping', 'line_item_ids' => ['li_1']]]],
-            ], messages: []), ['shopping/discount.json', 'shopping/fulfillment.json']];
+            ], messages: [], discounts: new Discounts(['SAVE10'], [new AppliedDiscount('10% off', 250, 'SAVE10')])), ['shopping/discount.json', 'shopping/fulfillment.json']];
             yield 'ap2 ' . $version => ['ap2', $version, static fn (): Checkout => self::standard(null, ap2: new Ap2Data('eyJhbGciOiJFZERTQSIsImtpZCI6ImJ1c2luZXNzLTEifQ..c2ln'), messages: []), [$version === '2026-08-25' ? 'common/payment_ap2_mandate.json' : 'shopping/ap2_mandate.json']];
         }
 
@@ -290,7 +292,59 @@ final class CheckoutCodecTest extends TestCase
         self::assertNotNull($instrument->billingAddress);
         self::assertSame('10115', $instrument->billingAddress->postalCode);
         self::assertSame(['vendor_extra' => 'kept'], $instrument->extra);
-        self::assertSame(['discounts' => ['codes' => ['SAVE10']]], $command->extensions);
+        self::assertSame(['SAVE10'], $command->discountCodes);
+        self::assertSame([], $command->extensions);
+    }
+
+    #[Test]
+    #[DataProvider('versions')]
+    public function itKeepsTheSessionsCodesWhenAnUpdateNamesNone(string $version): void
+    {
+        $lineItems = [['item' => ['id' => 'sku-1'], 'quantity' => 1]];
+
+        $withoutDiscounts = $this->decode($version, CheckoutModule::UPDATE, ['line_items' => $lineItems]);
+        $withoutCodes = $this->decode($version, CheckoutModule::UPDATE, ['line_items' => $lineItems, 'discounts' => []]);
+
+        self::assertInstanceOf(CheckoutUpdateCommand::class, $withoutDiscounts);
+        self::assertNull($withoutDiscounts->discountCodes);
+        self::assertInstanceOf(CheckoutUpdateCommand::class, $withoutCodes);
+        self::assertNull($withoutCodes->discountCodes);
+        self::assertSame([], $withoutCodes->extensions);
+    }
+
+    #[Test]
+    #[DataProvider('versions')]
+    public function itClearsTheCodesWhenAnUpdateSendsAnEmptyList(string $version): void
+    {
+        $command = $this->decode($version, CheckoutModule::UPDATE, ['line_items' => [['item' => ['id' => 'sku-1'], 'quantity' => 1]], 'discounts' => ['codes' => []]]);
+
+        self::assertInstanceOf(CheckoutUpdateCommand::class, $command);
+        self::assertSame([], $command->discountCodes);
+        self::assertSame([], $command->withId('chk_1')->discountCodes);
+    }
+
+    #[Test]
+    #[DataProvider('versions')]
+    public function itRefusesADiscountCodeThatIsNotAString(string $version): void
+    {
+        $this->assertInvalid($version, CheckoutModule::CREATE, ['line_items' => [['item' => ['id' => 'sku-1'], 'quantity' => 1]], 'discounts' => ['codes' => [10]]], '/discounts/codes/0');
+    }
+
+    #[Test]
+    public function itRefusesDiscountsPassedAsAnExtensionMember(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        self::standard(null, extensions: ['discounts' => ['codes' => ['SAVE10']]]);
+    }
+
+    #[Test]
+    #[DataProvider('versions')]
+    public function itWritesDiscountsWithoutCodesOrAppliedAsAnEmptyObject(string $version): void
+    {
+        $wire = $this->encoder($version)->encode($this->get, self::standard(null, messages: [], discounts: new Discounts()));
+
+        self::assertSame('{}', json_encode($wire['discounts'], JSON_THROW_ON_ERROR));
     }
 
     #[Test]
@@ -320,6 +374,7 @@ final class CheckoutCodecTest extends TestCase
             'buyer' => ['email' => 'ignored@example.com'],
             'payment' => ['instruments' => [['id' => 'pi_1', 'handler_id' => 'psp', 'type' => 'card']]],
             'ap2' => ['checkout_mandate' => 'mandate-jws'],
+            'discounts' => ['codes' => ['SAVE10']],
         ]);
 
         self::assertInstanceOf(CheckoutCompleteCommand::class, $command);
@@ -433,7 +488,7 @@ final class CheckoutCodecTest extends TestCase
      * @param list<Message>|null $messages
      * @param list<array<string, mixed>> $policies
      */
-    private static function standard(?Buyer $buyer, ?Actions $actions = null, ?Payment $payment = null, ?Ap2Data $ap2 = null, array $extensions = [], ?array $messages = null, array $policies = []): Checkout
+    private static function standard(?Buyer $buyer, ?Actions $actions = null, ?Payment $payment = null, ?Ap2Data $ap2 = null, array $extensions = [], ?array $messages = null, array $policies = [], ?Discounts $discounts = null): Checkout
     {
         return new Checkout(
             'chk_1',
@@ -451,6 +506,7 @@ final class CheckoutCodecTest extends TestCase
             payment: $payment,
             ap2: $ap2,
             extensions: $extensions,
+            discounts: $discounts,
         );
     }
 

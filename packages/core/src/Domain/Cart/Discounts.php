@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Ucp\Sdk\Domain\Cart;
 
 /**
- * The `discounts` object of a cart: codes the platform submitted, and discounts the business
- * applied. A request carries only `$codes`; `$applied` is response-only.
+ * The `discounts` object of a cart or a checkout (`shopping/discount.json`, `$defs/discounts_object`):
+ * codes the platform submitted, and discounts the business applied. A request carries only
+ * `$codes`; `$applied` is response-only.
  */
 final class Discounts
 {
