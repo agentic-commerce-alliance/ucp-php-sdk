@@ -73,6 +73,7 @@ use Ucp\Sdk\Provider\PermalinkProviderInterface;
 use Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface;
 use Ucp\Sdk\Repository\OAuthStateRepositoryInterface;
 use Ucp\Sdk\Repository\Record\OAuthStateRecord;
+use Ucp\Sdk\Repository\Record\SigningKeyRecord;
 use Ucp\Sdk\Security\DefaultSigningKeyManager;
 use Ucp\Sdk\Security\PkceVerifier;
 use Ucp\Sdk\Security\Rfc9421RequestSigner;
@@ -81,6 +82,7 @@ use Ucp\Sdk\Service\AgentProfileFetcherInterface;
 use Ucp\Sdk\Service\RuntimeConfigResolverInterface;
 use Ucp\Sdk\Service\SchemaValidatorInterface;
 use Ucp\Sdk\Service\SystemClock;
+use Ucp\Sdk\Symfony\Bridge\PublishedSigningKeysResolver;
 use Ucp\Sdk\Symfony\Bridge\RawRequestUriExtractor;
 use Ucp\Sdk\Symfony\Bridge\RequestUriExtractorInterface;
 use Ucp\Sdk\Symfony\Command\DevRequestCommand;
@@ -625,6 +627,20 @@ final class UcpSdkBundleKernelTest extends TestCase
         self::assertIsArray($body['result']['parts']);
         self::assertIsArray($body['result']['parts'][0]);
         self::assertSame('text', $body['result']['parts'][0]['kind']);
+    }
+
+    #[Test]
+    public function aHostCanInjectThePublishedSigningKeysResolver(): void
+    {
+        $kernel = $this->bootKernel();
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $resolver = $kernel->getContainer()->get(PublishedSigningKeysResolver::class);
+
+        self::assertInstanceOf(PublishedSigningKeysResolver::class, $resolver);
+        $directory = $resolver->resolve('https://shop.example/', null);
+        self::assertSame('https://shop.example/.well-known/ucp', $directory->uri);
+        self::assertSame(['default'], array_map(static fn ($published): string => $published->kid, $directory->keys));
     }
 
     #[Test]
@@ -1569,7 +1585,7 @@ final class UcpSdkBundleKernelTest extends TestCase
         self::assertInstanceOf(ManagedSigningKeyRepositoryInterface::class, $repo);
         $manager = new DefaultSigningKeyManager();
         $key = $manager->generate('default', SignatureAlgorithm::Es256);
-        $repo->save(new \Ucp\Sdk\Repository\Record\SigningKeyRecord(
+        $repo->save(new SigningKeyRecord(
             $key->kid,
             $key->publicKeyPem,
             $key->privateKeyPem,
