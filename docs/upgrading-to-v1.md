@@ -79,7 +79,7 @@ For reference wiring, see [examples/bootstrap-symfony-app](../examples/bootstrap
 |---|---|---|
 | `Adapter\CatalogAdapterInterface` | `Provider\CatalogProviderInterface` | `search`, `lookup`, `getProduct` become `search`, `lookup`, `product` |
 | `Adapter\CartAdapterInterface` | `Provider\CartProviderInterface` | `createCart`, `getCart`, `updateCart`, `cancelCart` become `create`, `get(CartReference)`, `update(id, command)`, `cancel(CartReference)` |
-| `Adapter\CheckoutAdapterInterface` | `Provider\CheckoutProviderInterface` | `create`, `get`, `update`, `complete(CheckoutCompleteCommand)`, `cancel` |
+| `Adapter\CheckoutAdapterInterface` | `Provider\CheckoutProviderInterface` | `create`, `get`, `update`, `complete(CheckoutCompleteCommand)`, `cancel`. `complete()` throws `Error\ResourceNotFoundException` for an unknown id itself: the SDK reads the stored session before it only when a guard needs it |
 | `Adapter\DiscountAdapterInterface` | `Provider\DiscountProviderInterface` | `applyCartDiscount` becomes `apply(Cart, codes, context): Discounts` |
 | `Adapter\OrderAdapterInterface` | `Provider\OrderProviderInterface` | `getOrder(): OrderView` becomes `find(): ?Order` |
 | `Adapter\IdentityLinkingAdapterInterface` | `Provider\IdentityLinkingProviderInterface` | `getMetadata`, `authorize`, `issueToken` become `authorizationServerMetadata`, `protectedResourceMetadata`, `scopes`, `providers` |
@@ -91,7 +91,7 @@ Read the provider interfaces for exact signatures. They return `Ucp\Sdk\Domain\*
 
 | 0.0.10 | 1.0.0 |
 |---|---|
-| `Contract\CheckoutRequestValidatorInterface` (tag `ucp_sdk.checkout_request_validator`) | `Provider\Extension\CheckoutExtensionInterface::guard()` (tag `ucp_sdk.checkout_extension`, autoconfigured) |
+| `Contract\CheckoutRequestValidatorInterface` (tag `ucp_sdk.checkout_request_validator`) | `Provider\Extension\CheckoutExtensionInterface::guard(object $command, ?StoredCheckout $stored, RequestContext $context)` (tag `ucp_sdk.checkout_extension`, autoconfigured). `$stored` is `null` on create and update; on completion, `$stored->wire()` loads the stored session in its `get_checkout` wire form on first use, so call it only when the check needs it |
 | `Contract\CheckoutResponseAugmenterInterface` (tag `ucp_sdk.checkout_response_augmenter`) | No one-to-one replacement. `CheckoutExtensionInterface` is the checkout hook; `Kernel\ResponseSealerInterface` (tag `ucp_sdk.response_sealer`) seals responses. Check both against your augmenter before you port it |
 | `Contract\OrderWebhookEnricherInterface` (tag `ucp_sdk.order_webhook_enricher`) | `Provider\Extension\OrderWebhookEnricherInterface::extend(Order, UcpProtocolVersion): array` (tag `ucp_sdk.webhook_enricher`, autoconfigured) |
 | `Contract\PaymentMandateVerifierInterface` (tag `ucp_sdk.payment_mandate_verifier`) | `Provider\Extension\PaymentMandateVerifierInterface::verify()`, passed to `Ap2MandateModule` |

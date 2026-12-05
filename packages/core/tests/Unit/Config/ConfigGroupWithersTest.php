@@ -9,11 +9,13 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Ucp\Sdk\Config\IdempotencyConfig;
+use Ucp\Sdk\Config\ProtocolConfig;
 use Ucp\Sdk\Config\SecurityConfig;
 use Ucp\Sdk\Config\TransportConfig;
 use Ucp\Sdk\Enum\PlatformPolicy;
 use Ucp\Sdk\Enum\SignaturePolicy;
 use Ucp\Sdk\Enum\Transport;
+use Ucp\Sdk\Enum\UcpProtocolVersion;
 
 /**
  * Every case starts from a group whose fields all differ from the defaults and from the replacement,
@@ -22,6 +24,7 @@ use Ucp\Sdk\Enum\Transport;
 #[CoversClass(SecurityConfig::class)]
 #[CoversClass(TransportConfig::class)]
 #[CoversClass(IdempotencyConfig::class)]
+#[CoversClass(ProtocolConfig::class)]
 final class ConfigGroupWithersTest extends TestCase
 {
     /**
@@ -39,6 +42,16 @@ final class ConfigGroupWithersTest extends TestCase
         yield 'allowed agent domains' => [$security, static fn (SecurityConfig $c): object => $c->withAllowedAgentDomains(['other-agent.example']), new SecurityConfig(SignaturePolicy::Off, true, 120, PlatformPolicy::All, ['profiles.example'], ['other-agent.example'], 1024, true)];
         yield 'request body limit' => [$security, static fn (SecurityConfig $c): object => $c->withMaxRequestBodyBytes(2048), new SecurityConfig(SignaturePolicy::Off, true, 120, PlatformPolicy::All, ['profiles.example'], ['agent.example'], 2048, true)];
         yield 'ap2' => [$security, static fn (SecurityConfig $c): object => $c->withAp2Enabled(false), new SecurityConfig(SignaturePolicy::Off, true, 120, PlatformPolicy::All, ['profiles.example'], ['agent.example'], 1024, false)];
+
+        $protocol = new ProtocolConfig('https://shop.example', UcpProtocolVersion::V20260408, [UcpProtocolVersion::V20260408, UcpProtocolVersion::V20260825], ['dev.ucp.shopping.checkout'], ['2025-12-01' => 'https://elsewhere.example/.well-known/ucp/2025-12-01'], true);
+
+        yield 'base uri' => [$protocol, static fn (ProtocolConfig $c): object => $c->withBaseUri('https://other.example'), new ProtocolConfig('https://other.example', UcpProtocolVersion::V20260408, [UcpProtocolVersion::V20260408, UcpProtocolVersion::V20260825], ['dev.ucp.shopping.checkout'], ['2025-12-01' => 'https://elsewhere.example/.well-known/ucp/2025-12-01'], true)];
+        yield 'primary version' => [$protocol, static fn (ProtocolConfig $c): object => $c->withPrimaryVersion(UcpProtocolVersion::V20260825), new ProtocolConfig('https://shop.example', UcpProtocolVersion::V20260825, [UcpProtocolVersion::V20260408, UcpProtocolVersion::V20260825], ['dev.ucp.shopping.checkout'], ['2025-12-01' => 'https://elsewhere.example/.well-known/ucp/2025-12-01'], true)];
+        yield 'primary version with its enabled versions' => [$protocol, static fn (ProtocolConfig $c): object => $c->withPrimaryVersion(UcpProtocolVersion::V20260825, [UcpProtocolVersion::V20260825]), new ProtocolConfig('https://shop.example', UcpProtocolVersion::V20260825, [UcpProtocolVersion::V20260825], ['dev.ucp.shopping.checkout'], ['2025-12-01' => 'https://elsewhere.example/.well-known/ucp/2025-12-01'], true)];
+        yield 'enabled versions' => [$protocol, static fn (ProtocolConfig $c): object => $c->withEnabledVersions([UcpProtocolVersion::V20260408]), new ProtocolConfig('https://shop.example', UcpProtocolVersion::V20260408, [UcpProtocolVersion::V20260408], ['dev.ucp.shopping.checkout'], ['2025-12-01' => 'https://elsewhere.example/.well-known/ucp/2025-12-01'], true)];
+        yield 'enabled capabilities' => [$protocol, static fn (ProtocolConfig $c): object => $c->withEnabledCapabilities(['dev.ucp.shopping.cart']), new ProtocolConfig('https://shop.example', UcpProtocolVersion::V20260408, [UcpProtocolVersion::V20260408, UcpProtocolVersion::V20260825], ['dev.ucp.shopping.cart'], ['2025-12-01' => 'https://elsewhere.example/.well-known/ucp/2025-12-01'], true)];
+        yield 'external supported versions' => [$protocol, static fn (ProtocolConfig $c): object => $c->withExternalSupportedVersions([]), new ProtocolConfig('https://shop.example', UcpProtocolVersion::V20260408, [UcpProtocolVersion::V20260408, UcpProtocolVersion::V20260825], ['dev.ucp.shopping.checkout'], [], true)];
+        yield 'fulfillment on catalog' => [$protocol, static fn (ProtocolConfig $c): object => $c->withFulfillmentOnCatalog(false), new ProtocolConfig('https://shop.example', UcpProtocolVersion::V20260408, [UcpProtocolVersion::V20260408, UcpProtocolVersion::V20260825], ['dev.ucp.shopping.checkout'], ['2025-12-01' => 'https://elsewhere.example/.well-known/ucp/2025-12-01'], false)];
 
         $transport = new TransportConfig([Transport::Rest, Transport::Mcp], ['mcp' => 'https://shop.example/mcp'], ['https://agent.example'], ['2026-04-08' => ['mcp' => 'https://shop.example/2026-04-08/mcp']], ['https://host.example']);
 

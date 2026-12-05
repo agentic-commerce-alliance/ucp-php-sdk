@@ -23,8 +23,10 @@ use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Protocol\ProtocolPackInterface;
 use Ucp\Sdk\Provider\Extension\CheckoutNegotiation;
 use Ucp\Sdk\Provider\Extension\CheckoutSplitPaymentsExtension;
+use Ucp\Sdk\Provider\Extension\StoredCheckout;
 
 #[CoversClass(CheckoutSplitPaymentsExtension::class)]
+#[CoversClass(StoredCheckout::class)]
 #[CoversClass(CheckoutNegotiation::class)]
 #[CoversClass(SplitPaymentConfig::class)]
 #[CoversClass(InstrumentGroup::class)]
@@ -53,7 +55,9 @@ final class CheckoutSplitPaymentsExtensionTest extends TestCase
     {
         $this->expectNotToPerformAssertions();
 
-        (new CheckoutSplitPaymentsExtension())->guard($this->complete($this->card(null)), $this->session, $this->notNegotiated);
+        $unread = new StoredCheckout(static fn (): array => self::fail('A single instrument has no sum to check against the stored session.'));
+
+        (new CheckoutSplitPaymentsExtension())->guard($this->complete($this->card(null)), $unread, $this->negotiated);
     }
 
     #[Test]
@@ -61,7 +65,7 @@ final class CheckoutSplitPaymentsExtensionTest extends TestCase
     {
         $this->expectNotToPerformAssertions();
 
-        (new CheckoutSplitPaymentsExtension())->guard(new \stdClass(), $this->session, $this->notNegotiated);
+        (new CheckoutSplitPaymentsExtension())->guard(new \stdClass(), StoredCheckout::fromWire($this->session), $this->notNegotiated);
     }
 
     #[Test]
@@ -96,7 +100,7 @@ final class CheckoutSplitPaymentsExtensionTest extends TestCase
         $this->expectNotToPerformAssertions();
         $session = ['totals' => [['type' => 'subtotal', 'amount' => 1], ['type' => 'total', 'amount' => 2500]]];
 
-        (new CheckoutSplitPaymentsExtension())->guard($this->complete($this->card(2000), $this->gift(500)), $session, $this->negotiated);
+        (new CheckoutSplitPaymentsExtension())->guard($this->complete($this->card(2000), $this->gift(500)), StoredCheckout::fromWire($session), $this->negotiated);
     }
 
     #[Test]
@@ -106,8 +110,8 @@ final class CheckoutSplitPaymentsExtensionTest extends TestCase
         $command = $this->complete($this->card(1), $this->gift(2));
 
         (new CheckoutSplitPaymentsExtension())->guard($command, null, $this->negotiated);
-        (new CheckoutSplitPaymentsExtension())->guard($command, ['totals' => 'broken'], $this->negotiated);
-        (new CheckoutSplitPaymentsExtension())->guard($command, ['totals' => [['type' => 'total', 'amount' => '2500']]], $this->negotiated);
+        (new CheckoutSplitPaymentsExtension())->guard($command, StoredCheckout::fromWire(['totals' => 'broken']), $this->negotiated);
+        (new CheckoutSplitPaymentsExtension())->guard($command, StoredCheckout::fromWire(['totals' => [['type' => 'total', 'amount' => '2500']]]), $this->negotiated);
     }
 
     #[Test]
@@ -126,7 +130,7 @@ final class CheckoutSplitPaymentsExtensionTest extends TestCase
         $this->expectNotToPerformAssertions();
         $config = new SplitPaymentConfig([[new InstrumentGroup(['card'], 1, 1), new InstrumentGroup(['gift_card'], 0, 2)]]);
 
-        (new CheckoutSplitPaymentsExtension($config))->guard($this->complete($this->card(2000), $this->gift(500)), $this->session, $this->negotiated);
+        (new CheckoutSplitPaymentsExtension($config))->guard($this->complete($this->card(2000), $this->gift(500)), StoredCheckout::fromWire($this->session), $this->negotiated);
     }
 
     #[Test]
@@ -167,7 +171,7 @@ final class CheckoutSplitPaymentsExtensionTest extends TestCase
     private function refusal(CheckoutSplitPaymentsExtension $extension, CheckoutCompleteCommand $command, RequestContext $context): UcpProtocolException
     {
         try {
-            $extension->guard($command, $this->session, $context);
+            $extension->guard($command, StoredCheckout::fromWire($this->session), $context);
         } catch (UcpProtocolException $exception) {
             self::assertSame(ProtocolErrorCode::InvalidRequest, $exception->errorCode);
 

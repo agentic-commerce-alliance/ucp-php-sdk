@@ -17,6 +17,12 @@ class Ucp\Sdk\Config\OAuthConfig
 class Ucp\Sdk\Config\ProtocolConfig
   - __construct(string $baseUri, Ucp\Sdk\Enum\UcpProtocolVersion $primaryVersion = Ucp\Sdk\Enum\UcpProtocolVersion::V20260825, ?array $enabledVersions = null, array $enabledCapabilities = [], array $externalSupportedVersions = [], bool $fulfillmentOnCatalog = false)
   - serves(Ucp\Sdk\Enum\UcpProtocolVersion $version): bool
+  - withBaseUri(string $baseUri): self
+  - withEnabledCapabilities(array $enabledCapabilities): self
+  - withEnabledVersions(array $enabledVersions): self
+  - withExternalSupportedVersions(array $externalSupportedVersions): self
+  - withFulfillmentOnCatalog(bool $fulfillmentOnCatalog): self
+  - withPrimaryVersion(Ucp\Sdk\Enum\UcpProtocolVersion $primaryVersion, ?array $enabledVersions = null): self
 class Ucp\Sdk\Config\RuntimeConfig
   - __construct(Ucp\Sdk\Config\ProtocolConfig $protocol, Ucp\Sdk\Config\SecurityConfig $security, Ucp\Sdk\Config\TransportConfig $transport, Ucp\Sdk\Config\DiscoveryConfig $discovery = \Ucp\Sdk\Config\DiscoveryConfig::__set_state(array(
    'profileCacheMaxAge' => 300,
@@ -550,16 +556,20 @@ interface Ucp\Sdk\Provider\Extension\CheckoutAp2KeysInterface
   - platformKeys(Ucp\Sdk\Kernel\RequestContext $context): array
   - signingKey(Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Security\ManagedSigningKey
 interface Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface
-  - guard(object $command, ?array $current, Ucp\Sdk\Kernel\RequestContext $context): void
+  - guard(object $command, ?Ucp\Sdk\Provider\Extension\StoredCheckout $stored, Ucp\Sdk\Kernel\RequestContext $context): void
 class Ucp\Sdk\Provider\Extension\CheckoutNegotiation
   - static isNegotiated(Ucp\Sdk\Kernel\RequestContext $context, Ucp\Sdk\Enum\UcpCapability $capability): bool
 class Ucp\Sdk\Provider\Extension\CheckoutSplitPaymentsExtension
   - __construct(?Ucp\Sdk\Domain\Checkout\SplitPaymentConfig $config = null)
-  - guard(object $command, ?array $current, Ucp\Sdk\Kernel\RequestContext $context): void
+  - guard(object $command, ?Ucp\Sdk\Provider\Extension\StoredCheckout $stored, Ucp\Sdk\Kernel\RequestContext $context): void
 interface Ucp\Sdk\Provider\Extension\OrderWebhookEnricherInterface
   - extend(Ucp\Sdk\Domain\Order\Order $order, Ucp\Sdk\Enum\UcpProtocolVersion $version): array
 interface Ucp\Sdk\Provider\Extension\PaymentMandateVerifierInterface
   - verify(string $paymentMandate, array $checkout, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Security\MandateVerificationResult
+class Ucp\Sdk\Provider\Extension\StoredCheckout
+  - __construct(Closure $load)
+  - static fromWire(array $wire): self
+  - wire(): array
 interface Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface
   - authenticateClient(Ucp\Sdk\Domain\Capability\OAuthClientCredentials $credentials, Ucp\Sdk\Kernel\RequestContext $context): ?string
   - authorize(Ucp\Sdk\Domain\Capability\OAuthAuthorizationRequest $request, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\OAuthAuthorizationDecision

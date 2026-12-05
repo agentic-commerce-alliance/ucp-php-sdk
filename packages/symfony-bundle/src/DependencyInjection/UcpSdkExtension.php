@@ -480,10 +480,10 @@ final class UcpSdkExtension extends Extension
         $agentName = is_string($card['name'] ?? null) ? $card['name'] : 'Universal Commerce Protocol Merchant';
         $agentDesc = is_string($card['description'] ?? null) ? $card['description'] : 'Commerce agent supporting UCP capabilities.';
 
-        $container->setDefinition(PublishedSigningKeysResolver::class, new Definition(PublishedSigningKeysResolver::class, [
+        $container->setDefinition(PublishedSigningKeysResolver::class, (new Definition(PublishedSigningKeysResolver::class, [
             new Reference(ManagedSigningKeyRepositoryInterface::class),
             new Reference(SigningKeyManagerInterface::class),
-        ]));
+        ]))->setPublic(true));
 
         $container->setDefinition(A2aAgentCardBuilder::class, new Definition(A2aAgentCardBuilder::class, [
             new Reference(ProtocolPackRegistry::class),

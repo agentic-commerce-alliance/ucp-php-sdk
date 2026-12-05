@@ -138,7 +138,8 @@ Stable surface, recorded in the public API snapshot (`tools/public-api-snapshot.
 
 Public but outside the snapshot: `Ucp\Sdk\Kernel` (including `Kernel\Operation` and
 `Kernel\Pipeline`), `Ucp\Sdk\Module`, `Ucp\Sdk\Protocol`, `Ucp\Sdk\Security`, and the bundle
-under `Ucp\Sdk\Symfony`, except for classes marked `@internal`.
+under `Ucp\Sdk\Symfony`, except for classes marked `@internal`. `Ucp\Sdk\Symfony\Bridge\PublishedSigningKeysResolver`
+is public so a host can inject it (the service is public) instead of copying it.
 
 Internal surface:
 
@@ -148,7 +149,7 @@ Internal surface:
 - in the bundle: `RegisterCapabilityModulesPass`, `RuntimeConfigFactory`,
   the `@internal` storage helpers in `Ucp\Sdk\Symfony\Storage`
   (schema definition, connection factory, cleanup service, tenant key and similar), and
-  `A2aAgentCardBuilder`, `OAuthAuthorizationFlow`, `OriginMatcher` and `PublishedSigningKeysResolver` in
+  `A2aAgentCardBuilder`, `OAuthAuthorizationFlow` and `OriginMatcher` in
   `Ucp\Sdk\Symfony\Bridge`
 
 ## Copyable Examples

@@ -14,9 +14,9 @@ use Ucp\Sdk\Service\SigningKeyManagerInterface;
 
 /**
  * Loads active/retiring managed signing keys from storage and converts them into a published
- * {@see AgentKeyDirectory} for discovery profiles and CLI validation.
- *
- * @internal
+ * {@see AgentKeyDirectory} for discovery profiles and CLI validation. A host that builds a profile
+ * of its own (a preview, a validation command) injects this service instead of copying it; the
+ * service is public.
  */
 final class PublishedSigningKeysResolver
 {

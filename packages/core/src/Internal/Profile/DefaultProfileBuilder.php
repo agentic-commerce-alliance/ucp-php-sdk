@@ -32,6 +32,14 @@ final class DefaultProfileBuilder implements ProfileBuilderInterface
 {
     private const SERVICE = 'dev.ucp.shopping';
 
+    /**
+     * The service that hosts the operations of the `dev.ucp.common.*` capabilities (today
+     * `location.search` and `location.lookup`). Its pinned schemas exist for REST and MCP only.
+     */
+    private const COMMON_SERVICE = 'dev.ucp.common';
+
+    private const COMMON_TRANSPORTS = [Transport::Rest, Transport::Mcp];
+
     private const SERVICE_SCHEMAS = [
         'rest' => 'rest.openapi.json',
         'mcp' => 'mcp.openrpc.json',
@@ -69,7 +77,7 @@ final class DefaultProfileBuilder implements ProfileBuilderInterface
 
         return new BusinessProfile(
             $version->value,
-            [self::SERVICE => $this->services($config, $pack, $base)],
+            $this->serviceMap($config, $pack, $base),
             $this->capabilities($config, $pack, $context),
             $this->paymentHandlers($context),
             $supported,
@@ -139,22 +147,64 @@ final class DefaultProfileBuilder implements ProfileBuilderInterface
     }
 
     /**
+     * @return array<string, list<ProfileEntity>>
+     */
+    private function serviceMap(RuntimeConfig $config, ProtocolPackInterface $pack, string $base): array
+    {
+        $map = [self::SERVICE => $this->services(self::SERVICE, $config->transport->enabled, $config, $pack, $base)];
+
+        // A `dev.ucp.common.*` capability with operations (location search and lookup) tells a platform
+        // where to call them through `services["dev.ucp.common"][transport=...].endpoint`; the pinned
+        // common REST and MCP schemas both say so. Capabilities without operations of their own
+        // (identity_linking, loyalty, payment.*) publish nothing here.
+        if ($this->servesCommonOperations($config, $pack->version())) {
+            $transports = array_values(array_filter(
+                $config->transport->enabled,
+                static fn (Transport $transport): bool => in_array($transport, self::COMMON_TRANSPORTS, true),
+            ));
+
+            if ($transports !== []) {
+                $map[self::COMMON_SERVICE] = $this->services(self::COMMON_SERVICE, $transports, $config, $pack, $base);
+            }
+        }
+
+        return $map;
+    }
+
+    private function servesCommonOperations(RuntimeConfig $config, UcpProtocolVersion $version): bool
+    {
+        foreach ($this->operations->servedDefinitions($version, $config->protocol->enabledCapabilities) as $definition) {
+            if (str_starts_with($definition->capability, self::COMMON_SERVICE . '.')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The service schemas live in a folder named after the last segment of the service id
+     * (`dev.ucp.shopping` → `services/shopping/`, `dev.ucp.common` → `services/common/`).
+     *
+     * @param list<Transport> $transports
+     *
      * @return list<ProfileEntity>
      */
-    private function services(RuntimeConfig $config, ProtocolPackInterface $pack, string $base): array
+    private function services(string $service, array $transports, RuntimeConfig $config, ProtocolPackInterface $pack, string $base): array
     {
         $version = $pack->version();
         $spec = $pack->spec()->specUrl;
+        $schemaFolder = substr($service, strrpos($service, '.') + 1);
         $services = [];
 
-        foreach ($config->transport->enabled as $transport) {
+        foreach ($transports as $transport) {
             $endpoint = $config->transport->endpointFor($transport, $version) ?? $this->defaultEndpoint($transport, $base, $config, $pack);
             $schema = isset(self::SERVICE_SCHEMAS[$transport->value])
-                ? sprintf('https://ucp.dev/%s/services/shopping/%s', $version->value, self::SERVICE_SCHEMAS[$transport->value])
+                ? sprintf('https://ucp.dev/%s/services/%s/%s', $version->value, $schemaFolder, self::SERVICE_SCHEMAS[$transport->value])
                 : null;
 
             $services[] = new ProfileEntity(
-                self::SERVICE,
+                $service,
                 $version->value,
                 null,
                 $spec,

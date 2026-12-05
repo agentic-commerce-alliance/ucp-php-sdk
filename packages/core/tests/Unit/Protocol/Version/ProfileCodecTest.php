@@ -24,12 +24,14 @@ use Ucp\Sdk\Internal\Profile\DefaultProfileBuilder;
 use Ucp\Sdk\Internal\Profile\ProfileDocumentCodec;
 use Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface;
 use Ucp\Sdk\Kernel\Operation\OperationRegistry;
+use Ucp\Sdk\Module\LocationModule;
 use Ucp\Sdk\Protocol\ProfileWireCodecInterface;
 use Ucp\Sdk\Protocol\ProtocolPackInterface;
 use Ucp\Sdk\Protocol\Version\V20260408\ProfileCodec as ProfileCodec20260408;
 use Ucp\Sdk\Protocol\Version\V20260408\SpecMetadata as SpecMetadata20260408;
 use Ucp\Sdk\Protocol\Version\V20260825\ProfileCodec as ProfileCodec20260825;
 use Ucp\Sdk\Protocol\Version\V20260825\SpecMetadata as SpecMetadata20260825;
+use Ucp\Sdk\Provider\LocationProviderInterface;
 use Ucp\Sdk\Tests\Support\PinnedSchema;
 
 #[CoversClass(ProfileCodec20260825::class)]
@@ -65,6 +67,43 @@ final class ProfileCodecTest extends TestCase
         $json = Json::encode($this->codec($version)->encode($profile));
 
         self::assertSame([], PinnedSchema::violations($version->value, self::BUSINESS_SCHEMA[$version->value], $json));
+    }
+
+    #[Test]
+    public function aProfileThatServesLocationPublishesTheCommonServiceAndValidatesAgainstThePinnedBusinessSchema(): void
+    {
+        $config = RuntimeConfig::builder('https://shop.example')
+            ->withTransport(new TransportConfig([Transport::Rest, Transport::A2a, Transport::Mcp, Transport::Embedded], ['mcp' => 'https://shop.example/mcp']))
+            ->build();
+        $builder = new DefaultProfileBuilder(new OperationRegistry([new LocationModule($this->createMock(LocationProviderInterface::class))]));
+
+        $profile = $builder->build($config, $this->pack(UcpProtocolVersion::V20260825));
+        $json = Json::encode($this->codec(UcpProtocolVersion::V20260825)->encode($profile));
+        /** @var array{ucp: array{services: array<string, list<array<string, string>>>}} $wire */
+        $wire = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+
+        self::assertSame(
+            [
+                ['rest', 'https://ucp.dev/2026-08-25/services/common/rest.openapi.json', 'https://shop.example/ucp/v1'],
+                ['mcp', 'https://ucp.dev/2026-08-25/services/common/mcp.openrpc.json', 'https://shop.example/mcp'],
+            ],
+            array_map(
+                static fn (array $service): array => [$service['transport'], $service['schema'], $service['endpoint']],
+                $wire['ucp']['services']['dev.ucp.common'],
+            ),
+        );
+        self::assertSame([], PinnedSchema::violations('2026-08-25', self::BUSINESS_SCHEMA['2026-08-25'], $json));
+    }
+
+    #[Test]
+    public function the20260408ProfileHasNoCommonServiceBecauseThatTreeHasNoLocationCapabilities(): void
+    {
+        $config = RuntimeConfig::builder('https://shop.example')->build();
+        $builder = new DefaultProfileBuilder(new OperationRegistry([new LocationModule($this->createMock(LocationProviderInterface::class))]));
+
+        $profile = $builder->build($config, $this->pack(UcpProtocolVersion::V20260408));
+
+        self::assertSame(['dev.ucp.shopping'], array_keys($profile->services));
     }
 
     #[Test]
