@@ -85,7 +85,9 @@ provision them with `ucp:signing-keys:generate`.
   runtime configuration.
 - `EmbeddedController` answers a non-allowlisted `Origin` with `403`, always sends a
   `frame-ancestors` CSP (from `transport.embedded_frame_ancestors`, else the allowed embedded
-  origins), and never sends `X-Frame-Options`. Every embedded response also
+  origins), and never sends `X-Frame-Options`. A refusal made before a runtime configuration
+  exists (transport disabled, version not served) has no ancestors to name and sends
+  `frame-ancestors 'none'`. Every embedded response also
   sends `Cache-Control: no-store, private`, `Referrer-Policy: no-referrer` and
   `X-Robots-Tag: noindex, nofollow`.
 - Generic MCP profile metadata may live here. The bundle serves no MCP endpoint;

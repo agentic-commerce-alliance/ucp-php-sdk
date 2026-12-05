@@ -16,6 +16,7 @@ use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Protocol\Version\Shared\WireInput;
 use Ucp\Sdk\Provider\CheckoutProviderInterface;
 use Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface;
+use Ucp\Sdk\Provider\Extension\StoredCheckout;
 
 /**
  * `dev.ucp.shopping.checkout`: create, read, update, complete and cancel a checkout session.
@@ -106,19 +107,17 @@ final class CheckoutModule implements CapabilityModuleInterface
     private function complete(OperationCall $call, object|array $command, RequestContext $context): Checkout
     {
         $command = $this->command($command, CheckoutCompleteCommand::class)->withId($this->id($call));
-        $current = $this->provider->get($command->id, $context);
-        $this->guard($command, $this->wire($current, $context), $context);
+        $id = $command->id;
+        $stored = new StoredCheckout(fn (): array => $this->wire($this->provider->get($id, $context), $context));
+        $this->guard($command, $stored, $context);
 
         return $this->provider->complete($command, $context);
     }
 
-    /**
-     * @param array<array-key, mixed>|null $current
-     */
-    private function guard(object $command, ?array $current, RequestContext $context): void
+    private function guard(object $command, ?StoredCheckout $stored, RequestContext $context): void
     {
         foreach ($this->extensions as $extension) {
-            $extension->guard($command, $current, $context);
+            $extension->guard($command, $stored, $context);
         }
     }
 
