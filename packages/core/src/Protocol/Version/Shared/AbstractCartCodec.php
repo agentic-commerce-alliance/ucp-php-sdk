@@ -4,13 +4,9 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Protocol\Version\Shared;
 
-use Ucp\Sdk\Domain\Cart\AppliedDiscount;
 use Ucp\Sdk\Domain\Cart\Cart;
 use Ucp\Sdk\Domain\Cart\CartCreateCommand;
 use Ucp\Sdk\Domain\Cart\CartUpdateCommand;
-use Ucp\Sdk\Domain\Cart\DiscountAllocation;
-use Ucp\Sdk\Domain\Cart\Discounts;
-use Ucp\Sdk\Domain\Common\JsonObject;
 use Ucp\Sdk\Domain\Common\LineItem;
 use Ucp\Sdk\Kernel\Operation\OperationDefinition;
 use Ucp\Sdk\Protocol\WireDecoderInterface;
@@ -102,7 +98,7 @@ abstract class AbstractCartCodec implements WireEncoderInterface, WireDecoderInt
             'buyer' => $cart->buyer === null ? null : $this->common->encodeBuyer($cart->buyer),
             'currency' => $cart->currency,
             'totals' => $this->common->encodeTotals($cart->totals),
-            'discounts' => $cart->discounts === null ? null : $this->encodeDiscounts($cart->discounts),
+            'discounts' => $cart->discounts === null ? null : $this->common->encodeDiscounts($cart->discounts),
             'messages' => $cart->messages === [] ? null : array_map($this->common->encodeMessage(...), $cart->messages),
             'links' => $cart->links === [] ? null : array_map($this->common->encodeLink(...), $cart->links),
             'continue_url' => $cart->continueUrl,
@@ -115,36 +111,5 @@ abstract class AbstractCartCodec implements WireEncoderInterface, WireDecoderInt
         }
 
         return array_filter($members, static fn (mixed $value): bool => $value !== null);
-    }
-
-    /**
-     * @return array<string, mixed>|JsonObject
-     */
-    private function encodeDiscounts(Discounts $discounts): array|JsonObject
-    {
-        $encoded = array_filter([
-            'codes' => $discounts->codes === [] ? null : $discounts->codes,
-            'applied' => $discounts->applied === [] ? null : array_map($this->encodeApplied(...), $discounts->applied),
-        ], static fn (mixed $value): bool => $value !== null);
-
-        return $encoded === [] ? JsonObject::empty() : $encoded;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function encodeApplied(AppliedDiscount $discount): array
-    {
-        return array_filter([
-            'code' => $discount->code,
-            'title' => $discount->title,
-            'amount' => $discount->amount,
-            'automatic' => $discount->automatic ? true : null,
-            'method' => $discount->method,
-            'priority' => $discount->priority,
-            'provisional' => $discount->provisional ? true : null,
-            'eligibility' => $discount->eligibility,
-            'allocations' => $discount->allocations === [] ? null : array_map(static fn (DiscountAllocation $allocation): array => ['path' => $allocation->path, 'amount' => $allocation->amount], $discount->allocations),
-        ], static fn (mixed $value): bool => $value !== null);
     }
 }

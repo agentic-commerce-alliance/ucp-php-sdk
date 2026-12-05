@@ -230,18 +230,18 @@ class Ucp\Sdk\Domain\Catalog\Seller
 class Ucp\Sdk\Domain\Checkout\Ap2Data
   - __construct(?string $merchantAuthorization = null, ?string $checkoutMandate = null)
 class Ucp\Sdk\Domain\Checkout\Checkout
-  - __construct(string $id, Ucp\Sdk\Domain\Checkout\CheckoutStatus $status, string $currency, array $lineItems, array $totals, array $links, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Common\Actions $actions = null, array $messages = [], array $policies = [], ?string $expiresAt = null, ?string $continueUrl = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, ?array $order = null, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, array $extensions = [])
+  - __construct(string $id, Ucp\Sdk\Domain\Checkout\CheckoutStatus $status, string $currency, array $lineItems, array $totals, array $links, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Common\Actions $actions = null, array $messages = [], array $policies = [], ?string $expiresAt = null, ?string $continueUrl = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, ?array $order = null, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, array $extensions = [], ?Ucp\Sdk\Domain\Cart\Discounts $discounts = null)
 class Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand
   - __construct(string $id, Ucp\Sdk\Domain\Checkout\Payment $payment, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $signals = null, ?array $attribution = null, array $extensions = [])
   - withId(string $id): self
 class Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand
-  - __construct(array $lineItems = [], ?string $cartId = null, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, array $extensions = [])
+  - __construct(array $lineItems = [], ?string $cartId = null, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, array $extensions = [], ?array $discountCodes = null)
 enum Ucp\Sdk\Domain\Checkout\CheckoutStatus
   - static cases(): array
   - static from(string|int $value): static
   - static tryFrom(string|int $value): ?static
 class Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand
-  - __construct(string $id, array $lineItems, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, array $extensions = [])
+  - __construct(string $id, array $lineItems, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, array $extensions = [], ?array $discountCodes = null)
   - withId(string $id): self
 class Ucp\Sdk\Domain\Checkout\DetokenizeCommand
   - __construct(string $token, Ucp\Sdk\Domain\Checkout\TokenBinding $binding, ?string $accessToken = null)

@@ -51,6 +51,7 @@ final class CheckoutResponseWriter
             'payment' => $checkout->payment === null ? null : $this->payments->write($checkout->payment),
             'order' => $checkout->order,
             'ap2' => $this->ap2($checkout),
+            'discounts' => $checkout->discounts === null ? null : $this->common->encodeDiscounts($checkout->discounts),
         ];
 
         foreach ($optional as $key => $value) {

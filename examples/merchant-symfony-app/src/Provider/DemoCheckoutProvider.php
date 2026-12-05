@@ -6,6 +6,8 @@ namespace Ucp\Example\Merchant\Provider;
 
 use Ucp\Example\Merchant\Catalog\DemoCatalogFixture;
 use Ucp\Example\Merchant\State\MerchantStateStore;
+use Ucp\Sdk\Domain\Cart\AppliedDiscount;
+use Ucp\Sdk\Domain\Cart\Discounts;
 use Ucp\Sdk\Domain\Checkout\Checkout;
 use Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand;
 use Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand;
@@ -59,7 +61,7 @@ final class DemoCheckoutProvider implements CheckoutProviderInterface
 
         $record = $this->store->transaction(function (array &$state) use ($id, $command, $context, $baseUri): array {
             $sourceLines = $command->lineItems;
-            $discountCodes = $this->extractDiscountCodes($command->extensions);
+            $discountCodes = $command->discountCodes;
             $buyer = $command->buyer;
 
             if ($command->cartId !== null && $command->cartId !== '') {
@@ -71,7 +73,9 @@ final class DemoCheckoutProvider implements CheckoutProviderInterface
 
                 $sourceLines = $this->linesFromCart($cart);
 
-                if ($discountCodes === [] && is_array($cart['discount_codes'] ?? null)) {
+                // Codes the request did not name carry forward from the cart (discount.md,
+                // "Cart-to-checkout continuity").
+                if ($discountCodes === null && is_array($cart['discount_codes'] ?? null)) {
                     $discountCodes = array_values(array_filter($cart['discount_codes'], 'is_string'));
                 }
             }
@@ -85,7 +89,7 @@ final class DemoCheckoutProvider implements CheckoutProviderInterface
                 $command->attribution,
                 $command->payment,
                 $command->extensions,
-                $discountCodes,
+                $discountCodes ?? [],
                 $context,
                 $baseUri,
             );
@@ -125,7 +129,8 @@ final class DemoCheckoutProvider implements CheckoutProviderInterface
                 throw new BusinessOutcomeException('checkout_immutable', sprintf('Checkout "%s" is %s and cannot be modified.', $command->id, $status));
             }
 
-            $discountCodes = $this->extractDiscountCodes($command->extensions);
+            // An update without `discounts.codes` keeps the submitted codes; `[]` clears them.
+            $discountCodes = $command->discountCodes ?? $this->storedDiscountCodes($existing);
             $updated = $this->buildRecord(
                 $command->id,
                 $command->lineItems,
@@ -354,12 +359,6 @@ final class DemoCheckoutProvider implements CheckoutProviderInterface
         $normalizedExtensions = $extensions;
         $normalizedExtensions['fulfillment'] = $this->buildFulfillmentExtension($selectedMethod, $lines, $extensions);
 
-        if ($discountCodes !== []) {
-            $normalizedExtensions['discounts'] = [
-                'codes' => $discountCodes,
-                'applied' => $appliedDiscounts,
-            ];
-        }
 
         // The demo needs no buyer details: `buyer` is optional on create and update in both releases.
         // A host that does need one keeps the checkout incomplete and says so with
@@ -383,6 +382,7 @@ final class DemoCheckoutProvider implements CheckoutProviderInterface
             'attribution' => $attribution,
             'payment' => $payment !== null ? $this->serializePayment($payment) : ['instruments' => [], 'selected_term_id' => null],
             'extensions' => $normalizedExtensions,
+            'discounts' => $discountCodes === [] ? null : ['codes' => $discountCodes, 'applied' => $appliedDiscounts],
             'messages' => $messages,
             'actions' => [],
             'order' => null,
@@ -511,6 +511,7 @@ final class DemoCheckoutProvider implements CheckoutProviderInterface
             $order,
             null,
             $extensions,
+            $this->hydrateDiscounts($record),
         );
     }
 
@@ -533,19 +534,46 @@ final class DemoCheckoutProvider implements CheckoutProviderInterface
     }
 
     /**
-     * @param array<string, mixed> $extensions
+     * @param array<array-key, mixed> $record
      *
      * @return list<string>
      */
-    private function extractDiscountCodes(array $extensions): array
+    private function storedDiscountCodes(array $record): array
     {
-        $discounts = $extensions['discounts'] ?? null;
+        $discounts = $record['discounts'] ?? null;
 
         if (! is_array($discounts) || ! is_array($discounts['codes'] ?? null)) {
             return [];
         }
 
         return array_values(array_filter($discounts['codes'], 'is_string'));
+    }
+
+    /**
+     * @param array<array-key, mixed> $record
+     */
+    private function hydrateDiscounts(array $record): ?Discounts
+    {
+        $discounts = $record['discounts'] ?? null;
+
+        if (! is_array($discounts)) {
+            return null;
+        }
+
+        $applied = [];
+        foreach (is_array($discounts['applied'] ?? null) ? $discounts['applied'] : [] as $row) {
+            if (is_array($row) && is_string($row['title'] ?? null) && is_int($row['amount'] ?? null)) {
+                $applied[] = new AppliedDiscount(
+                    $row['title'],
+                    $row['amount'],
+                    is_string($row['code'] ?? null) ? $row['code'] : null,
+                    method: is_string($row['method'] ?? null) ? $row['method'] : null,
+                    priority: is_int($row['priority'] ?? null) ? $row['priority'] : null,
+                );
+            }
+        }
+
+        return new Discounts($this->storedDiscountCodes($record), $applied);
     }
 
     /**

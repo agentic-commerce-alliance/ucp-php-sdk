@@ -53,6 +53,15 @@ $services->set(\Ucp\Sdk\Module\DiscountModule::class);
 With `autoconfigure` on, the service is tagged as a capability module, and the bundle then does
 not register its own.
 
+On a checkout session the codes arrive the same way, as `$command->discountCodes` on
+`CheckoutCreateCommand` and `CheckoutUpdateCommand`, with the same `null` and `[]` meaning
+(`shopping/extensions/discount.md`, "Operations": "The same semantics apply to both resources").
+The checkout provider applies them, because checkout pricing is its job, and returns them as
+`Checkout::$discounts`; `CheckoutModule` calls no discount provider. A checkout created from a cart
+carries the cart's codes forward when the request names none ("Cart-to-checkout continuity").
+`discounts` is never a member of `$extensions`: the commands do not receive it there, and
+`Checkout` refuses it there.
+
 Per-store or sales-channel resolution should live in `RuntimeConfigResolverInterface` and in the provider implementation itself, not in a separate generic store-context contract.
 
 ## What The Shared SDK Already Provides

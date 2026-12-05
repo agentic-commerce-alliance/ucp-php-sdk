@@ -13,12 +13,13 @@ use Ucp\Sdk\Domain\Common\LineItem;
 use Ucp\Sdk\Protocol\Version\Shared\WireInput;
 
 /**
- * Decodes the three checkout request bodies into commands. Members this reader does not model
- * (`fulfillment`, `discounts`, ...) go to `extensions` untouched.
+ * Decodes the three checkout request bodies into commands. `discounts.codes` becomes the commands'
+ * `discountCodes`; members this reader does not model (`fulfillment`, ...) go to `extensions`
+ * untouched.
  */
 final class CheckoutRequestReader
 {
-    private const COMMON = ['id', 'ucp', 'line_items', 'buyer', 'context', 'signals', 'attribution', 'payment'];
+    private const COMMON = ['id', 'ucp', 'line_items', 'buyer', 'context', 'signals', 'attribution', 'payment', 'discounts'];
 
     private readonly CheckoutBuyerReader $buyers;
 
@@ -48,6 +49,7 @@ final class CheckoutRequestReader
             $attribution,
             $payment,
             $extensions,
+            $this->discountCodes($body),
         );
     }
 
@@ -70,7 +72,23 @@ final class CheckoutRequestReader
             $attribution,
             $payment,
             $extensions,
+            $this->discountCodes($body),
         );
+    }
+
+    /**
+     * An omitted `codes` keeps the session's codes and `[]` clears them (`shopping/discount.json`,
+     * `$defs/discounts_object`), so the two must not decode alike.
+     *
+     * @param array<string, mixed> $body
+     *
+     * @return list<string>|null
+     */
+    private function discountCodes(array $body): ?array
+    {
+        $discounts = WireInput::optionalObject($body, 'discounts', '');
+
+        return $discounts === null || ! array_key_exists('codes', $discounts) ? null : WireInput::stringList($discounts, 'codes', '/discounts');
     }
 
     /**
@@ -91,7 +109,8 @@ final class CheckoutRequestReader
     }
 
     /**
-     * `cart_id` is ignored here: businesses MUST ignore it on complete.
+     * `cart_id` is ignored here: businesses MUST ignore it on complete. So is `discounts`, which
+     * `shopping/discount.json` marks `"complete": "omit"`.
      *
      * @param array<array-key, mixed> $payload
      */

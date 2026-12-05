@@ -325,8 +325,8 @@ For an MCP endpoint built on the kernel, see
 | `CatalogLookupRequest`, `CatalogLookupResponse` | `Domain\Catalog\CatalogLookupQuery`, `CatalogLookupResult` |
 | `CatalogProductRequest`, `CatalogProductResponse` | `Domain\Catalog\ProductQuery`, `ProductDetail` |
 | `Model\Catalog\Product` | `Domain\Catalog\Product` |
-| `Checkout*Request` | `Domain\Checkout\Checkout*Command` |
-| `Checkout`, `PaymentInstrument` | Same names in `Domain\Checkout` |
+| `Checkout*Request` | `Domain\Checkout\Checkout*Command`. `CheckoutCreateCommand::$discountCodes` and `CheckoutUpdateCommand::$discountCodes` carry `discounts.codes` with the cart's `null` and `[]` meaning; `discounts` is no longer in `$extensions` |
+| `Checkout`, `PaymentInstrument` | Same names in `Domain\Checkout`. Discounts go in `Checkout::$discounts` (`Domain\Cart\Discounts`, as on the cart); `Checkout` throws `\InvalidArgumentException` for a `discounts` member in `$extensions` |
 | `Buyer`, `BuyerConsent`, `ConsentPurpose`, `LineItem`, `Link`, `Measure`, `Media`, `Message`, `Money`, `Signals`, `Unit`, `UnitPrice` | Same names in `Domain\Common`, shared by cart, checkout and order |
 | `HttpRequest`, `HttpResponse` | `Domain\Http\HttpRequest`, `HttpResponse` |
 | `OrderView` | `Domain\Order\Order` |
