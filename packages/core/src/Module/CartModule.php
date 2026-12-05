@@ -89,6 +89,7 @@ final class CartModule implements CapabilityModuleInterface
                 responseSchema: 'cancel_cart.response',
                 description: 'Cancel a cart.',
                 hasPayload: false,
+                mcpRequiresIdempotencyKey: true,
             ),
         ];
     }
