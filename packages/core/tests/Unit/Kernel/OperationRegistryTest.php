@@ -183,6 +183,15 @@ final class OperationRegistryTest extends TestCase
     }
 
     #[Test]
+    public function itRejectsAnIdempotencyKeyRequirementOnANonIdempotentOperation(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Operation "one" can only require an idempotency key when it is idempotent.');
+
+        new OperationDefinition('one', 'cap.a', 'POST', '/one', mcpRequiresIdempotencyKey: true);
+    }
+
+    #[Test]
     public function itFiltersToolsByCapability(): void
     {
         $registry = new OperationRegistry([$this->module([

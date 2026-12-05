@@ -32,6 +32,11 @@ final class OperationDefinition
      * @param string|null             $toolArgument         MCP argument carrying the payload, e.g. `checkout`; the UCP
      *                                                      MCP binding names it after the resource. Defaults to `payload`
      *                                                      for operations the binding does not define.
+     * @param bool                    $mcpRequiresIdempotencyKey whether the UCP MCP binding requires
+     *                                                      `meta["idempotency-key"]` on this tool. REST requires the
+     *                                                      `Idempotency-Key` header on every idempotent operation, the MCP
+     *                                                      binding only on some (`complete_checkout`, `cancel_checkout` and
+     *                                                      `cancel_cart` in the pinned `mcp.openrpc.json`).
      */
     public function __construct(
         public readonly string $name,
@@ -49,6 +54,7 @@ final class OperationDefinition
         public readonly bool $carriesPaymentHandlers = false,
         public readonly int $successStatus = 200,
         ?string $toolArgument = null,
+        public readonly bool $mcpRequiresIdempotencyKey = false,
     ) {
         if (trim($name) === '' || trim($capability) === '') {
             throw new \InvalidArgumentException('An operation needs a name and a capability.');
@@ -56,6 +62,10 @@ final class OperationDefinition
 
         if (! str_starts_with($httpPath, '/')) {
             throw new \InvalidArgumentException(sprintf('Operation "%s" path must start with "/".', $name));
+        }
+
+        if ($mcpRequiresIdempotencyKey && ! $idempotent) {
+            throw new \InvalidArgumentException(sprintf('Operation "%s" can only require an idempotency key when it is idempotent.', $name));
         }
 
         if ($successStatus < 200 || $successStatus > 299) {

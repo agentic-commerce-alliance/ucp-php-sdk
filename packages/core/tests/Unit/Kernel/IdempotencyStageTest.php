@@ -57,7 +57,7 @@ final class IdempotencyStageTest extends TestCase
         $module->method('capabilities')->willReturn([]);
         $module->method('operations')->willReturn([
             new OperationDefinition('create_checkout', 'dev.ucp.shopping.checkout', 'POST', '/checkout-sessions', idempotent: true),
-            new OperationDefinition('complete_checkout', 'dev.ucp.shopping.checkout', 'POST', '/checkout-sessions/{id}/complete', idempotent: true),
+            new OperationDefinition('complete_checkout', 'dev.ucp.shopping.checkout', 'POST', '/checkout-sessions/{id}/complete', idempotent: true, mcpRequiresIdempotencyKey: true),
             new OperationDefinition('get_checkout', 'dev.ucp.shopping.checkout', 'GET', '/checkout-sessions/{id}'),
         ]);
         $registry = new OperationRegistry([$module]);
@@ -235,6 +235,36 @@ final class IdempotencyStageTest extends TestCase
         } catch (UcpProtocolException $exception) {
             self::assertSame(ProtocolErrorCode::InvalidRequest, $exception->errorCode);
         }
+    }
+
+    #[Test]
+    public function anMcpToolWhoseBindingDoesNotRequireAKeyRunsWithoutOneWhenKeysAreRequired(): void
+    {
+        // shopping/checkout/mcp.md: only complete_checkout and cancel_checkout also require meta["idempotency-key"].
+        $config = RuntimeConfig::builder('https://shop.example')->withIdempotency(new IdempotencyConfig(required: true))->build();
+        $context = new RequestContext(Transport::Mcp, new HttpRequest('POST', 'https://shop.example/ucp/mcp', [], [], '{}'), $config, 'req-1');
+
+        $this->process($context, 200, '{}');
+
+        self::assertSame(1, $this->executions);
+    }
+
+    #[Test]
+    public function anMcpToolWhoseBindingRequiresAKeyIsRefusedWithoutOneWhenKeysAreRequired(): void
+    {
+        $this->operation = 'complete_checkout';
+        $this->resourceId = 'chk-1';
+        $config = RuntimeConfig::builder('https://shop.example')->withIdempotency(new IdempotencyConfig(required: true))->build();
+        $context = new RequestContext(Transport::Mcp, new HttpRequest('POST', 'https://shop.example/ucp/mcp', [], [], '{}'), $config, 'req-1');
+
+        try {
+            $this->process($context, 200, '{}');
+            self::fail('Expected a refusal.');
+        } catch (UcpProtocolException $exception) {
+            self::assertSame(ProtocolErrorCode::InvalidRequest, $exception->errorCode);
+        }
+
+        self::assertSame(0, $this->executions);
     }
 
     #[Test]

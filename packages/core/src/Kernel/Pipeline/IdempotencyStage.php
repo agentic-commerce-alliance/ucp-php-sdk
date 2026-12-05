@@ -13,6 +13,7 @@ use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Internal\Json;
 use Ucp\Sdk\Internal\WireJson;
 use Ucp\Sdk\Kernel\Operation\OperationCall;
+use Ucp\Sdk\Kernel\Operation\OperationDefinition;
 use Ucp\Sdk\Kernel\Operation\OperationRegistry;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Repository\IdempotencyRepositoryInterface;
@@ -67,10 +68,16 @@ final class IdempotencyStage implements PipelineStageInterface
 
     public function process(RequestContext $context, \Closure $next): TransportResponse
     {
-        $call = $this->idempotentCall($context);
-        $rawKey = $call !== null ? $this->rawKey($context) : null;
+        $call = $this->dispatch->resolve($context);
+        $definition = $call instanceof OperationCall ? $this->operations->get($call->operation) : null;
 
-        if ($call === null || $rawKey === null) {
+        if ($call === null || $definition === null || ! $definition->idempotent) {
+            return $next($context);
+        }
+
+        $rawKey = $this->rawKey($context, $definition);
+
+        if ($rawKey === null) {
             return $next($context);
         }
 
@@ -92,24 +99,16 @@ final class IdempotencyStage implements PipelineStageInterface
         return $this->execute($context, $next, $key, $fingerprint);
     }
 
-    private function idempotentCall(RequestContext $context): ?OperationCall
-    {
-        $call = $this->dispatch->resolve($context);
-        $definition = $call instanceof OperationCall ? $this->operations->get($call->operation) : null;
-
-        return $definition !== null && $definition->idempotent ? $call : null;
-    }
-
     /**
      * The key the request carries, or null when it carries none and none is required.
      */
-    private function rawKey(RequestContext $context): ?string
+    private function rawKey(RequestContext $context, OperationDefinition $definition): ?string
     {
         $header = trim($context->header(self::HEADER) ?? '');
         $rawKey = $header !== '' ? $header : $context->attribute(RequestContext::ATTR_IDEMPOTENCY_KEY);
 
         if (! is_string($rawKey) || $rawKey === '') {
-            if ($context->config->idempotency->required) {
+            if ($this->keyRequired($context, $definition)) {
                 throw new UcpProtocolException(ProtocolErrorCode::InvalidRequest, 'The Idempotency-Key header is required for this operation.');
             }
 
@@ -121,6 +120,23 @@ final class IdempotencyStage implements PipelineStageInterface
         }
 
         return $rawKey;
+    }
+
+    /**
+     * `IdempotencyConfig::$required` enforces the key where the transport binding requires it: on
+     * every idempotent operation over REST (`Idempotency-Key` is `required` on each write in the
+     * pinned `rest.openapi.json`) and A2A (the `messageId` every message carries), but over MCP only
+     * on the tools whose `meta` the binding requires it on (`mcp.openrpc.json`; for example
+     * `complete_checkout`, not `create_checkout`). Refusing a call the binding allows would make the
+     * business non-conformant.
+     */
+    private function keyRequired(RequestContext $context, OperationDefinition $definition): bool
+    {
+        if (! $context->config->idempotency->required) {
+            return false;
+        }
+
+        return $context->transport !== Transport::Mcp || $definition->mcpRequiresIdempotencyKey;
     }
 
     private function fingerprint(RequestContext $context): string

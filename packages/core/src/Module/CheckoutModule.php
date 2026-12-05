@@ -62,8 +62,8 @@ final class CheckoutModule implements CapabilityModuleInterface
             new OperationDefinition(self::CREATE, $capability, 'POST', '/checkout-sessions', true, 'create_checkout.request', 'create_checkout.response', null, ['create_checkout'], 'Create a checkout session.', $payload, true, true, 201, toolArgument: 'checkout'),
             new OperationDefinition(self::GET, $capability, 'GET', '/checkout-sessions/{id}', false, null, 'get_checkout.response', null, ['get_checkout'], 'Read a checkout session.', [], false, true),
             new OperationDefinition(self::UPDATE, $capability, 'PUT', '/checkout-sessions/{id}', true, 'update_checkout.request', 'update_checkout.response', null, ['update_checkout'], 'Replace the mutable parts of a checkout session.', $payload, true, true, toolArgument: 'checkout'),
-            new OperationDefinition(self::COMPLETE, $capability, 'POST', '/checkout-sessions/{id}/complete', true, 'complete_checkout.request', 'complete_checkout.response', null, ['complete_checkout'], 'Pay for and complete a checkout session.', $payload, true, true, toolArgument: 'checkout'),
-            new OperationDefinition(self::CANCEL, $capability, 'POST', '/checkout-sessions/{id}/cancel', true, null, 'cancel_checkout.response', null, ['cancel_checkout'], 'Cancel a checkout session.', [], false, true),
+            new OperationDefinition(self::COMPLETE, $capability, 'POST', '/checkout-sessions/{id}/complete', true, 'complete_checkout.request', 'complete_checkout.response', null, ['complete_checkout'], 'Pay for and complete a checkout session.', $payload, true, true, toolArgument: 'checkout', mcpRequiresIdempotencyKey: true),
+            new OperationDefinition(self::CANCEL, $capability, 'POST', '/checkout-sessions/{id}/cancel', true, null, 'cancel_checkout.response', null, ['cancel_checkout'], 'Cancel a checkout session.', [], false, true, mcpRequiresIdempotencyKey: true),
         ];
     }
 

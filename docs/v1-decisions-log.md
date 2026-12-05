@@ -510,3 +510,16 @@ touch the stable snapshot, so they are settled now rather than after the tag.
 | AR-C7 | `CheckoutModule` calls no `DiscountProviderInterface`; the checkout provider applies `discountCodes` and returns `Checkout::$discounts`. | `apply()` takes a `Cart` and returns only `Discounts`, so it cannot change checkout totals, which are the checkout provider's. Same reasoning as `CartModule` keeping the discounts a cart provider already resolved (a9c62ae). |
 | AR-C8 | A `discounts` member on `complete_checkout` is ignored. | `shopping/discount.json` marks it `"complete": "omit"` in both versions. |
 | AR-C9 | The `discounts` encoder moves from `AbstractCartCodec` to `AbstractCommonCodec::encodeDiscounts()`, shared by cart and checkout. | One wire shape for one definition. The checkout golden `discount_fulfillment` is validated against `shopping/discount.json#/$defs/dev.ucp.shopping.checkout` for both versions. |
+
+## Plugin friction: idempotency and dry runs
+
+Found porting the Shopware plugin's checkout MCP tools onto `1.0.0-beta7`
+(https://github.com/shopware/agentic-commerce/pull/438, its decisions CM3 and CM5).
+
+| # | Decision | Reason |
+|---|---|---|
+| PF1 | `IdempotencyConfig::$required` enforces the key where the transport binding requires it: on every idempotent operation over REST and A2A, and over MCP only on tools whose definition sets the new `OperationDefinition::$mcpRequiresIdempotencyKey` (`complete_checkout`, `cancel_checkout`, `cancel_cart`). `ToolDescriptorGenerator` reads the same flag instead of its private list. | The pinned `rest.openapi.json` of both versions marks `Idempotency-Key` `required` on all seven writes (the SDK's idempotent operations exactly). The pinned `mcp.openrpc.json` requires `meta["idempotency-key"]` only on those three (`shopping/checkout/mcp.md`, "Request Metadata"). With `required: true` the SDK refused an MCP `create_checkout` without a key, which the binding allows. |
+| PF2 | No per-operation idempotency setting in `IdempotencyConfig`. | Which operation needs a key is a fact of the binding, the same for every business, so it lives on the operation definition. A business only decides whether to enforce it. |
+| PF3 | `IdempotencyConfig::$required` keeps its default `false`. | The REST prose says servers "SHOULD support" the key ("When provided, the server MUST ..."), so a business that accepts a write without one is still conformant. Requiring it is the business's choice, and with PF1 that choice is conformant too. |
+| PF4 | No validate-only entry point on `UcpKernel` (no `validate()`), so there is no SDK dry run of `complete_checkout`. | No UCP version defines a dry run or validate-only mode. Request schema validation runs in the dispatch stage, as the module decodes the body right before it calls the provider. The failures a completion actually hits, such as stock, price, payment handler and the PSP, happen in the provider, and a stop before the provider cannot see them. The spec's own pre-completion signal is the checkout status `ready_for_complete` ("platform can finalize programmatically", `shopping/checkout/index.md`), which `get_checkout` already returns. |
+
