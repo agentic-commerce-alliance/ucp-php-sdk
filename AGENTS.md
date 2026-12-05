@@ -110,7 +110,9 @@ into a provider.
   `transport.allowed_embedded_origins`, then `security.allowed_agent_domains`;
   the CORS check uses only the last two), and never sends
   `X-Frame-Options`. A request without `Origin` is served; framing is then
-  limited by the CSP header alone. Every embedded response, preflight and
+  limited by the CSP header alone. A refusal made before a runtime
+  configuration exists (transport disabled, version not served) sends
+  `frame-ancestors 'none'`. Every embedded response, preflight and
   refusals included, carries `Cache-Control: no-store, private`,
   `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex, nofollow`, because
   the URL carries the resource id and `ec_auth` and the page shows buyer data.

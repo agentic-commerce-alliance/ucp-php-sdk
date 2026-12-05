@@ -690,6 +690,32 @@ final class UcpSdkBundleKernelTest extends TestCase
         self::assertSame('noindex, nofollow', $response->headers->get('X-Robots-Tag'));
     }
 
+    /**
+     * @return iterable<string, array{0: array<string, mixed>, 1: string}>
+     */
+    public static function refusalsBeforeAConfigurationExists(): iterable
+    {
+        yield 'transport disabled' => [['transports' => ['rest']], 'https://shop.example/ucp/embedded/cart/cart-1'];
+        yield 'version not served' => [['enabled_versions' => ['2026-08-25']], 'https://shop.example/ucp/2026-04-08/embedded/cart/cart-1'];
+        yield 'resolver refusal' => [['refusing_resolver' => true], 'https://shop.example/ucp/embedded/cart/cart-1'];
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    #[Test]
+    #[DataProvider('refusalsBeforeAConfigurationExists')]
+    public function aRefusedEmbeddedRequestStillCarriesAFrameAncestorsPolicyAndNoXFrameOptions(array $options, string $uri): void
+    {
+        $kernel = $this->bootKernel($options);
+
+        $response = $kernel->handle(Request::create($uri, 'GET'));
+
+        self::assertSame(404, $response->getStatusCode(), (string) $response->getContent());
+        self::assertSame("frame-ancestors 'none'", $response->headers->get('Content-Security-Policy'));
+        self::assertFalse($response->headers->has('X-Frame-Options'));
+    }
+
     #[Test]
     public function embeddedFrameAncestorsReplaceTheAllowedOriginsInTheCspOnly(): void
     {
@@ -1646,7 +1672,7 @@ final class BundleTestKernel extends Kernel
                 'profile_cache_max_age' => is_int($this->options['profile_cache_max_age'] ?? null) ? $this->options['profile_cache_max_age'] : 300,
             ],
             'transport' => [
-                'enabled' => ['rest', 'a2a', 'embedded'],
+                'enabled' => is_array($this->options['transports'] ?? null) ? $this->options['transports'] : ['rest', 'a2a', 'embedded'],
                 'allowed_embedded_origins' => ['https://host.example'],
                 'embedded_frame_ancestors' => is_array($this->options['embedded_frame_ancestors'] ?? null) ? $this->options['embedded_frame_ancestors'] : [],
             ],

@@ -34,6 +34,7 @@ use Ucp\Sdk\Protocol\Version\V20260408\ProtocolPack as Pack20260408;
 use Ucp\Sdk\Provider\Extension\CheckoutAp2KeysInterface;
 use Ucp\Sdk\Provider\Extension\CheckoutNegotiation;
 use Ucp\Sdk\Provider\Extension\PaymentMandateVerifierInterface;
+use Ucp\Sdk\Provider\Extension\StoredCheckout;
 use Ucp\Sdk\Security\SdJwtMandateVerifier;
 use Ucp\Sdk\Service\ClockInterface;
 
@@ -93,7 +94,7 @@ final class Ap2MandateModuleTest extends TestCase
     #[Test]
     public function itAcceptsAMandateMintedByIndependentLibrariesForTheSameSession(): void
     {
-        $this->module()->guard($this->complete('valid'), $this->session(), $this->context);
+        $this->module()->guard($this->complete('valid'), $this->stored(), $this->context);
 
         $this->addToAssertionCount(1);
     }
@@ -103,19 +104,19 @@ final class Ap2MandateModuleTest extends TestCase
     {
         $context = $this->contextNegotiating(UcpCapability::Ap2MandateLegacy, new Pack20260408());
 
-        $this->assertRefused('mandate_required', MessageSeverity::Recoverable, fn () => $this->module()->guard($this->completeWith(null), $this->session(), $context));
+        $this->assertRefused('mandate_required', MessageSeverity::Recoverable, fn () => $this->module()->guard($this->completeWith(null), $this->stored(), $context));
     }
 
     #[Test]
     public function itRefusesACompletionWithoutAMandateAsRecoverable(): void
     {
-        $this->assertRefused('mandate_required', MessageSeverity::Recoverable, fn () => $this->module()->guard($this->completeWith(null), $this->session(), $this->context));
+        $this->assertRefused('mandate_required', MessageSeverity::Recoverable, fn () => $this->module()->guard($this->completeWith(null), $this->stored(), $this->context));
     }
 
     #[Test]
     public function itTreatsAnEmptyMandateStringAsMissing(): void
     {
-        $this->assertRefused('mandate_required', MessageSeverity::Recoverable, fn () => $this->module()->guard($this->completeWith(''), $this->session(), $this->context));
+        $this->assertRefused('mandate_required', MessageSeverity::Recoverable, fn () => $this->module()->guard($this->completeWith(''), $this->stored(), $this->context));
     }
 
     #[Test]
@@ -123,7 +124,7 @@ final class Ap2MandateModuleTest extends TestCase
     {
         $this->platformKeys = [];
 
-        $this->assertRefused('agent_missing_key', MessageSeverity::Unrecoverable, fn () => $this->module()->guard($this->complete('valid'), $this->session(), $this->context));
+        $this->assertRefused('agent_missing_key', MessageSeverity::Unrecoverable, fn () => $this->module()->guard($this->complete('valid'), $this->stored(), $this->context));
     }
 
     #[Test]
@@ -131,7 +132,7 @@ final class Ap2MandateModuleTest extends TestCase
     {
         $this->platformKeys = [PublicSigningKey::fromJwk($this->arr($this->fixture['other_platform_jwk']))];
 
-        $this->assertRefused('mandate_invalid_signature', MessageSeverity::Unrecoverable, fn () => $this->module()->guard($this->complete('valid'), $this->session(), $this->context));
+        $this->assertRefused('mandate_invalid_signature', MessageSeverity::Unrecoverable, fn () => $this->module()->guard($this->complete('valid'), $this->stored(), $this->context));
     }
 
     #[Test]
@@ -139,31 +140,31 @@ final class Ap2MandateModuleTest extends TestCase
     {
         $this->now = $this->int($this->fixture['exp']) + 1000;
 
-        $this->assertRefused('mandate_expired', MessageSeverity::Recoverable, fn () => $this->module()->guard($this->complete('valid'), $this->session(), $this->context));
+        $this->assertRefused('mandate_expired', MessageSeverity::Recoverable, fn () => $this->module()->guard($this->complete('valid'), $this->stored(), $this->context));
     }
 
     #[Test]
     public function itRefusesAMandateWhoseCheckoutHasNoBusinessAuthorization(): void
     {
-        $this->assertRefused('merchant_authorization_missing', MessageSeverity::Unrecoverable, fn () => $this->module()->guard($this->complete('unsigned_checkout'), $this->session(), $this->context));
+        $this->assertRefused('merchant_authorization_missing', MessageSeverity::Unrecoverable, fn () => $this->module()->guard($this->complete('unsigned_checkout'), $this->stored(), $this->context));
     }
 
     #[Test]
     public function itRefusesABusinessAuthorizationMadeWithAnotherKeyUnderTheSameKid(): void
     {
-        $this->assertRefused('merchant_authorization_invalid', MessageSeverity::Unrecoverable, fn () => $this->module()->guard($this->complete('forged_authorization'), $this->session(), $this->context));
+        $this->assertRefused('merchant_authorization_invalid', MessageSeverity::Unrecoverable, fn () => $this->module()->guard($this->complete('forged_authorization'), $this->stored(), $this->context));
     }
 
     #[Test]
     public function itRefusesACheckoutChangedAfterTheBusinessSignedIt(): void
     {
-        $this->assertRefused('merchant_authorization_invalid', MessageSeverity::Unrecoverable, fn () => $this->module()->guard($this->complete('tampered_after_signing'), $this->session(), $this->context));
+        $this->assertRefused('merchant_authorization_invalid', MessageSeverity::Unrecoverable, fn () => $this->module()->guard($this->complete('tampered_after_signing'), $this->stored(), $this->context));
     }
 
     #[Test]
     public function itRefusesAGenuineMandateForTotalsThatChangedSince(): void
     {
-        $exception = $this->assertRefused('mandate_scope_mismatch', MessageSeverity::Unrecoverable, fn () => $this->module()->guard($this->complete('stale_totals'), $this->session(), $this->context));
+        $exception = $this->assertRefused('mandate_scope_mismatch', MessageSeverity::Unrecoverable, fn () => $this->module()->guard($this->complete('stale_totals'), $this->stored(), $this->context));
 
         self::assertSame('/totals', $exception->path);
     }
@@ -174,7 +175,7 @@ final class Ap2MandateModuleTest extends TestCase
         $session = $this->session();
         $session['id'] = 'chk_other';
 
-        $exception = $this->assertRefused('mandate_scope_mismatch', MessageSeverity::Unrecoverable, fn () => $this->module()->guard($this->complete('valid'), $session, $this->context));
+        $exception = $this->assertRefused('mandate_scope_mismatch', MessageSeverity::Unrecoverable, fn () => $this->module()->guard($this->complete('valid'), StoredCheckout::fromWire($session), $this->context));
 
         self::assertSame('/id', $exception->path);
     }
@@ -189,7 +190,7 @@ final class Ap2MandateModuleTest extends TestCase
         $lineItems[0] = $first;
         $session['line_items'] = $lineItems;
 
-        $exception = $this->assertRefused('mandate_scope_mismatch', MessageSeverity::Unrecoverable, fn () => $this->module()->guard($this->complete('valid'), $session, $this->context));
+        $exception = $this->assertRefused('mandate_scope_mismatch', MessageSeverity::Unrecoverable, fn () => $this->module()->guard($this->complete('valid'), StoredCheckout::fromWire($session), $this->context));
 
         self::assertSame('/line_items', $exception->path);
     }
@@ -197,13 +198,13 @@ final class Ap2MandateModuleTest extends TestCase
     #[Test]
     public function itChecksTheAudienceWhenConfigured(): void
     {
-        $this->assertRefused('mandate_scope_mismatch', MessageSeverity::Unrecoverable, fn () => $this->module('https://other.example')->guard($this->complete('valid'), $this->session(), $this->context));
+        $this->assertRefused('mandate_scope_mismatch', MessageSeverity::Unrecoverable, fn () => $this->module('https://other.example')->guard($this->complete('valid'), $this->stored(), $this->context));
     }
 
     #[Test]
     public function itAcceptsTheConfiguredAudience(): void
     {
-        $this->module('https://shop.example')->guard($this->complete('valid'), $this->session(), $this->context);
+        $this->module('https://shop.example')->guard($this->complete('valid'), $this->stored(), $this->context);
 
         $this->addToAssertionCount(1);
     }
@@ -212,8 +213,9 @@ final class Ap2MandateModuleTest extends TestCase
     public function itLeavesCompletionAloneWhenAp2WasNotNegotiated(): void
     {
         $context = $this->context->withAttribute(RequestContext::ATTR_NEGOTIATED_CAPABILITIES, ['dev.ucp.shopping.checkout' => []]);
+        $unread = new StoredCheckout(static fn (): array => self::fail('The stored session was read although AP2 was not negotiated.'));
 
-        $this->module()->guard($this->completeWith(null), $this->session(), $context);
+        $this->module()->guard($this->completeWith(null), $unread, $context);
 
         $this->addToAssertionCount(1);
     }
@@ -222,8 +224,9 @@ final class Ap2MandateModuleTest extends TestCase
     public function itLeavesCompletionAloneWhenAp2IsNotEnabledEvenIfNegotiated(): void
     {
         $context = $this->contextNegotiating(UcpCapability::PaymentAp2Mandate, ap2Enabled: false);
+        $unread = new StoredCheckout(static fn (): array => self::fail('The stored session was read although AP2 is not enabled.'));
 
-        $this->module()->guard($this->completeWith(null), $this->session(), $context);
+        $this->module()->guard($this->completeWith(null), $unread, $context);
 
         $this->addToAssertionCount(1);
     }
@@ -244,7 +247,25 @@ final class Ap2MandateModuleTest extends TestCase
         $verifier->expects(self::once())->method('verify')->with('payment-mandate-token', $this->session(), $this->context)->willReturn(new MandateVerificationResult(true));
         $this->paymentMandates = $verifier;
 
-        $this->module()->guard($this->complete('valid', [new PaymentInstrument('pi_1', 'h1', 'card', ['token' => 'payment-mandate-token']), new PaymentInstrument('pi_2', 'h1', 'card', ['number' => '4242'])]), $this->session(), $this->context);
+        $this->module()->guard($this->complete('valid', [new PaymentInstrument('pi_1', 'h1', 'card', ['token' => 'payment-mandate-token']), new PaymentInstrument('pi_2', 'h1', 'card', ['number' => '4242'])]), $this->stored(), $this->context);
+    }
+
+    #[Test]
+    public function itReadsTheStoredSessionOnceForTheTermsAndThePaymentMandate(): void
+    {
+        $verifier = $this->createMock(PaymentMandateVerifierInterface::class);
+        $verifier->method('verify')->willReturn(new MandateVerificationResult(true));
+        $this->paymentMandates = $verifier;
+        $reads = 0;
+        $stored = new StoredCheckout(function () use (&$reads): array {
+            ++$reads;
+
+            return $this->session();
+        });
+
+        $this->module()->guard($this->complete('valid', [new PaymentInstrument('pi_1', 'h1', 'card', ['token' => 'payment-mandate-token'])]), $stored, $this->context);
+
+        self::assertSame(1, $reads);
     }
 
     #[Test]
@@ -254,7 +275,7 @@ final class Ap2MandateModuleTest extends TestCase
         $verifier->method('verify')->willReturn(MandateVerificationResult::failed('mandate_expired', 'Too old.'));
         $this->paymentMandates = $verifier;
 
-        $exception = $this->assertRefused('mandate_expired', MessageSeverity::Unrecoverable, fn () => $this->module()->guard($this->complete('valid', [new PaymentInstrument('pi_1', 'h1', 'card', ['token' => 't'])]), $this->session(), $this->context));
+        $exception = $this->assertRefused('mandate_expired', MessageSeverity::Unrecoverable, fn () => $this->module()->guard($this->complete('valid', [new PaymentInstrument('pi_1', 'h1', 'card', ['token' => 't'])]), $this->stored(), $this->context));
 
         self::assertSame('Too old.', $exception->getMessage());
     }
@@ -370,6 +391,11 @@ final class Ap2MandateModuleTest extends TestCase
     private function session(): array
     {
         return $this->arr($this->fixture['session']);
+    }
+
+    private function stored(): StoredCheckout
+    {
+        return StoredCheckout::fromWire($this->session());
     }
 
     private function assertRefused(string $code, MessageSeverity $severity, callable $action): BusinessOutcomeException

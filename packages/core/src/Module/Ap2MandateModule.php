@@ -18,6 +18,7 @@ use Ucp\Sdk\Provider\Extension\CheckoutAp2KeysInterface;
 use Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface;
 use Ucp\Sdk\Provider\Extension\CheckoutNegotiation;
 use Ucp\Sdk\Provider\Extension\PaymentMandateVerifierInterface;
+use Ucp\Sdk\Provider\Extension\StoredCheckout;
 use Ucp\Sdk\Security\DetachedJwsSigner;
 use Ucp\Sdk\Security\JcsCanonicalizer;
 use Ucp\Sdk\Security\SdJwtMandateVerifier;
@@ -87,12 +88,15 @@ final class Ap2MandateModule implements CapabilityModuleInterface, CheckoutExten
         return $envelope;
     }
 
-    public function guard(object $command, ?array $current, RequestContext $context): void
+    public function guard(object $command, ?StoredCheckout $stored, RequestContext $context): void
     {
-        if (! $command instanceof CheckoutCompleteCommand || $current === null || ! $this->negotiated($context)) {
+        if (! $command instanceof CheckoutCompleteCommand || $stored === null || ! $this->negotiated($context)) {
             return;
         }
 
+        // Read before the mandate is checked, so a completion of an unknown session stays a
+        // not-found rather than a mandate refusal.
+        $current = $stored->wire();
         $embedded = $this->verifiedCheckout($command, $context);
         $this->assertOwnAuthorization($embedded, $context);
         $this->assertSameTerms($embedded, $current);
