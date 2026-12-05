@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ucp\Sdk\Domain\Checkout;
+
+use Ucp\Sdk\Domain\Cart\Discounts;
+use Ucp\Sdk\Domain\Common\Actions;
+use Ucp\Sdk\Domain\Common\Buyer;
+use Ucp\Sdk\Domain\Common\LineItem;
+use Ucp\Sdk\Domain\Common\Link;
+use Ucp\Sdk\Domain\Common\Message;
+use Ucp\Sdk\Domain\Common\Total;
+
+/**
+ * A checkout session in the version-neutral form the host's provider returns. The protocol pack's
+ * codec turns it into the wire shape of the negotiated version.
+ *
+ * `$discounts` is the discount extension's `discounts` object, typed as on the cart. Members other
+ * capabilities add (`fulfillment` and the rest) travel in `$extensions`, keyed by their wire name,
+ * and are written through unchanged; `discounts` is not one of them.
+ */
+final class Checkout
+{
+    /**
+     * @param list<LineItem>            $lineItems
+     * @param list<Total>               $totals
+     * @param list<Link>                $links
+     * @param list<Message>     $messages
+     * @param list<array<string, mixed>> $policies
+     * @param array<string, mixed>|null $context
+     * @param array<string, mixed>|null $signals
+     * @param array<string, mixed>|null $attribution
+     * @param array<string, mixed>|null $order      `order_confirmation` once an order exists
+     * @param array<string, mixed>      $extensions other capabilities' members, by wire name
+     * @param Discounts|null            $discounts  `discounts` (codes and applied discounts), when the
+     *                                              discount extension is in play
+     */
+    public function __construct(
+        public readonly string $id,
+        public readonly CheckoutStatus $status,
+        public readonly string $currency,
+        public readonly array $lineItems,
+        public readonly array $totals,
+        public readonly array $links,
+        public readonly ?Buyer $buyer = null,
+        public readonly ?array $context = null,
+        public readonly ?array $signals = null,
+        public readonly ?array $attribution = null,
+        public readonly ?Actions $actions = null,
+        public readonly array $messages = [],
+        public readonly array $policies = [],
+        public readonly ?string $expiresAt = null,
+        public readonly ?string $continueUrl = null,
+        public readonly ?Payment $payment = null,
+        public readonly ?array $order = null,
+        public readonly ?Ap2Data $ap2 = null,
+        public readonly array $extensions = [],
+        public readonly ?Discounts $discounts = null,
+    ) {
+        if (trim($id) === '' || trim($currency) === '') {
+            throw new \InvalidArgumentException('A checkout needs an id and a currency.');
+        }
+
+        if (array_key_exists('discounts', $extensions)) {
+            throw new \InvalidArgumentException('Pass discounts as Checkout::$discounts, not in $extensions.');
+        }
+
+        if ($status === CheckoutStatus::RequiresEscalation && ($continueUrl === null || $continueUrl === '')) {
+            throw new \InvalidArgumentException('A checkout in requires_escalation needs a continue_url.');
+        }
+    }
+}

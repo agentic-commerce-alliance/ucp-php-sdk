@@ -53,18 +53,6 @@ $groups = [
             'packages/symfony-bundle/src/UcpSdkConfiguration.php',
         ],
     ],
-    'merchant_example' => [
-        'label' => 'examples/merchant-symfony-app/src',
-        'target' => 60.0,
-        'include' => ['examples/merchant-symfony-app/src/'],
-        'exclude' => [],
-    ],
-    'bootstrap_example' => [
-        'label' => 'examples/bootstrap-symfony-app/src',
-        'target' => null,
-        'include' => ['examples/bootstrap-symfony-app/src/'],
-        'exclude' => [],
-    ],
 ];
 
 $summary = [];

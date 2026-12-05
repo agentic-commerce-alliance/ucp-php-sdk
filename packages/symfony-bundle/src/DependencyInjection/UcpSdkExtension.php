@@ -5,512 +5,588 @@ declare(strict_types=1);
 namespace Ucp\Sdk\Symfony\DependencyInjection;
 
 use Doctrine\DBAL\Connection;
-use Symfony\Component\DependencyInjection\Alias;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Extension\Extension;
 use Symfony\Component\DependencyInjection\Reference;
-use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface as SymfonyEventDispatcherInterface;
-use Ucp\Sdk\Adapter\CartAdapterInterface;
-use Ucp\Sdk\Adapter\CatalogAdapterInterface;
-use Ucp\Sdk\Adapter\CheckoutAdapterInterface;
-use Ucp\Sdk\Adapter\DiscountAdapterInterface;
-use Ucp\Sdk\Adapter\IdentityLinkingAdapterInterface;
-use Ucp\Sdk\Adapter\OrderAdapterInterface;
-use Ucp\Sdk\Adapter\PaymentAdapterInterface;
-use Ucp\Sdk\Contract\CapabilityInterface;
-use Ucp\Sdk\Contract\CheckoutRequestValidatorInterface;
-use Ucp\Sdk\Contract\CheckoutResponseAugmenterInterface;
-use Ucp\Sdk\Contract\OrderWebhookEnricherInterface;
-use Ucp\Sdk\Contract\PaymentHandlerInterface;
-use Ucp\Sdk\Contract\PaymentMandateVerifierInterface;
-use Ucp\Sdk\Contract\ProfileContributorInterface;
-use Ucp\Sdk\Contract\ProfileSigningKeyProviderInterface;
-use Ucp\Sdk\Enum\PlatformPolicy;
-use Ucp\Sdk\Enum\SignaturePolicy;
-use Ucp\Sdk\Enum\Transport;
-use Ucp\Sdk\Enum\UcpProtocolVersion;
-use Ucp\Sdk\Event\ProfileBuiltEvent;
-use Ucp\Sdk\Internal\Configuration\StaticRuntimeConfigurationResolver;
-use Ucp\Sdk\Internal\Http\DiscoveryGuard;
-use Ucp\Sdk\Internal\Http\HttpAgentKeyDirectoryFetcher;
-use Ucp\Sdk\Internal\Http\HttpAgentProfileFetcher;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Ucp\Sdk\Config\RuntimeConfig;
+use Ucp\Sdk\Error\JsonRpcErrorRenderer;
+use Ucp\Sdk\Error\RestErrorRenderer;
+use Ucp\Sdk\Internal\Discovery\DefaultAgentKeyDirectoryFetcher;
+use Ucp\Sdk\Internal\Discovery\DefaultAgentProfileFetcher;
+use Ucp\Sdk\Internal\Discovery\DiscoveryDocumentFetcher;
 use Ucp\Sdk\Internal\Negotiation\DefaultCapabilityNegotiator;
-use Ucp\Sdk\Internal\Registry\CapabilityRegistry;
-use Ucp\Sdk\Internal\Registry\PaymentHandlerRegistry;
-use Ucp\Sdk\Internal\Security\ContentDigestService;
-use Ucp\Sdk\Internal\Security\DefaultJsonCanonicalization;
-use Ucp\Sdk\Internal\Security\DefaultSigningKeyManager;
-use Ucp\Sdk\Internal\Security\RepositoryBackedSignatureReplayGuard;
-use Ucp\Sdk\Internal\Security\Rfc9421RequestSignatureService;
-use Ucp\Sdk\Internal\Security\Rfc9421ResponseSignatureService;
-use Ucp\Sdk\Internal\Security\UnsupportedMerchantAuthorizationService;
-use Ucp\Sdk\Internal\Service\DefaultHttpRequestContextFactory;
-use Ucp\Sdk\Internal\Service\DefaultIdempotencyService;
-use Ucp\Sdk\Internal\Service\DefaultOrderWebhookDispatcher;
-use Ucp\Sdk\Internal\Service\DefaultProfileBuilder;
-use Ucp\Sdk\Internal\Service\DefaultProtocolValidator;
-use Ucp\Sdk\Internal\Service\RepositoryProfileSigningKeyProvider;
-use Ucp\Sdk\Internal\Service\UrlSafetyValidator;
-use Ucp\Sdk\Internal\Validation\GeneratedSchemaValidator;
-use Ucp\Sdk\Internal\Validation\SchemaDirectoryLocator;
-use Ucp\Sdk\Model\Config\DiscoveryBudget;
-use Ucp\Sdk\Model\Config\RuntimeConfiguration;
+use Ucp\Sdk\Internal\Profile\DefaultProfileBuilder;
+use Ucp\Sdk\Internal\Webhook\DefaultOrderWebhookPublisher;
+use Ucp\Sdk\Internal\Webhook\WebhookDeliverer;
+use Ucp\Sdk\Kernel\Operation\A2aTransportBinding;
+use Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface;
+use Ucp\Sdk\Kernel\Operation\McpTransportBinding;
+use Ucp\Sdk\Kernel\Operation\OperationRegistry;
+use Ucp\Sdk\Kernel\Operation\RestTransportBinding;
+use Ucp\Sdk\Kernel\Operation\ToolDescriptorGenerator;
+use Ucp\Sdk\Kernel\Operation\TransportBindingInterface;
+use Ucp\Sdk\Kernel\Operation\UcpOperationBus;
+use Ucp\Sdk\Kernel\PaymentHandlerSourceInterface;
+use Ucp\Sdk\Kernel\Pipeline\AgentProfileStage;
+use Ucp\Sdk\Kernel\Pipeline\BodySizeLimitStage;
+use Ucp\Sdk\Kernel\Pipeline\CapabilityNegotiationStage;
+use Ucp\Sdk\Kernel\Pipeline\IdempotencyStage;
+use Ucp\Sdk\Kernel\Pipeline\IdentityStage;
+use Ucp\Sdk\Kernel\Pipeline\JsonRpcEnvelopeStage;
+use Ucp\Sdk\Kernel\Pipeline\OperationDispatchStage;
+use Ucp\Sdk\Kernel\Pipeline\OperationResolutionStage;
+use Ucp\Sdk\Kernel\Pipeline\PipelineStageInterface;
+use Ucp\Sdk\Kernel\Pipeline\PlatformVersionGuard;
+use Ucp\Sdk\Kernel\Pipeline\ProtocolVersionStage;
+use Ucp\Sdk\Kernel\Pipeline\ResponseSigningStage;
+use Ucp\Sdk\Kernel\Pipeline\SignatureVerificationStage;
+use Ucp\Sdk\Kernel\Pipeline\TransportAvailabilityStage;
+use Ucp\Sdk\Kernel\ResponseEnvelopeAssembler;
+use Ucp\Sdk\Kernel\ResponseSealerInterface;
+use Ucp\Sdk\Kernel\UcpKernel;
+use Ucp\Sdk\Module\IdentityLinkingModule;
+use Ucp\Sdk\Module\PermalinkModule;
+use Ucp\Sdk\Protocol\ProtocolPackRegistry;
+use Ucp\Sdk\Protocol\Version\V20260408\ProtocolPack as ProtocolPack20260408;
+use Ucp\Sdk\Protocol\Version\V20260825\ProtocolPack as ProtocolPack20260825;
+use Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface;
+use Ucp\Sdk\Provider\Extension\CheckoutSplitPaymentsExtension;
+use Ucp\Sdk\Provider\Extension\OrderWebhookEnricherInterface;
+use Ucp\Sdk\Provider\IdentityLinkingTokenVerifierInterface;
+use Ucp\Sdk\Provider\PaymentHandlerCatalog;
+use Ucp\Sdk\Provider\PaymentHandlerInterface;
 use Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface;
 use Ucp\Sdk\Repository\DiscoveryBudgetRepositoryInterface;
 use Ucp\Sdk\Repository\IdempotencyRepositoryInterface;
 use Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface;
-use Ucp\Sdk\Repository\NegotiationSessionRepositoryInterface;
 use Ucp\Sdk\Repository\OAuthStateRepositoryInterface;
 use Ucp\Sdk\Repository\PlatformProfileCacheRepositoryInterface;
 use Ucp\Sdk\Repository\SignatureNonceRepositoryInterface;
+use Ucp\Sdk\Security\DefaultSigningKeyManager;
+use Ucp\Sdk\Security\SdJwtMandateVerifier;
 use Ucp\Sdk\Service\AgentKeyDirectoryFetcherInterface;
 use Ucp\Sdk\Service\AgentProfileFetcherInterface;
 use Ucp\Sdk\Service\CapabilityNegotiatorInterface;
-use Ucp\Sdk\Service\CapabilityRegistryInterface;
-use Ucp\Sdk\Service\DeterministicJsonInterface;
+use Ucp\Sdk\Service\ClockInterface;
+use Ucp\Sdk\Service\DiagnosticLoggerInterface;
+use Ucp\Sdk\Service\DiscoveryHttpClientInterface;
 use Ucp\Sdk\Service\EventDispatcherInterface;
-use Ucp\Sdk\Service\HttpClientInterface;
-use Ucp\Sdk\Service\HttpRequestContextFactoryInterface;
-use Ucp\Sdk\Service\IdempotencyServiceInterface;
-use Ucp\Sdk\Service\MerchantAuthorizationServiceInterface;
 use Ucp\Sdk\Service\OrderWebhookPublisherInterface;
-use Ucp\Sdk\Service\PaymentHandlerRegistryInterface;
 use Ucp\Sdk\Service\ProfileBuilderInterface;
-use Ucp\Sdk\Service\ProtocolValidatorInterface;
-use Ucp\Sdk\Service\RequestSignatureServiceInterface;
-use Ucp\Sdk\Service\ResponseSignatureServiceInterface;
-use Ucp\Sdk\Service\RuntimeConfigurationResolverInterface;
+use Ucp\Sdk\Service\PublicRequestUriResolverInterface;
+use Ucp\Sdk\Service\RuntimeConfigResolverInterface;
 use Ucp\Sdk\Service\SchemaValidatorInterface;
-use Ucp\Sdk\Service\SignatureReplayGuardInterface;
 use Ucp\Sdk\Service\SigningKeyManagerInterface;
-use Ucp\Sdk\Symfony\Bridge\DefaultStorage\DefaultPrivateKeyEncryptor;
-use Ucp\Sdk\Symfony\Bridge\DefaultStorage\SecretEncryptorInterface;
-use Ucp\Sdk\Symfony\Bridge\DefaultStorage\StorageCleanupService;
-use Ucp\Sdk\Symfony\Bridge\DoctrineDbal\ConnectionFactory;
-use Ucp\Sdk\Symfony\Bridge\DoctrineDbal\DoctrineDbalAgentKeyDirectoryCacheRepository;
-use Ucp\Sdk\Symfony\Bridge\DoctrineDbal\DoctrineDbalDiscoveryBudgetRepository;
-use Ucp\Sdk\Symfony\Bridge\DoctrineDbal\DoctrineDbalIdempotencyRepository;
-use Ucp\Sdk\Symfony\Bridge\DoctrineDbal\DoctrineDbalNegotiationSessionRepository;
-use Ucp\Sdk\Symfony\Bridge\DoctrineDbal\DoctrineDbalOAuthStateRepository;
-use Ucp\Sdk\Symfony\Bridge\DoctrineDbal\DoctrineDbalPlatformProfileCacheRepository;
-use Ucp\Sdk\Symfony\Bridge\DoctrineDbal\DoctrineDbalSignatureNonceRepository;
-use Ucp\Sdk\Symfony\Bridge\DoctrineDbal\DoctrineDbalSigningKeyRepository;
-use Ucp\Sdk\Symfony\Bridge\DoctrineDbal\SchemaBootstrapper;
-use Ucp\Sdk\Symfony\Bridge\DoctrineDbal\StorageSchemaDefinition;
+use Ucp\Sdk\Service\SystemClock;
+use Ucp\Sdk\Service\WebhookTransportInterface;
+use Ucp\Sdk\Symfony\Bridge\A2aAgentCardBuilder;
 use Ucp\Sdk\Symfony\Bridge\EmbeddedPageRendererInterface;
-use Ucp\Sdk\Symfony\Bridge\HttpPayloadMapper;
-use Ucp\Sdk\Symfony\Bridge\SymfonyEventDispatcher;
-use Ucp\Sdk\Symfony\Bridge\SymfonyHttpClient;
-use Ucp\Sdk\Symfony\Bridge\UcpResponseFactory;
-use Ucp\Sdk\Symfony\Command\DeleteSigningKeyCommand;
+use Ucp\Sdk\Symfony\Bridge\OAuthAuthorizationFlow;
+use Ucp\Sdk\Symfony\Bridge\PsrDiagnosticLogger;
+use Ucp\Sdk\Symfony\Bridge\PublishedSigningKeysResolver;
+use Ucp\Sdk\Symfony\Bridge\RawRequestUriExtractor;
+use Ucp\Sdk\Symfony\Bridge\RequestUriExtractorInterface;
+use Ucp\Sdk\Symfony\Bridge\StaticRuntimeConfigResolver;
+use Ucp\Sdk\Symfony\Bridge\SymfonyDiscoveryHttpClient;
+use Ucp\Sdk\Symfony\Bridge\SymfonyEventDispatcherBridge;
+use Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge;
+use Ucp\Sdk\Symfony\Bridge\SymfonyPublicRequestUriResolver;
+use Ucp\Sdk\Symfony\Bridge\SymfonyWebhookTransport;
 use Ucp\Sdk\Symfony\Command\DevRequestCommand;
-use Ucp\Sdk\Symfony\Command\GenerateSigningKeyCommand;
-use Ucp\Sdk\Symfony\Command\ListSigningKeysCommand;
-use Ucp\Sdk\Symfony\Command\PurgeSignatureNoncesCommand;
-use Ucp\Sdk\Symfony\Command\RetireSigningKeyCommand;
-use Ucp\Sdk\Symfony\Command\ShowPublicSigningKeysCommand;
+use Ucp\Sdk\Symfony\Command\ProfileValidateCommand;
+use Ucp\Sdk\Symfony\Command\SigningKeyDeleteCommand;
+use Ucp\Sdk\Symfony\Command\SigningKeyGenerateCommand;
+use Ucp\Sdk\Symfony\Command\SigningKeyListCommand;
+use Ucp\Sdk\Symfony\Command\SigningKeyRetireCommand;
+use Ucp\Sdk\Symfony\Command\SigningKeyShowPublicCommand;
+use Ucp\Sdk\Symfony\Command\StorageBootstrapCommand;
 use Ucp\Sdk\Symfony\Command\StorageCleanupCommand;
 use Ucp\Sdk\Symfony\Controller\A2aController;
-use Ucp\Sdk\Symfony\Controller\CartController;
-use Ucp\Sdk\Symfony\Controller\CatalogController;
-use Ucp\Sdk\Symfony\Controller\CheckoutController;
+use Ucp\Sdk\Symfony\Controller\DiscoveryController;
 use Ucp\Sdk\Symfony\Controller\EmbeddedController;
 use Ucp\Sdk\Symfony\Controller\OAuthController;
-use Ucp\Sdk\Symfony\Controller\OrderController;
-use Ucp\Sdk\Symfony\Controller\ProfileController;
-use Ucp\Sdk\Symfony\Controller\TokenizationController;
-use Ucp\Sdk\Symfony\EventListener\ExceptionListener;
-use Ucp\Sdk\Symfony\EventListener\IdempotencyResponseListener;
-use Ucp\Sdk\Symfony\EventListener\RequestContextListener;
-use Ucp\Sdk\Symfony\EventListener\ResponseSignatureListener;
-use Ucp\Sdk\Symfony\EventListener\UnsignableProfileListener;
-use Ucp\Sdk\Symfony\Operation\ShoppingOperationExecutor;
-use Ucp\Sdk\Symfony\UcpSdkConfiguration;
+use Ucp\Sdk\Symfony\Controller\PermalinkController;
+use Ucp\Sdk\Symfony\Controller\RestFrontController;
+use Ucp\Sdk\Symfony\Routing\DynamicVersionRouteLoader;
+use Ucp\Sdk\Symfony\Storage\ConnectionFactory;
+use Ucp\Sdk\Symfony\Storage\DefaultSecretEncryptor;
+use Ucp\Sdk\Symfony\Storage\DoctrineDbalAgentKeyDirectoryCacheRepository;
+use Ucp\Sdk\Symfony\Storage\DoctrineDbalDiscoveryBudgetRepository;
+use Ucp\Sdk\Symfony\Storage\DoctrineDbalIdempotencyRepository;
+use Ucp\Sdk\Symfony\Storage\DoctrineDbalOAuthStateRepository;
+use Ucp\Sdk\Symfony\Storage\DoctrineDbalPlatformProfileCacheRepository;
+use Ucp\Sdk\Symfony\Storage\DoctrineDbalSignatureNonceRepository;
+use Ucp\Sdk\Symfony\Storage\DoctrineDbalSigningKeyRepository;
+use Ucp\Sdk\Symfony\Storage\SchemaBootstrapper;
+use Ucp\Sdk\Symfony\Storage\SecretEncryptorInterface;
+use Ucp\Sdk\Symfony\Storage\StorageCleanupService;
+use Ucp\Sdk\Symfony\Storage\StorageRepositories;
+use Ucp\Sdk\Symfony\Storage\StorageRetention;
+use Ucp\Sdk\Symfony\Validation\OpisSchemaValidator;
 
+/**
+ * Registers all UCP PHP SDK v1 services, DBAL storage adapters, pipeline stages, controllers,
+ * dynamic multi-version router, and CLI commands.
+ */
 final class UcpSdkExtension extends Extension
 {
+    private const TAG_STAGE = 'ucp_sdk.pipeline_stage';
+    private const TAG_BINDING = 'ucp_sdk.transport_binding';
+    private const TAG_PAYMENT_HANDLER = 'ucp_sdk.payment_handler';
+    private const TAG_WEBHOOK_ENRICHER = 'ucp_sdk.webhook_enricher';
+    private const TAG_EMBEDDED_RENDERER = 'ucp_sdk.embedded_renderer';
+
     public function load(array $configs, ContainerBuilder $container): void
     {
-        $configuration = new Configuration();
-        $config = $this->processConfiguration($configuration, $configs);
-        $config['version'] = $this->resolveServedVersion($config['version']);
+        /** @var array<string, mixed> $config */
+        $config = $this->processConfiguration(new Configuration(), $configs);
 
-        $container->registerForAutoconfiguration(CapabilityInterface::class)->addTag('ucp_sdk.capability');
-        $container->registerForAutoconfiguration(PaymentHandlerInterface::class)->addTag('ucp_sdk.payment_handler');
-        $container->registerForAutoconfiguration(ProfileContributorInterface::class)->addTag('ucp_sdk.profile_contributor');
-        $container->registerForAutoconfiguration(ProfileSigningKeyProviderInterface::class)->addTag('ucp_sdk.profile_signing_key_provider');
-        $container->registerForAutoconfiguration(CheckoutRequestValidatorInterface::class)->addTag('ucp_sdk.checkout_request_validator');
-        $container->registerForAutoconfiguration(CheckoutResponseAugmenterInterface::class)->addTag('ucp_sdk.checkout_response_augmenter');
-        $container->registerForAutoconfiguration(PaymentMandateVerifierInterface::class)->addTag('ucp_sdk.payment_mandate_verifier');
-        $container->registerForAutoconfiguration(OrderWebhookEnricherInterface::class)->addTag('ucp_sdk.order_webhook_enricher');
-        $container->registerForAutoconfiguration(EmbeddedPageRendererInterface::class)->addTag('ucp_sdk.embedded_renderer');
-        $container->registerForAutoconfiguration(CatalogAdapterInterface::class)->addTag('ucp_sdk.adapter.catalog');
-        $container->registerForAutoconfiguration(CartAdapterInterface::class)->addTag('ucp_sdk.adapter.cart');
-        $container->registerForAutoconfiguration(CheckoutAdapterInterface::class)->addTag('ucp_sdk.adapter.checkout');
-        $container->registerForAutoconfiguration(OrderAdapterInterface::class)->addTag('ucp_sdk.adapter.order');
-        $container->registerForAutoconfiguration(DiscountAdapterInterface::class)->addTag('ucp_sdk.adapter.discount');
-        $container->registerForAutoconfiguration(IdentityLinkingAdapterInterface::class)->addTag('ucp_sdk.adapter.identity_linking');
-        $container->registerForAutoconfiguration(PaymentAdapterInterface::class)->addTag('ucp_sdk.adapter.payment');
+        $this->registerAutoconfiguration($container);
+        $this->registerConfigAndInfrastructure($container, $config);
+        $this->registerStorage($container, $config);
+        $this->registerProtocolAndKernel($container);
+        $this->registerWebhooks($container);
+        $this->registerControllersAndRouting($container, $config);
+        $this->registerCommands($container);
+    }
 
-        $transports = array_map(static fn (mixed $transport): Transport => Transport::from((string) $transport), $config['transports']);
-
-        // Long definitions are wired by parameter name, so an appended collaborator can't shift
-        // the binding of the others.
-        $container->setDefinition(UcpSdkConfiguration::class, new Definition(UcpSdkConfiguration::class, [
-            '$version' => $config['version'],
-            '$baseUri' => $config['base_uri'],
-            '$allowedProfileHosts' => $config['allowed_profile_hosts'],
-            '$signaturePolicy' => $config['signature_policy'],
-            '$allowedAgentDomains' => $config['allowed_agent_domains'],
-            '$idempotencyRequired' => $config['idempotency_required'],
-            '$idempotencyTtl' => $config['idempotency_ttl'],
-            '$maxRequestBodyBytes' => $config['max_request_body_bytes'],
-            '$platformProfileCacheTtl' => $config['platform_profile_cache_ttl'],
-            '$negotiationSessionTtl' => $config['negotiation_session_ttl'],
-            '$signatureMaxLifetimeSeconds' => $config['signature_max_lifetime_seconds'],
-            '$oauthAuthorizationCodeTtl' => $config['oauth']['authorization_code_ttl'],
-            '$supportedVersions' => $config['supported_versions'],
-            '$signingKeysAutoGenerate' => $config['signing_keys']['auto_generate'],
-            '$signingKeysDefaultKid' => $config['signing_keys']['default_kid'],
-            '$signingKeysAlgorithm' => $config['signing_keys']['algorithm'],
-            '$signingKeysRetireAfter' => $config['signing_keys']['retire_after'],
-            '$signingKeysRetiredKeyRetention' => $config['signing_keys']['retired_key_retention'],
-            '$idempotencyMaxStoredResponseBytes' => $config['idempotency']['max_stored_response_bytes'],
-            '$webhookTimeout' => $config['webhooks']['timeout'],
-            '$ap2Enabled' => $config['ap2']['enabled'],
-            '$storageDsn' => $config['storage']['dsn'],
-            '$transports' => $transports,
-            '$transportEndpoints' => $config['transport_endpoints'],
-            '$webhookMaxResponseBodyBytes' => $config['webhooks']['max_response_body_bytes'],
-            '$profileFetchingDevelopmentMode' => $config['profile_fetching_development_mode'],
-            '$enabledCapabilities' => $config['enabled_capabilities'],
-            '$responseSigningEnabled' => $config['response_signing']['enabled'],
-            '$profileCacheMaxAge' => $config['profile_cache_max_age'],
-            '$platformPolicy' => $config['platform_policy'],
-            '$allowedEmbeddedOrigins' => $config['allowed_embedded_origins'],
-        ]));
-
-        $container->setDefinition(RuntimeConfiguration::class, new Definition(RuntimeConfiguration::class, [
-            '$version' => $config['version'],
-            '$baseUri' => (string) ($config['base_uri'] ?? ''),
-            '$signaturePolicy' => SignaturePolicy::from($config['signature_policy']),
-            '$idempotencyRequired' => $config['idempotency_required'],
-            '$allowedProfileHosts' => $config['allowed_profile_hosts'],
-            '$allowedAgentDomains' => $config['allowed_agent_domains'],
-            '$supportedVersions' => $config['supported_versions'],
-            '$transports' => $transports,
-            '$enabledCapabilities' => $config['enabled_capabilities'],
-            '$tenantIdentifier' => null,
-            '$transportEndpoints' => $config['transport_endpoints'],
-            '$profileFetchingDevelopmentMode' => $config['profile_fetching_development_mode'],
-            '$platformPolicy' => PlatformPolicy::from($config['platform_policy']),
-            '$allowedEmbeddedOrigins' => $config['allowed_embedded_origins'],
-        ]));
-
-        $container->setDefinition(StaticRuntimeConfigurationResolver::class, new Definition(StaticRuntimeConfigurationResolver::class, [
-            new Reference(RuntimeConfiguration::class),
-        ]));
-        $container->setAlias(RuntimeConfigurationResolverInterface::class, new Alias(StaticRuntimeConfigurationResolver::class, true));
-
-        $container->setDefinition('ucp_sdk.http_client', (new Definition(HttpClient::class))
-            ->setFactory([HttpClient::class, 'create']));
-        $container->setDefinition(SymfonyHttpClient::class, new Definition(SymfonyHttpClient::class, [
-            new Reference('ucp_sdk.http_client'),
-        ]));
-        $container->setAlias(HttpClientInterface::class, new Alias(SymfonyHttpClient::class, true));
-        $container->setDefinition(SymfonyEventDispatcher::class, new Definition(SymfonyEventDispatcher::class, [
-            new Reference(SymfonyEventDispatcherInterface::class),
-        ]));
-        $container->setAlias(EventDispatcherInterface::class, new Alias(SymfonyEventDispatcher::class, true));
-
-        $container->setDefinition('ucp_sdk.connection', (new Definition(Connection::class))
-            ->setFactory([ConnectionFactory::class, 'create'])
-            ->setArguments([$config['storage']['dsn']]));
-
-        $container->setDefinition(StorageSchemaDefinition::class, new Definition(StorageSchemaDefinition::class));
-        $container->setDefinition(SchemaBootstrapper::class, (new Definition(SchemaBootstrapper::class, [
-            new Reference('ucp_sdk.connection'),
-            new Reference(StorageSchemaDefinition::class),
-        ]))->setPublic(true));
-
-        $container->setDefinition(DefaultPrivateKeyEncryptor::class, new Definition(DefaultPrivateKeyEncryptor::class, [
-            '%kernel.secret%',
-        ]));
-        $container->setAlias(SecretEncryptorInterface::class, new Alias(DefaultPrivateKeyEncryptor::class, true));
-
-        $container->setDefinition(DoctrineDbalSigningKeyRepository::class, new Definition(DoctrineDbalSigningKeyRepository::class, [
-            new Reference('ucp_sdk.connection'),
-            new Reference(SecretEncryptorInterface::class),
-        ]));
-        $container->setDefinition(DoctrineDbalIdempotencyRepository::class, new Definition(DoctrineDbalIdempotencyRepository::class, [
-            new Reference('ucp_sdk.connection'),
-            new Reference(SecretEncryptorInterface::class),
-            $config['idempotency_ttl'],
-            $config['idempotency']['max_stored_response_bytes'],
-        ]));
-        $container->setDefinition(DoctrineDbalOAuthStateRepository::class, new Definition(DoctrineDbalOAuthStateRepository::class, [
-            new Reference('ucp_sdk.connection'),
-            new Reference(SecretEncryptorInterface::class),
-            $config['oauth']['authorization_code_ttl'],
-        ]));
-        $container->setDefinition(DoctrineDbalPlatformProfileCacheRepository::class, new Definition(DoctrineDbalPlatformProfileCacheRepository::class, [
-            new Reference('ucp_sdk.connection'),
-            $config['platform_profile_cache_ttl'],
-            $config['platform_profile_cache_max_entries'],
-        ]));
-        $container->setDefinition(DoctrineDbalAgentKeyDirectoryCacheRepository::class, new Definition(DoctrineDbalAgentKeyDirectoryCacheRepository::class, [
-            new Reference('ucp_sdk.connection'),
-            $config['platform_profile_cache_ttl'],
-        ]));
-        $container->setDefinition(DoctrineDbalNegotiationSessionRepository::class, new Definition(DoctrineDbalNegotiationSessionRepository::class, [
-            new Reference('ucp_sdk.connection'),
-            $config['negotiation_session_ttl'],
-        ]));
-        $container->setDefinition(DoctrineDbalSignatureNonceRepository::class, new Definition(DoctrineDbalSignatureNonceRepository::class, [
-            new Reference('ucp_sdk.connection'),
-        ]));
-        $container->setDefinition(DoctrineDbalDiscoveryBudgetRepository::class, new Definition(DoctrineDbalDiscoveryBudgetRepository::class, [
-            new Reference('ucp_sdk.connection'),
-        ]));
-
-        $container->setAlias(ManagedSigningKeyRepositoryInterface::class, new Alias(DoctrineDbalSigningKeyRepository::class, true));
-        $container->setAlias(IdempotencyRepositoryInterface::class, new Alias(DoctrineDbalIdempotencyRepository::class, true));
-        $container->setAlias(OAuthStateRepositoryInterface::class, new Alias(DoctrineDbalOAuthStateRepository::class, true));
-        $container->setAlias(PlatformProfileCacheRepositoryInterface::class, new Alias(DoctrineDbalPlatformProfileCacheRepository::class, true));
-        $container->setAlias(AgentKeyDirectoryCacheRepositoryInterface::class, new Alias(DoctrineDbalAgentKeyDirectoryCacheRepository::class, true));
-        $container->setAlias(NegotiationSessionRepositoryInterface::class, new Alias(DoctrineDbalNegotiationSessionRepository::class, true));
-        $container->setAlias(SignatureNonceRepositoryInterface::class, new Alias(DoctrineDbalSignatureNonceRepository::class, true));
-        $container->setAlias(DiscoveryBudgetRepositoryInterface::class, new Alias(DoctrineDbalDiscoveryBudgetRepository::class, true));
-
-        $container->setDefinition(StorageCleanupService::class, new Definition(StorageCleanupService::class, [
-            '$oauthStateRepository' => new Reference(OAuthStateRepositoryInterface::class),
-            '$idempotencyRepository' => new Reference(IdempotencyRepositoryInterface::class),
-            '$negotiationSessionRepository' => new Reference(NegotiationSessionRepositoryInterface::class),
-            '$platformProfileCacheRepository' => new Reference(PlatformProfileCacheRepositoryInterface::class),
-            '$signatureNonceRepository' => new Reference(SignatureNonceRepositoryInterface::class),
-            '$managedSigningKeyRepository' => new Reference(ManagedSigningKeyRepositoryInterface::class),
-            '$discoveryBudgetRepository' => new Reference(DiscoveryBudgetRepositoryInterface::class),
-            '$discoveryRetentionSeconds' => max($config['discovery']['window_seconds'], $config['discovery']['backoff_max_seconds']),
-            '$signatureNonceRetentionSeconds' => $config['signature_max_lifetime_seconds'],
-            '$retiredKeyRetention' => $config['signing_keys']['retired_key_retention'],
-        ]));
-
-        $container->setDefinition(UrlSafetyValidator::class, new Definition(UrlSafetyValidator::class, [
-            $config['allowed_profile_hosts'],
-            null,
-            $config['profile_fetching_development_mode'],
-        ]));
-        $container->setDefinition(ContentDigestService::class, new Definition(ContentDigestService::class));
-        $container->setDefinition(DefaultJsonCanonicalization::class, new Definition(DefaultJsonCanonicalization::class));
-        $container->setAlias(DeterministicJsonInterface::class, new Alias(DefaultJsonCanonicalization::class, true));
-        $container->setDefinition(DefaultSigningKeyManager::class, new Definition(DefaultSigningKeyManager::class));
-        $container->setAlias(SigningKeyManagerInterface::class, new Alias(DefaultSigningKeyManager::class, true));
-        $container->setDefinition(RepositoryBackedSignatureReplayGuard::class, new Definition(RepositoryBackedSignatureReplayGuard::class, [
-            new Reference(SignatureNonceRepositoryInterface::class),
-        ]));
-        $container->setAlias(SignatureReplayGuardInterface::class, new Alias(RepositoryBackedSignatureReplayGuard::class, true));
-        $container->setDefinition(Rfc9421RequestSignatureService::class, new Definition(Rfc9421RequestSignatureService::class, [
-            new Reference(ContentDigestService::class),
-            new Reference(SignatureReplayGuardInterface::class),
-            $config['signature_max_lifetime_seconds'],
-        ]))
-            // Named rather than positional: the constructor's optional tail is where collaborators
-            // get added, and a positional list there is one insertion away from silently shifting.
-            ->setArgument('$agentKeyDirectoryFetcher', new Reference(AgentKeyDirectoryFetcherInterface::class));
-        $container->setAlias(RequestSignatureServiceInterface::class, new Alias(Rfc9421RequestSignatureService::class, true));
-        $container->setDefinition(UnsupportedMerchantAuthorizationService::class, new Definition(UnsupportedMerchantAuthorizationService::class));
-        $container->setAlias(MerchantAuthorizationServiceInterface::class, new Alias(UnsupportedMerchantAuthorizationService::class, true));
-        $container->setDefinition(HttpAgentProfileFetcher::class, new Definition(HttpAgentProfileFetcher::class, [
-            new Reference(HttpClientInterface::class),
-            new Reference(PlatformProfileCacheRepositoryInterface::class),
-            new Reference(UrlSafetyValidator::class),
-        ]))
-            // The platform's Cache-Control decides freshness; this is the ceiling it cannot
-            // exceed and the value used when it says nothing.
-            ->setArgument('$maxTtlSeconds', $config['platform_profile_cache_ttl'])
-            ->setArgument('$discoveryGuard', new Definition(DiscoveryGuard::class, [
-                '$repository' => new Reference(DiscoveryBudgetRepositoryInterface::class),
-                '$budget' => new Definition(DiscoveryBudget::class, [
-                    '$maxFetchesPerWindow' => $config['discovery']['max_fetches_per_window'],
-                    '$windowSeconds' => $config['discovery']['window_seconds'],
-                    '$backoffBaseSeconds' => $config['discovery']['backoff_base_seconds'],
-                    '$backoffMaxSeconds' => $config['discovery']['backoff_max_seconds'],
-                ]),
-                '$platformPolicy' => PlatformPolicy::from($config['platform_policy']),
-            ]));
-        $container->setAlias(AgentProfileFetcherInterface::class, new Alias(HttpAgentProfileFetcher::class, true));
-        $container->setDefinition(HttpAgentKeyDirectoryFetcher::class, new Definition(HttpAgentKeyDirectoryFetcher::class, [
-            new Reference(HttpClientInterface::class),
-            new Reference(AgentKeyDirectoryCacheRepositoryInterface::class),
-            new Reference(UrlSafetyValidator::class),
-        ]));
-        $container->setAlias(AgentKeyDirectoryFetcherInterface::class, new Alias(HttpAgentKeyDirectoryFetcher::class, true));
-
-        $container->setDefinition(CapabilityRegistry::class, new Definition(CapabilityRegistry::class, [
-            new TaggedIteratorArgument('ucp_sdk.capability'),
-        ]));
-        $container->setDefinition(PaymentHandlerRegistry::class, new Definition(PaymentHandlerRegistry::class, [
-            new TaggedIteratorArgument('ucp_sdk.payment_handler'),
-        ]));
-        $container->setAlias(CapabilityRegistryInterface::class, new Alias(CapabilityRegistry::class, true));
-        $container->setAlias(PaymentHandlerRegistryInterface::class, new Alias(PaymentHandlerRegistry::class, true));
-
-        $container->setDefinition(GeneratedSchemaValidator::class, new Definition(GeneratedSchemaValidator::class, [
-            SchemaDirectoryLocator::generated($config['version']),
-        ]));
-        $container->setAlias(SchemaValidatorInterface::class, new Alias(GeneratedSchemaValidator::class, true));
-        $container->setDefinition(DefaultProtocolValidator::class, new Definition(DefaultProtocolValidator::class, [
-            new Reference(SchemaValidatorInterface::class),
-        ]));
-        $container->setAlias(ProtocolValidatorInterface::class, new Alias(DefaultProtocolValidator::class, true));
-
-        $container->setDefinition(DefaultCapabilityNegotiator::class, new Definition(DefaultCapabilityNegotiator::class, [
-            new Reference(CapabilityRegistryInterface::class),
-            new Reference(PaymentHandlerRegistryInterface::class),
-        ]));
-        $container->setAlias(CapabilityNegotiatorInterface::class, new Alias(DefaultCapabilityNegotiator::class, true));
-
-        $container->setDefinition(DefaultHttpRequestContextFactory::class, new Definition(DefaultHttpRequestContextFactory::class, [
-            '$runtimeConfigurationResolver' => new Reference(RuntimeConfigurationResolverInterface::class),
-            '$agentProfileFetcher' => new Reference(AgentProfileFetcherInterface::class),
-            '$requestSignatureService' => new Reference(RequestSignatureServiceInterface::class),
-            '$capabilityNegotiator' => new Reference(CapabilityNegotiatorInterface::class),
-            '$negotiationSessionRepository' => new Reference(NegotiationSessionRepositoryInterface::class),
-            '$eventDispatcher' => new Reference(EventDispatcherInterface::class),
-            '$profileBuilder' => new Reference(ProfileBuilderInterface::class),
-            '$merchantAuthorizationService' => $config['ap2']['enabled'] ? new Reference(MerchantAuthorizationServiceInterface::class) : null,
-        ]));
-        $container->setAlias(HttpRequestContextFactoryInterface::class, new Alias(DefaultHttpRequestContextFactory::class, true));
-
-        $container->setDefinition(DefaultIdempotencyService::class, new Definition(DefaultIdempotencyService::class, [
-            new Reference(IdempotencyRepositoryInterface::class),
-        ]));
-        $container->setAlias(IdempotencyServiceInterface::class, new Alias(DefaultIdempotencyService::class, true));
-
-        $container->setDefinition(RepositoryProfileSigningKeyProvider::class, new Definition(RepositoryProfileSigningKeyProvider::class, [
-            '$repository' => new Reference(ManagedSigningKeyRepositoryInterface::class),
-            '$signingKeyManager' => new Reference(SigningKeyManagerInterface::class),
-            '$autoGenerate' => $config['signing_keys']['auto_generate'],
-            '$defaultKid' => $config['signing_keys']['default_kid'],
-            '$defaultAlgorithm' => $config['signing_keys']['algorithm'],
-            '$retireAfter' => $config['signing_keys']['retire_after'],
-        ]));
-        $container->getDefinition(RepositoryProfileSigningKeyProvider::class)->addTag('ucp_sdk.profile_signing_key_provider');
-
-        $container->setDefinition(DefaultProfileBuilder::class, new Definition(DefaultProfileBuilder::class, [
-            new Reference(CapabilityRegistryInterface::class),
-            new Reference(PaymentHandlerRegistryInterface::class),
-            new TaggedIteratorArgument('ucp_sdk.profile_contributor'),
-            new TaggedIteratorArgument('ucp_sdk.profile_signing_key_provider'),
-            new Reference(EventDispatcherInterface::class),
-        ]));
-        $container->setAlias(ProfileBuilderInterface::class, new Alias(DefaultProfileBuilder::class, true));
-
-        $container->setDefinition(DefaultOrderWebhookDispatcher::class, new Definition(DefaultOrderWebhookDispatcher::class, [
-            '$signingKeyRepository' => new Reference(ManagedSigningKeyRepositoryInterface::class),
-            '$requestSignatureService' => new Reference(RequestSignatureServiceInterface::class),
-            '$httpClient' => new Reference(HttpClientInterface::class),
-            '$enrichers' => new TaggedIteratorArgument('ucp_sdk.order_webhook_enricher'),
-            '$eventDispatcher' => new Reference(EventDispatcherInterface::class),
-            '$timeoutSeconds' => $config['webhooks']['timeout'],
-            '$urlSafetyValidator' => new Reference(UrlSafetyValidator::class),
-            '$maxResponseBodyBytes' => $config['webhooks']['max_response_body_bytes'],
-        ]));
-        $container->setAlias(OrderWebhookPublisherInterface::class, new Alias(DefaultOrderWebhookDispatcher::class, true));
-
-        $container->autowire(HttpPayloadMapper::class);
-        $container->autowire(UcpResponseFactory::class)
-            ->setArgument('$configuration', new Reference(UcpSdkConfiguration::class));
-        $container->autowire(ShoppingOperationExecutor::class)
-            ->setArgument('$requestValidators', new TaggedIteratorArgument('ucp_sdk.checkout_request_validator'))
-            ->setArgument('$responseAugmenters', new TaggedIteratorArgument('ucp_sdk.checkout_response_augmenter'))
-            ->setArgument('$mandateVerifiers', new TaggedIteratorArgument('ucp_sdk.payment_mandate_verifier'));
-
-        $container->autowire(ProfileController::class)->addTag('controller.service_arguments');
-        $container->autowire(CatalogController::class)
-            ->setArgument('$legacyProductGetRoute', $config['legacy_routes']['catalog_product_get'])
-            ->addTag('controller.service_arguments');
-        $container->autowire(CartController::class)->addTag('controller.service_arguments');
-        $container->autowire(CheckoutController::class)->addTag('controller.service_arguments');
-        $container->autowire(TokenizationController::class)->addTag('controller.service_arguments');
-        $container->autowire(OrderController::class)->addTag('controller.service_arguments');
-        $container->autowire(OAuthController::class)->addTag('controller.service_arguments');
-        $container->autowire(A2aController::class)->addTag('controller.service_arguments');
-        $container->autowire(EmbeddedController::class)
-            ->setArgument('$renderers', new TaggedIteratorArgument('ucp_sdk.embedded_renderer'))
-            ->addTag('controller.service_arguments');
-
-        $container->autowire(RequestContextListener::class)
-            ->addTag('kernel.event_listener', ['event' => 'kernel.request', 'method' => 'onKernelRequest']);
-        $container->autowire(IdempotencyResponseListener::class)
-            ->addTag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onKernelResponse']);
-        $container->autowire(Rfc9421ResponseSignatureService::class)
-            ->setArgument('$maxLifetimeSeconds', $config['signature_max_lifetime_seconds']);
-        $container->setAlias(ResponseSignatureServiceInterface::class, Rfc9421ResponseSignatureService::class);
-        $container->autowire(ResponseSignatureListener::class)
-            ->setArgument('$logger', new Reference('logger', ContainerInterface::NULL_ON_INVALID_REFERENCE))
-            // Negative priority so this runs after IdempotencyResponseListener: a replayed
-            // response has to be signed too, and it is produced by the idempotency layer.
-            ->addTag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onKernelResponse', 'priority' => -64]);
-        $container->autowire(ExceptionListener::class)
-            ->setArgument('$logger', new Reference('logger', ContainerInterface::NULL_ON_INVALID_REFERENCE))
-            ->addTag('kernel.event_listener', ['event' => 'kernel.exception', 'method' => 'onKernelException']);
-        // Only when signatures are in play. With the policy off, a business that signs
-        // nothing is not misconfigured, and warning about it would be noise.
-        if ($config['signature_policy'] !== 'off') {
-            $container->autowire(UnsignableProfileListener::class)
-                ->setArgument('$logger', new Reference('logger', ContainerInterface::NULL_ON_INVALID_REFERENCE))
-                ->addTag('kernel.event_listener', ['event' => ProfileBuiltEvent::class, 'method' => 'onProfileBuilt']);
-        }
-
-        $container->setDefinition(GenerateSigningKeyCommand::class, new Definition(GenerateSigningKeyCommand::class, [
-            new Reference(SigningKeyManagerInterface::class),
-            new Reference(ManagedSigningKeyRepositoryInterface::class),
-            $config['signing_keys']['default_kid'],
-            $config['signing_keys']['algorithm'],
-            $config['signing_keys']['retire_after'],
-        ]))->addTag('console.command');
-        $container->autowire(ListSigningKeysCommand::class)->addTag('console.command');
-        $container->autowire(ShowPublicSigningKeysCommand::class)->addTag('console.command');
-        $container->autowire(RetireSigningKeyCommand::class)->addTag('console.command');
-        $container->autowire(DeleteSigningKeyCommand::class)->addTag('console.command');
-        $container->autowire(StorageCleanupCommand::class)->addTag('console.command');
-        $container->autowire(PurgeSignatureNoncesCommand::class)->addTag('console.command');
-        $container->autowire(DevRequestCommand::class)->addTag('console.command');
+    private function registerAutoconfiguration(ContainerBuilder $container): void
+    {
+        $container->registerForAutoconfiguration(CapabilityModuleInterface::class)->addTag(RegisterCapabilityModulesPass::TAG_MODULE);
+        $container->registerForAutoconfiguration(CheckoutExtensionInterface::class)->addTag(RegisterCapabilityModulesPass::TAG_CHECKOUT_EXTENSION);
+        $container->registerForAutoconfiguration(ResponseSealerInterface::class)->addTag(RegisterCapabilityModulesPass::TAG_RESPONSE_SEALER);
+        $container->registerForAutoconfiguration(PipelineStageInterface::class)->addTag(self::TAG_STAGE);
+        $container->registerForAutoconfiguration(TransportBindingInterface::class)->addTag(self::TAG_BINDING);
+        $container->registerForAutoconfiguration(PaymentHandlerInterface::class)->addTag(self::TAG_PAYMENT_HANDLER);
+        $container->registerForAutoconfiguration(OrderWebhookEnricherInterface::class)->addTag(self::TAG_WEBHOOK_ENRICHER);
+        $container->registerForAutoconfiguration(EmbeddedPageRendererInterface::class)->addTag(self::TAG_EMBEDDED_RENDERER);
     }
 
     /**
-     * The version this release will actually serve, given what the operator configured.
-     *
-     * A configured version that is no longer servable is stale, not wrong: the deployment
-     * named a version this SDK did serve, and then took an upgrade that moved on. Refusing
-     * to build the container over it punished the upgrade rather than the configuration --
-     * `assets:install` exits 255 and a Shopware core upgrade stops, with the failure
-     * pointing at asset installation rather than at the one line to delete. Serving the
-     * version this release does serve is the outcome the operator wanted anyway, and a
-     * platform still speaking the old one is refused per request with `version_unsupported`,
-     * which is where that disagreement belongs.
-     *
-     * Unknown versions never reach here: Configuration rejects them at validation.
+     * @param array<string, mixed> $config
      */
-    private function resolveServedVersion(string $configured): string
+    private function registerConfigAndInfrastructure(ContainerBuilder $container, array $config): void
     {
-        if (UcpProtocolVersion::isSupported($configured)) {
-            return $configured;
+        $protocol = is_array($config['protocol'] ?? null) ? $config['protocol'] : [];
+        $deriveBaseUri = ! is_string($protocol['base_uri'] ?? null) || trim($protocol['base_uri']) === '';
+
+        $container->setDefinition(RuntimeConfig::class, (new Definition(RuntimeConfig::class, [$config]))->setFactory([RuntimeConfigFactory::class, 'create']));
+
+        $container->setDefinition(SystemClock::class, new Definition(SystemClock::class));
+        $container->setAlias(ClockInterface::class, SystemClock::class);
+
+        $container->setDefinition(PsrDiagnosticLogger::class, new Definition(PsrDiagnosticLogger::class, [new Reference(LoggerInterface::class, ContainerInterface::NULL_ON_INVALID_REFERENCE)]));
+        $container->setAlias(DiagnosticLoggerInterface::class, PsrDiagnosticLogger::class);
+
+        $container->setDefinition(SymfonyEventDispatcherBridge::class, new Definition(SymfonyEventDispatcherBridge::class, [new Reference(SymfonyEventDispatcherInterface::class, ContainerInterface::NULL_ON_INVALID_REFERENCE)]));
+        $container->setAlias(EventDispatcherInterface::class, SymfonyEventDispatcherBridge::class);
+
+        $container->setDefinition(SymfonyPublicRequestUriResolver::class, new Definition(SymfonyPublicRequestUriResolver::class, [new Reference(RuntimeConfig::class)]));
+        $container->setAlias(PublicRequestUriResolverInterface::class, SymfonyPublicRequestUriResolver::class);
+
+        $container->setDefinition(RawRequestUriExtractor::class, new Definition(RawRequestUriExtractor::class));
+        $container->setAlias(RequestUriExtractorInterface::class, RawRequestUriExtractor::class);
+        $container->setDefinition(SymfonyHttpBridge::class, new Definition(SymfonyHttpBridge::class, [new Reference(RequestUriExtractorInterface::class)]));
+
+        $container->setDefinition(StaticRuntimeConfigResolver::class, new Definition(StaticRuntimeConfigResolver::class, [new Reference(RuntimeConfig::class), new Reference(PublicRequestUriResolverInterface::class), $deriveBaseUri]));
+        $container->setAlias(RuntimeConfigResolverInterface::class, StaticRuntimeConfigResolver::class);
+
+        $container->setDefinition(DefaultSigningKeyManager::class, new Definition(DefaultSigningKeyManager::class, ['$clock' => new Reference(ClockInterface::class)]));
+        $container->setAlias(SigningKeyManagerInterface::class, DefaultSigningKeyManager::class);
+
+        $container->setDefinition(SdJwtMandateVerifier::class, new Definition(SdJwtMandateVerifier::class, [new Reference(ClockInterface::class)]));
+        // Refuses several instruments unless split_payments was negotiated; an application service
+        // with this id replaces it, for example to pass a SplitPaymentConfig.
+        $container->setDefinition(CheckoutSplitPaymentsExtension::class, (new Definition(CheckoutSplitPaymentsExtension::class))->addTag(RegisterCapabilityModulesPass::TAG_CHECKOUT_EXTENSION));
+
+        $container->setDefinition(OpisSchemaValidator::class, new Definition(OpisSchemaValidator::class));
+        $container->setAlias(SchemaValidatorInterface::class, OpisSchemaValidator::class);
+
+        $httpClientRef = new Reference(HttpClientInterface::class, ContainerInterface::NULL_ON_INVALID_REFERENCE);
+        $container->setDefinition(SymfonyDiscoveryHttpClient::class, new Definition(SymfonyDiscoveryHttpClient::class, [$httpClientRef]));
+        $container->setAlias(DiscoveryHttpClientInterface::class, SymfonyDiscoveryHttpClient::class);
+
+        $container->setDefinition(SymfonyWebhookTransport::class, new Definition(SymfonyWebhookTransport::class, [$httpClientRef]));
+        $container->setAlias(WebhookTransportInterface::class, SymfonyWebhookTransport::class);
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function registerStorage(ContainerBuilder $container, array $config): void
+    {
+        $storage = self::section($config, 'storage');
+        $connRef = $this->registerStorageConnection($container, $storage);
+
+        // No built-in fallback: a value published in this repository would decrypt every
+        // adopter's private signing keys. `%kernel.secret%` is per installation, and an empty one
+        // makes DefaultSecretEncryptor throw rather than encrypt with a guessable key.
+        $secret = self::stringValue($storage, 'encryption_secret', '');
+        if ($secret === '') {
+            $secret = '%kernel.secret%';
         }
 
-        trigger_deprecation(
-            'ucp-php-sdk/symfony-bundle',
-            '0.0.7',
-            'Configuring "ucp_sdk.version" with "%s" is deprecated: this release serves "%s" and will serve that instead. Remove the "version" key -- a release serves exactly one protocol version and defaults to it.',
-            $configured,
-            UcpProtocolVersion::current()->value,
-        );
+        $container->setDefinition(DefaultSecretEncryptor::class, new Definition(DefaultSecretEncryptor::class, [$secret]));
+        $container->setAlias(SecretEncryptorInterface::class, DefaultSecretEncryptor::class);
+        $container->setDefinition(SchemaBootstrapper::class, new Definition(SchemaBootstrapper::class, [$connRef]));
 
-        return UcpProtocolVersion::current()->value;
+        $this->registerRepositories($container, $connRef, $config);
+    }
+
+    /**
+     * @param array<string, mixed> $storage
+     */
+    private function registerStorageConnection(ContainerBuilder $container, array $storage): Reference
+    {
+        $connectionId = 'ucp_sdk.storage.connection';
+        $connectionService = self::stringValue($storage, 'connection_service', '');
+
+        if ($connectionService !== '') {
+            $container->setAlias($connectionId, $connectionService);
+        } else {
+            $dsn = self::stringValue($storage, 'dsn', 'sqlite:///:memory:');
+            $container->setDefinition($connectionId, (new Definition(Connection::class, [$dsn]))->setFactory([ConnectionFactory::class, 'create']));
+        }
+
+        return new Reference($connectionId);
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function registerRepositories(ContainerBuilder $container, Reference $connRef, array $config): void
+    {
+        $discovery = self::section($config, 'discovery');
+        $idempotency = self::section($config, 'idempotency');
+        $oauth = self::section($config, 'oauth');
+        $signingKeys = self::section($config, 'signing_keys');
+
+        $maxEntries = self::intValue($discovery, 'platform_profile_cache_max_entries', 1000);
+        $idemTtl = self::intValue($idempotency, 'ttl_seconds', 86400);
+        $oauthTtl = self::intValue($oauth, 'authorization_code_ttl_seconds', 600);
+        $retiredRetention = self::stringValue($signingKeys, 'retired_retention', 'P30D');
+
+        $container->setDefinition(DoctrineDbalSigningKeyRepository::class, new Definition(DoctrineDbalSigningKeyRepository::class, [$connRef, new Reference(SecretEncryptorInterface::class)]));
+        $container->setAlias(ManagedSigningKeyRepositoryInterface::class, DoctrineDbalSigningKeyRepository::class);
+
+        $container->setDefinition(DoctrineDbalSignatureNonceRepository::class, new Definition(DoctrineDbalSignatureNonceRepository::class, [$connRef, new Reference(ClockInterface::class)]));
+        $container->setAlias(SignatureNonceRepositoryInterface::class, DoctrineDbalSignatureNonceRepository::class);
+
+        $container->setDefinition(DoctrineDbalPlatformProfileCacheRepository::class, new Definition(DoctrineDbalPlatformProfileCacheRepository::class, [$connRef, $maxEntries]));
+        $container->setAlias(PlatformProfileCacheRepositoryInterface::class, DoctrineDbalPlatformProfileCacheRepository::class);
+
+        $container->setDefinition(DoctrineDbalAgentKeyDirectoryCacheRepository::class, new Definition(DoctrineDbalAgentKeyDirectoryCacheRepository::class, [$connRef, $maxEntries]));
+        $container->setAlias(AgentKeyDirectoryCacheRepositoryInterface::class, DoctrineDbalAgentKeyDirectoryCacheRepository::class);
+
+        $container->setDefinition(DoctrineDbalOAuthStateRepository::class, new Definition(DoctrineDbalOAuthStateRepository::class, [$connRef, new Reference(SecretEncryptorInterface::class), new Reference(ClockInterface::class), $oauthTtl]));
+        $container->setAlias(OAuthStateRepositoryInterface::class, DoctrineDbalOAuthStateRepository::class);
+
+        $container->setDefinition(DoctrineDbalIdempotencyRepository::class, new Definition(DoctrineDbalIdempotencyRepository::class, [$connRef, new Reference(SecretEncryptorInterface::class), new Reference(ClockInterface::class), $idemTtl]));
+        $container->setAlias(IdempotencyRepositoryInterface::class, DoctrineDbalIdempotencyRepository::class);
+
+        $container->setDefinition(DoctrineDbalDiscoveryBudgetRepository::class, new Definition(DoctrineDbalDiscoveryBudgetRepository::class, [$connRef]));
+        $container->setAlias(DiscoveryBudgetRepositoryInterface::class, DoctrineDbalDiscoveryBudgetRepository::class);
+
+        $container->setDefinition(StorageRepositories::class, new Definition(StorageRepositories::class, [
+            new Reference(OAuthStateRepositoryInterface::class),
+            new Reference(IdempotencyRepositoryInterface::class),
+            new Reference(PlatformProfileCacheRepositoryInterface::class),
+            new Reference(AgentKeyDirectoryCacheRepositoryInterface::class),
+            new Reference(SignatureNonceRepositoryInterface::class),
+            new Reference(ManagedSigningKeyRepositoryInterface::class),
+            new Reference(DiscoveryBudgetRepositoryInterface::class),
+        ]));
+        $container->setDefinition(StorageRetention::class, new Definition(StorageRetention::class, [3600, $retiredRetention]));
+        $container->setDefinition(StorageCleanupService::class, new Definition(StorageCleanupService::class, [new Reference(StorageRepositories::class), new Reference(ClockInterface::class), new Reference(StorageRetention::class)]));
+    }
+
+    /**
+     * @param array<string, mixed> $source
+     *
+     * @return array<string, mixed>
+     */
+    private static function section(array $source, string $key): array
+    {
+        /** @var array<string, mixed> $value */
+        $value = is_array($source[$key] ?? null) ? $source[$key] : [];
+
+        return $value;
+    }
+
+    /**
+     * @param array<string, mixed> $source
+     */
+    private static function stringValue(array $source, string $key, string $default): string
+    {
+        return is_string($source[$key] ?? null) ? $source[$key] : $default;
+    }
+
+    /**
+     * @param array<string, mixed> $source
+     */
+    private static function intValue(array $source, string $key, int $default): int
+    {
+        return is_int($source[$key] ?? null) ? $source[$key] : $default;
+    }
+
+    private function registerProtocolAndKernel(ContainerBuilder $container): void
+    {
+        $container->setDefinition(ProtocolPack20260825::class, new Definition(ProtocolPack20260825::class));
+        $container->setDefinition(ProtocolPack20260408::class, new Definition(ProtocolPack20260408::class));
+        $container->setDefinition(ProtocolPackRegistry::class, new Definition(ProtocolPackRegistry::class, [[
+            new Reference(ProtocolPack20260825::class),
+            new Reference(ProtocolPack20260408::class),
+        ]]));
+
+        $container->setDefinition(OperationRegistry::class, new Definition(OperationRegistry::class, [new TaggedIteratorArgument(RegisterCapabilityModulesPass::TAG_MODULE)]));
+        $container->setDefinition(ToolDescriptorGenerator::class, new Definition(ToolDescriptorGenerator::class));
+
+        $container->setDefinition(PaymentHandlerCatalog::class, new Definition(PaymentHandlerCatalog::class, [new TaggedIteratorArgument(self::TAG_PAYMENT_HANDLER)]));
+        $container->setAlias(PaymentHandlerSourceInterface::class, PaymentHandlerCatalog::class);
+
+        $container->setDefinition(ResponseEnvelopeAssembler::class, new Definition(ResponseEnvelopeAssembler::class, [
+            new Reference(PaymentHandlerSourceInterface::class),
+            new TaggedIteratorArgument(RegisterCapabilityModulesPass::TAG_RESPONSE_SEALER),
+        ]));
+        $container->setDefinition(RestErrorRenderer::class, new Definition(RestErrorRenderer::class));
+        $container->setDefinition(JsonRpcErrorRenderer::class, new Definition(JsonRpcErrorRenderer::class));
+        $container->setDefinition(UcpOperationBus::class, new Definition(UcpOperationBus::class, [
+            new Reference(OperationRegistry::class),
+            new Reference(SchemaValidatorInterface::class),
+            new Reference(ResponseEnvelopeAssembler::class),
+        ]));
+
+        $container->setDefinition('ucp_sdk.discovery.profile_documents', new Definition(DiscoveryDocumentFetcher::class, [
+            new Reference(DiscoveryHttpClientInterface::class),
+            new Reference(PlatformProfileCacheRepositoryInterface::class),
+            new Reference(DiscoveryBudgetRepositoryInterface::class),
+            new Reference(ClockInterface::class),
+        ]));
+        $container->setDefinition('ucp_sdk.discovery.key_documents', new Definition(DiscoveryDocumentFetcher::class, [
+            new Reference(DiscoveryHttpClientInterface::class),
+            new Reference(AgentKeyDirectoryCacheRepositoryInterface::class),
+            new Reference(DiscoveryBudgetRepositoryInterface::class),
+            new Reference(ClockInterface::class),
+        ]));
+
+        $container->setDefinition(DefaultAgentProfileFetcher::class, new Definition(DefaultAgentProfileFetcher::class, [
+            new Reference('ucp_sdk.discovery.profile_documents'),
+            new Reference(SchemaValidatorInterface::class),
+        ]));
+        $container->setAlias(AgentProfileFetcherInterface::class, DefaultAgentProfileFetcher::class);
+
+        $container->setDefinition(DefaultAgentKeyDirectoryFetcher::class, new Definition(DefaultAgentKeyDirectoryFetcher::class, [
+            new Reference('ucp_sdk.discovery.key_documents'),
+        ]));
+        $container->setAlias(AgentKeyDirectoryFetcherInterface::class, DefaultAgentKeyDirectoryFetcher::class);
+
+        $container->setDefinition(DefaultProfileBuilder::class, new Definition(DefaultProfileBuilder::class, [
+            new Reference(OperationRegistry::class),
+            new TaggedIteratorArgument(self::TAG_PAYMENT_HANDLER),
+        ]));
+        $container->setAlias(ProfileBuilderInterface::class, DefaultProfileBuilder::class);
+
+        $container->setDefinition(DefaultCapabilityNegotiator::class, new Definition(DefaultCapabilityNegotiator::class));
+        $container->setAlias(CapabilityNegotiatorInterface::class, DefaultCapabilityNegotiator::class);
+
+        $container->setDefinition(RestTransportBinding::class, (new Definition(RestTransportBinding::class, [new Reference(OperationRegistry::class)]))->addTag(self::TAG_BINDING));
+        $container->setDefinition(A2aTransportBinding::class, (new Definition(A2aTransportBinding::class, [new Reference(OperationRegistry::class)]))->addTag(self::TAG_BINDING));
+        $container->setDefinition(McpTransportBinding::class, (new Definition(McpTransportBinding::class, [new Reference(OperationRegistry::class)]))->addTag(self::TAG_BINDING));
+
+        $this->registerPipelineStages($container);
+
+        $container->setDefinition(UcpKernel::class, new Definition(UcpKernel::class, [
+            new TaggedIteratorArgument(self::TAG_STAGE),
+            new Reference(PublicRequestUriResolverInterface::class),
+            new Reference(RuntimeConfigResolverInterface::class),
+            new Reference(ResponseEnvelopeAssembler::class),
+            new Reference(RestErrorRenderer::class),
+            new Reference(JsonRpcErrorRenderer::class),
+            new Reference(DiagnosticLoggerInterface::class),
+        ]));
+    }
+
+    private function registerPipelineStages(ContainerBuilder $container): void
+    {
+        $container->setDefinition(TransportAvailabilityStage::class, (new Definition(TransportAvailabilityStage::class))->addTag(self::TAG_STAGE));
+        $container->setDefinition(BodySizeLimitStage::class, (new Definition(BodySizeLimitStage::class))->addTag(self::TAG_STAGE));
+        $container->setDefinition(JsonRpcEnvelopeStage::class, (new Definition(JsonRpcEnvelopeStage::class))->addTag(self::TAG_STAGE));
+        $container->setDefinition(ProtocolVersionStage::class, (new Definition(ProtocolVersionStage::class, [new Reference(ProtocolPackRegistry::class), new Reference(EventDispatcherInterface::class)]))->addTag(self::TAG_STAGE));
+        $container->setDefinition(PlatformVersionGuard::class, new Definition(PlatformVersionGuard::class, [new Reference(EventDispatcherInterface::class)]));
+        $container->setDefinition(AgentProfileStage::class, (new Definition(AgentProfileStage::class, [new Reference(AgentProfileFetcherInterface::class), new Reference(PlatformVersionGuard::class)]))->addTag(self::TAG_STAGE));
+        $container->setDefinition(SignatureVerificationStage::class, (new Definition(SignatureVerificationStage::class, [
+            new Reference(ClockInterface::class),
+            new Reference(DiagnosticLoggerInterface::class),
+            new Reference(SignatureNonceRepositoryInterface::class),
+            new Reference(AgentKeyDirectoryFetcherInterface::class),
+        ]))->addTag(self::TAG_STAGE));
+        $container->setDefinition(ResponseSigningStage::class, (new Definition(ResponseSigningStage::class, [
+            new Reference(ManagedSigningKeyRepositoryInterface::class),
+            new Reference(ClockInterface::class),
+        ]))->addTag(self::TAG_STAGE));
+        $container->setDefinition(OperationDispatchStage::class, (new Definition(OperationDispatchStage::class, [
+            new Reference(UcpOperationBus::class),
+            new TaggedIteratorArgument(self::TAG_BINDING),
+        ]))->addTag(self::TAG_STAGE));
+        $container->setDefinition(OperationResolutionStage::class, (new Definition(OperationResolutionStage::class, [new Reference(OperationDispatchStage::class)]))->addTag(self::TAG_STAGE));
+        $container->setDefinition(IdentityStage::class, (new Definition(IdentityStage::class, [
+            new Reference(OperationDispatchStage::class),
+            new Reference(OperationRegistry::class),
+            new Reference(IdentityLinkingModule::class, ContainerInterface::NULL_ON_INVALID_REFERENCE),
+            new Reference(IdentityLinkingTokenVerifierInterface::class, ContainerInterface::NULL_ON_INVALID_REFERENCE),
+        ]))->addTag(self::TAG_STAGE));
+        $container->setDefinition(IdempotencyStage::class, (new Definition(IdempotencyStage::class, [
+            new Reference(IdempotencyRepositoryInterface::class),
+            new Reference(OperationDispatchStage::class),
+            new Reference(OperationRegistry::class),
+        ]))->addTag(self::TAG_STAGE));
+        $container->setDefinition(CapabilityNegotiationStage::class, (new Definition(CapabilityNegotiationStage::class, [
+            new Reference(ProfileBuilderInterface::class),
+            new Reference(CapabilityNegotiatorInterface::class),
+            new Reference(OperationDispatchStage::class),
+            new Reference(OperationRegistry::class),
+        ]))->addTag(self::TAG_STAGE));
+    }
+
+    private function registerWebhooks(ContainerBuilder $container): void
+    {
+        $container->setDefinition(WebhookDeliverer::class, new Definition(WebhookDeliverer::class, [
+            new Reference(WebhookTransportInterface::class),
+            new Reference(ManagedSigningKeyRepositoryInterface::class),
+            new Reference(ClockInterface::class),
+        ]));
+        $container->setDefinition(DefaultOrderWebhookPublisher::class, new Definition(DefaultOrderWebhookPublisher::class, [
+            new Reference(ProtocolPackRegistry::class),
+            new Reference(SchemaValidatorInterface::class),
+            new Reference(WebhookDeliverer::class),
+            new Reference(EventDispatcherInterface::class),
+            new TaggedIteratorArgument(self::TAG_WEBHOOK_ENRICHER),
+        ]));
+        $container->setAlias(OrderWebhookPublisherInterface::class, DefaultOrderWebhookPublisher::class);
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function registerControllersAndRouting(ContainerBuilder $container, array $config): void
+    {
+        $card = is_array($config['agent_card'] ?? null) ? $config['agent_card'] : [];
+        $agentName = is_string($card['name'] ?? null) ? $card['name'] : 'Universal Commerce Protocol Merchant';
+        $agentDesc = is_string($card['description'] ?? null) ? $card['description'] : 'Commerce agent supporting UCP capabilities.';
+
+        $container->setDefinition(PublishedSigningKeysResolver::class, (new Definition(PublishedSigningKeysResolver::class, [
+            new Reference(ManagedSigningKeyRepositoryInterface::class),
+            new Reference(SigningKeyManagerInterface::class),
+        ]))->setPublic(true));
+
+        $container->setDefinition(A2aAgentCardBuilder::class, new Definition(A2aAgentCardBuilder::class, [
+            new Reference(ProtocolPackRegistry::class),
+            new Reference(ProfileBuilderInterface::class),
+            new Reference(OperationRegistry::class),
+            $agentName,
+            $agentDesc,
+        ]));
+
+        $container->setDefinition(DynamicVersionRouteLoader::class, (new Definition(DynamicVersionRouteLoader::class, [new Reference(ProtocolPackRegistry::class)]))->addTag('routing.loader'));
+
+        $container->setDefinition(DiscoveryController::class, (new Definition(DiscoveryController::class, [
+            new Reference(RuntimeConfigResolverInterface::class),
+            new Reference(ProtocolPackRegistry::class),
+            new Reference(ProfileBuilderInterface::class),
+            new Reference(PublishedSigningKeysResolver::class),
+            new Reference(RestErrorRenderer::class),
+            new Reference(SymfonyHttpBridge::class),
+        ]))->addTag('controller.service_arguments')->setPublic(true));
+
+        $container->setDefinition(RestFrontController::class, (new Definition(RestFrontController::class, [new Reference(UcpKernel::class), new Reference(SymfonyHttpBridge::class)]))->addTag('controller.service_arguments')->setPublic(true));
+
+        $container->setDefinition(A2aController::class, (new Definition(A2aController::class, [
+            new Reference(UcpKernel::class),
+            new Reference(RuntimeConfigResolverInterface::class),
+            new Reference(A2aAgentCardBuilder::class),
+            new Reference(RestErrorRenderer::class),
+            new Reference(SymfonyHttpBridge::class),
+        ]))->addTag('controller.service_arguments')->setPublic(true));
+
+        $container->setDefinition(EmbeddedController::class, (new Definition(EmbeddedController::class, [
+            new Reference(RuntimeConfigResolverInterface::class),
+            new Reference(PublicRequestUriResolverInterface::class),
+            new Reference(RestErrorRenderer::class),
+            new Reference(SymfonyHttpBridge::class),
+            new TaggedIteratorArgument(self::TAG_EMBEDDED_RENDERER),
+        ]))->addTag('controller.service_arguments')->setPublic(true));
+
+        $container->setDefinition(OAuthController::class, (new Definition(OAuthController::class, [
+            new Reference(RuntimeConfigResolverInterface::class),
+            new Reference(ProtocolPackRegistry::class),
+            new Reference(RestErrorRenderer::class),
+            new Reference(SymfonyHttpBridge::class),
+            new Reference(IdentityLinkingModule::class, ContainerInterface::NULL_ON_INVALID_REFERENCE),
+            new Reference(OAuthAuthorizationFlow::class, ContainerInterface::NULL_ON_INVALID_REFERENCE),
+        ]))->addTag('controller.service_arguments')->setPublic(true));
+
+        $container->setDefinition(PermalinkController::class, (new Definition(PermalinkController::class, [
+            new Reference(RuntimeConfigResolverInterface::class),
+            new Reference(ProtocolPackRegistry::class),
+            new Reference(RestErrorRenderer::class),
+            new Reference(SymfonyHttpBridge::class),
+            new Reference(PermalinkModule::class, ContainerInterface::NULL_ON_INVALID_REFERENCE),
+        ]))->addTag('controller.service_arguments')->setPublic(true));
+    }
+
+    private function registerCommands(ContainerBuilder $container): void
+    {
+        $container->setDefinition(SigningKeyGenerateCommand::class, (new Definition(SigningKeyGenerateCommand::class, [
+            new Reference(SigningKeyManagerInterface::class),
+            new Reference(ManagedSigningKeyRepositoryInterface::class),
+            new Reference(ClockInterface::class),
+        ]))->addTag('console.command'));
+
+        $container->setDefinition(SigningKeyListCommand::class, (new Definition(SigningKeyListCommand::class, [
+            new Reference(ManagedSigningKeyRepositoryInterface::class),
+            new Reference(SigningKeyManagerInterface::class),
+        ]))->addTag('console.command'));
+
+        $container->setDefinition(SigningKeyShowPublicCommand::class, (new Definition(SigningKeyShowPublicCommand::class, [
+            new Reference(ManagedSigningKeyRepositoryInterface::class),
+            new Reference(SigningKeyManagerInterface::class),
+        ]))->addTag('console.command'));
+
+        $container->setDefinition(SigningKeyRetireCommand::class, (new Definition(SigningKeyRetireCommand::class, [
+            new Reference(ManagedSigningKeyRepositoryInterface::class),
+            new Reference(RuntimeConfig::class),
+            new Reference(ClockInterface::class),
+        ]))->addTag('console.command'));
+
+        $container->setDefinition(SigningKeyDeleteCommand::class, (new Definition(SigningKeyDeleteCommand::class, [
+            new Reference(ManagedSigningKeyRepositoryInterface::class),
+        ]))->addTag('console.command'));
+
+        $container->setDefinition(StorageBootstrapCommand::class, (new Definition(StorageBootstrapCommand::class, [
+            new Reference(SchemaBootstrapper::class),
+        ]))->addTag('console.command'));
+
+        $container->setDefinition(StorageCleanupCommand::class, (new Definition(StorageCleanupCommand::class, [
+            new Reference(StorageCleanupService::class),
+        ]))->addTag('console.command'));
+
+        $container->setDefinition(DevRequestCommand::class, (new Definition(DevRequestCommand::class, [
+            new Reference(UcpKernel::class),
+            new Reference(RuntimeConfig::class),
+        ]))->addTag('console.command'));
+
+        $container->setDefinition(ProfileValidateCommand::class, (new Definition(ProfileValidateCommand::class, [
+            new Reference(RuntimeConfig::class),
+            new Reference(ProtocolPackRegistry::class),
+            new Reference(ProfileBuilderInterface::class),
+            new Reference(SchemaValidatorInterface::class),
+            new Reference(PublishedSigningKeysResolver::class),
+        ]))->addTag('console.command'));
     }
 }

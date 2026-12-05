@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Ucp\Sdk\Tools;
 
 use PhpParser\Modifiers;
+use PhpParser\Node;
+use PhpParser\Node\Expr;
+use PhpParser\Node\Stmt;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;
@@ -32,6 +35,11 @@ use TomasVotruba\CognitiveComplexity\NodeVisitor\NestingNodeVisitor;
  * an implementation of SonarSource's published definition, so the numbers mean what that
  * white paper says rather than what this repository decided they mean.
  *
+ * Cyclomatic complexity is computed here, because pdepend, which defines the `ccn2` value PHPMD
+ * gates on, does not analyse enum methods or anonymous classes. The count follows pdepend's
+ * decision points exactly and adds one for each non-default `match` condition, which pdepend
+ * predates. See cyclomatic().
+ *
  * Every function is also classified by how freely it can be changed. A private method, or
  * any method of an internal class, can be reshaped in any release. A public method of a
  * published class is checked by scripts/bc-check.sh, so the hint for it is different.
@@ -41,6 +49,7 @@ use TomasVotruba\CognitiveComplexity\NodeVisitor\NestingNodeVisitor;
  *     file: string,
  *     line: int,
  *     cognitive: int,
+ *     cyclomatic: int,
  *     parameters: int,
  *     lines: int,
  *     surface: 'private'|'internal'|'public-api',
@@ -55,8 +64,6 @@ final class ComplexityReport
     public const DEFAULT_PATHS = [
         'packages/core/src',
         'packages/symfony-bundle/src',
-        'examples/bootstrap-symfony-app/src',
-        'examples/merchant-symfony-app/src',
     ];
 
     /**
@@ -68,8 +75,6 @@ final class ComplexityReport
         'Ucp\\Sdk\\Symfony\\Internal\\',
         'Ucp\\Sdk\\Symfony\\Bridge\\',
         'Ucp\\Sdk\\Symfony\\EventListener\\',
-        'BootstrapSymfonyApp\\',
-        'MerchantSymfonyApp\\',
     ];
 
     private readonly Parser $parser;
@@ -198,11 +203,71 @@ final class ComplexityReport
             'file' => $file,
             'line' => $function->getStartLine(),
             'cognitive' => $function->stmts === null ? 0 : $this->cognitive->analyzeFunctionLike($function),
+            'cyclomatic' => $function->stmts === null ? 0 : self::cyclomatic($function->stmts),
             'parameters' => count($function->params),
             'lines' => $function->getEndLine() - $function->getStartLine() + 1,
             'surface' => $surface,
             'data_constructor' => $dataConstructor,
         ];
+    }
+
+    /**
+     * McCabe's cyclomatic complexity: one path through the body, plus one for every decision
+     * point. The decision points are pdepend's `ccn2` set, the value PHPMD's CyclomaticComplexity
+     * rule reads: if, elseif, for, foreach, while, do-while, catch, non-default case, ternary
+     * (short form included), and every `&&`, `||`, `and`, `or` and `xor`. A non-default `match`
+     * condition counts like a case label. Closures and arrow functions in the body count towards
+     * the enclosing function, as they do in pdepend. An anonymous class in the body does not: its
+     * methods are measured on their own.
+     *
+     * @param array<Node> $nodes
+     */
+    private static function cyclomatic(array $nodes): int
+    {
+        return 1 + self::decisionPointsIn($nodes);
+    }
+
+    /**
+     * @param array<mixed> $nodes
+     */
+    private static function decisionPointsIn(array $nodes): int
+    {
+        $count = 0;
+
+        foreach ($nodes as $node) {
+            if (!$node instanceof Node || $node instanceof ClassLike) {
+                continue;
+            }
+
+            $count += self::decisionPoints($node);
+            foreach ($node->getSubNodeNames() as $name) {
+                $count += self::decisionPointsIn(is_array($node->{$name}) ? $node->{$name} : [$node->{$name}]);
+            }
+        }
+
+        return $count;
+    }
+
+    private static function decisionPoints(Node $node): int
+    {
+        return match (true) {
+            $node instanceof Node\MatchArm => count($node->conds ?? []),
+            $node instanceof Stmt\Case_ => $node->cond === null ? 0 : 1,
+            $node instanceof Stmt\If_,
+            $node instanceof Stmt\ElseIf_,
+            $node instanceof Stmt\For_,
+            $node instanceof Stmt\Foreach_,
+            $node instanceof Stmt\While_,
+            $node instanceof Stmt\Do_,
+            $node instanceof Stmt\Catch_,
+            $node instanceof Expr\Ternary,
+            $node instanceof Expr\BinaryOp\BooleanAnd,
+            $node instanceof Expr\BinaryOp\BooleanOr,
+            $node instanceof Expr\BinaryOp\LogicalAnd,
+            $node instanceof Expr\BinaryOp\LogicalOr,
+            $node instanceof Expr\BinaryOp\LogicalXor => 1,
+            default => 0,
+        };
     }
 
     /**

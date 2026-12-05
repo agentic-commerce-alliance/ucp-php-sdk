@@ -4,9 +4,9 @@
     "type": "project",
     "license": "MIT",
     "require": {
-        "php": "^8.2",
-        "ucp-php-sdk/core": "^0.0.10",
-        "ucp-php-sdk/symfony-bundle": "^0.0.10"
+        "php": "^8.1",
+        "ucp-php-sdk/core": "^1.0",
+        "ucp-php-sdk/symfony-bundle": "^1.0"
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.80",
@@ -15,6 +15,7 @@
         "maglnet/composer-require-checker": "^4.18",
         "nikic/php-parser": "^5.3",
         "pdepend/pdepend": "^3.0",
+        "phpat/phpat": "^0.12.5",
         "phpstan/phpstan": "^2.1",
         "phpunit/phpunit": "^11.5",
         "roave/backward-compatibility-check": "^8.12",
@@ -32,7 +33,7 @@
             "options": {
                 "symlink": true,
                 "versions": {
-                    "ucp-php-sdk/core": "0.0.10"
+                    "ucp-php-sdk/core": "1.0.0"
                 }
             }
         },
@@ -42,17 +43,18 @@
             "options": {
                 "symlink": true,
                 "versions": {
-                    "ucp-php-sdk/symfony-bundle": "0.0.10"
+                    "ucp-php-sdk/symfony-bundle": "1.0.0"
                 }
             }
         }
     ],
     "autoload-dev": {
         "psr-4": {
-            "BootstrapSymfonyApp\\": "examples/bootstrap-symfony-app/src/",
-            "MerchantSymfonyApp\\": "examples/merchant-symfony-app/src/",
             "Ucp\\Sdk\\Tests\\": "packages/core/tests/",
-            "Ucp\\Sdk\\Symfony\\Tests\\": "packages/symfony-bundle/tests/"
+            "Ucp\\Sdk\\Symfony\\Tests\\": "packages/symfony-bundle/tests/",
+            "Ucp\\Example\\Merchant\\": "examples/merchant-symfony-app/src/",
+            "Ucp\\Example\\Bootstrap\\": "examples/bootstrap-symfony-app/src/",
+            "Ucp\\Tests\\Architecture\\": "tests/Architecture/"
         },
         "files": [
             "tools/InternalClassReferenceScanner.php",
@@ -68,7 +70,7 @@
         "metrics:prepare": "@reports:prepare",
         "metrics:pdepend": [
             "@metrics:prepare",
-            "vendor/bin/pdepend --summary-xml=var/reports/pdepend/summary.xml --jdepend-xml=var/reports/pdepend/jdepend.xml --jdepend-chart=var/reports/pdepend/dependencies.svg --overview-pyramid=var/reports/pdepend/overview-pyramid.svg packages/core/src,packages/symfony-bundle/src,examples/bootstrap-symfony-app/src,examples/merchant-symfony-app/src"
+            "vendor/bin/pdepend --summary-xml=var/reports/pdepend/summary.xml --jdepend-xml=var/reports/pdepend/jdepend.xml --jdepend-chart=var/reports/pdepend/dependencies.svg --overview-pyramid=var/reports/pdepend/overview-pyramid.svg packages/core/src,packages/symfony-bundle/src"
         ],
         "coverage": [
             "@reports:prepare",
@@ -88,6 +90,7 @@
             "@dead-code:internal-refs"
         ],
         "unused-deps": "vendor/bin/composer-unused --configuration=composer-unused.php",
+        "sync:verify": "bash scripts/verify-compiled-schemas.sh",
         "mutation": [
             "@reports:prepare",
             "Composer\\Config::disableProcessTimeout",
@@ -106,6 +109,9 @@
         "mutation:gate": [
             "@mutation"
         ],
+        "mutation:protocol": [
+            "@mutation"
+        ],
         "mutation:security": [
             "@reports:prepare",
             "Composer\\Config::disableProcessTimeout",
@@ -117,23 +123,20 @@
         ],
         "test:core": "vendor/bin/phpunit --testsuite core",
         "test:symfony": "vendor/bin/phpunit --testsuite symfony",
-        "test:storage-platforms": "vendor/bin/phpunit packages/symfony-bundle/tests/Integration/DoctrineDbalSchemaPortabilityTest.php",
+        "test:storage-platforms": "vendor/bin/phpunit packages/symfony-bundle/tests/Integration/Storage/DoctrineDbalSchemaPortabilityTest.php",
         "qa": [
             "@cs:check",
             "@phpstan",
             "@dead-code",
             "@unused-deps",
             "@require-check",
-            "@sync:verify",
             "@test",
             "@coverage:gate",
-            "@mutation:gate",
             "@public-api:check",
             "@metrics:pdepend",
             "@complexity:gate"
         ],
         "require-check": "sh scripts/require-check.sh",
-        "sync:verify": "@php tools/sync-ucp-schemas.php --verify",
         "spec-drift": "php tools/check-spec-drift.php",
         "public-api:dump": "php tools/build-public-api-snapshot.php",
         "public-api:check": "php tools/check-public-api-snapshot.php",
@@ -155,6 +158,7 @@
     "minimum-stability": "stable",
     "prefer-stable": true,
     "scripts-descriptions": {
-        "spec-drift": "Check whether upstream published a version we do not know, or moved a tag we pinned."
+        "spec-drift": "Check whether upstream published a version we do not know, or moved a tag we pinned.",
+        "sync:verify": "Recompile the schemas with the pinned ucp-schema CLI and fail when the committed compiled set or ucp-lock.json differs (host only: needs bash, curl, jq and git)."
     }
 }

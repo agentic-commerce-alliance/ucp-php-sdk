@@ -1,124 +1,449 @@
-class Ucp\Sdk\Adapter\AdapterBackedCartCapability
-  - __construct(Ucp\Sdk\Model\Profile\CapabilityDescriptor $descriptor, Ucp\Sdk\Adapter\CartAdapterInterface $adapter)
-  - cancelCart(string $id, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Cart\Cart
-  - createCart(Ucp\Sdk\Model\Cart\CartCreateRequest $request, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Cart\Cart
-  - describe(): Ucp\Sdk\Model\Profile\CapabilityDescriptor
-  - getCart(string $id, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Cart\Cart
-  - updateCart(Ucp\Sdk\Model\Cart\CartUpdateRequest $request, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Cart\Cart
-class Ucp\Sdk\Adapter\AdapterBackedCatalogCapability
-  - __construct(Ucp\Sdk\Model\Profile\CapabilityDescriptor $descriptor, Ucp\Sdk\Adapter\CatalogAdapterInterface $adapter)
-  - describe(): Ucp\Sdk\Model\Profile\CapabilityDescriptor
-  - getProduct(Ucp\Sdk\Model\Catalog\CatalogProductRequest $request, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Catalog\Product
-  - lookup(Ucp\Sdk\Model\Catalog\CatalogLookupRequest $request, Ucp\Sdk\Model\RequestContext $context): array
-  - search(Ucp\Sdk\Model\Catalog\CatalogSearchRequest $request, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Catalog\CatalogSearchResponse
-class Ucp\Sdk\Adapter\AdapterBackedCheckoutCapability
-  - __construct(Ucp\Sdk\Model\Profile\CapabilityDescriptor $descriptor, Ucp\Sdk\Adapter\CheckoutAdapterInterface $adapter)
-  - cancelCheckout(string $id, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Checkout\Checkout
-  - completeCheckout(string $id, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Checkout\Checkout
-  - completeCheckoutFromRequest(Ucp\Sdk\Model\Checkout\CheckoutCompleteRequest $request, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Checkout\Checkout
-  - createCheckout(Ucp\Sdk\Model\Checkout\CheckoutCreateRequest $request, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Checkout\Checkout
-  - describe(): Ucp\Sdk\Model\Profile\CapabilityDescriptor
-  - getCheckout(string $id, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Checkout\Checkout
-  - updateCheckout(Ucp\Sdk\Model\Checkout\CheckoutUpdateRequest $request, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Checkout\Checkout
-class Ucp\Sdk\Adapter\AdapterBackedDiscountCapability
-  - __construct(Ucp\Sdk\Model\Profile\CapabilityDescriptor $descriptor, Ucp\Sdk\Adapter\DiscountAdapterInterface $adapter)
-  - applyCartDiscount(string $cartId, Ucp\Sdk\Model\Checkout\DiscountCode $discount, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Cart\Cart
-  - describe(): Ucp\Sdk\Model\Profile\CapabilityDescriptor
-class Ucp\Sdk\Adapter\AdapterBackedIdentityLinkingCapability
-  - __construct(Ucp\Sdk\Model\Profile\CapabilityDescriptor $descriptor, Ucp\Sdk\Adapter\IdentityLinkingAdapterInterface $adapter)
-  - authorize(Ucp\Sdk\Model\Identity\OAuthAuthorizationRequest $request, Ucp\Sdk\Model\RequestContext $context): array
-  - describe(): Ucp\Sdk\Model\Profile\CapabilityDescriptor
-  - getMetadata(Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Identity\OAuthMetadata
-  - issueToken(Ucp\Sdk\Model\Identity\OAuthTokenRequest $request, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Identity\OAuthTokenResponse
-class Ucp\Sdk\Adapter\AdapterBackedOrderCapability
-  - __construct(Ucp\Sdk\Model\Profile\CapabilityDescriptor $descriptor, Ucp\Sdk\Adapter\OrderAdapterInterface $adapter)
-  - describe(): Ucp\Sdk\Model\Profile\CapabilityDescriptor
-  - getOrder(string $id, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Order\OrderView
-class Ucp\Sdk\Adapter\AdapterBackedTokenizationCapability
-  - __construct(Ucp\Sdk\Model\Profile\CapabilityDescriptor $descriptor, Ucp\Sdk\Adapter\PaymentAdapterInterface $adapter)
-  - describe(): Ucp\Sdk\Model\Profile\CapabilityDescriptor
-  - tokenize(Ucp\Sdk\Model\Checkout\PaymentInstrument $instrument, Ucp\Sdk\Model\RequestContext $context): array
-interface Ucp\Sdk\Adapter\CartAdapterInterface
-  - cancelCart(string $id, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Cart\Cart
-  - createCart(Ucp\Sdk\Model\Cart\CartCreateRequest $request, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Cart\Cart
-  - getCart(string $id, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Cart\Cart
-  - updateCart(Ucp\Sdk\Model\Cart\CartUpdateRequest $request, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Cart\Cart
-interface Ucp\Sdk\Adapter\CatalogAdapterInterface
-  - getProduct(Ucp\Sdk\Model\Catalog\CatalogProductRequest $request, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Catalog\Product
-  - lookup(Ucp\Sdk\Model\Catalog\CatalogLookupRequest $request, Ucp\Sdk\Model\RequestContext $context): array
-  - search(Ucp\Sdk\Model\Catalog\CatalogSearchRequest $request, Ucp\Sdk\Model\RequestContext $context): array
-interface Ucp\Sdk\Adapter\CheckoutAdapterInterface
-  - cancelCheckout(string $id, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Checkout\Checkout
-  - completeCheckout(string $id, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Checkout\Checkout
-  - createCheckout(Ucp\Sdk\Model\Checkout\CheckoutCreateRequest $request, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Checkout\Checkout
-  - getCheckout(string $id, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Checkout\Checkout
-  - updateCheckout(Ucp\Sdk\Model\Checkout\CheckoutUpdateRequest $request, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Checkout\Checkout
-interface Ucp\Sdk\Adapter\DiscountAdapterInterface
-  - applyCartDiscount(string $cartId, Ucp\Sdk\Model\Checkout\DiscountCode $discount, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Cart\Cart
-interface Ucp\Sdk\Adapter\IdentityLinkingAdapterInterface
-  - authorize(Ucp\Sdk\Model\Identity\OAuthAuthorizationRequest $request, Ucp\Sdk\Model\RequestContext $context): array
-  - getMetadata(Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Identity\OAuthMetadata
-  - issueToken(Ucp\Sdk\Model\Identity\OAuthTokenRequest $request, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Identity\OAuthTokenResponse
-interface Ucp\Sdk\Adapter\OrderAdapterInterface
-  - getOrder(string $id, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Order\OrderView
-interface Ucp\Sdk\Adapter\PaymentAdapterInterface
-  - prepareInstrument(Ucp\Sdk\Model\Checkout\PaymentInstrument $instrument, Ucp\Sdk\Model\RequestContext $context): array
-  - supportsTokenization(): bool
-  - tokenize(Ucp\Sdk\Model\Checkout\PaymentInstrument $instrument, Ucp\Sdk\Model\RequestContext $context): ?array
-interface Ucp\Sdk\Adapter\PaymentAwareCheckoutAdapterInterface
-  - completeCheckoutFromRequest(Ucp\Sdk\Model\Checkout\CheckoutCompleteRequest $request, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Checkout\Checkout
-interface Ucp\Sdk\Contract\CapabilityInterface
-  - describe(): Ucp\Sdk\Model\Profile\CapabilityDescriptor
-interface Ucp\Sdk\Contract\CartCapabilityInterface
-  - cancelCart(string $id, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Cart\Cart
-  - createCart(Ucp\Sdk\Model\Cart\CartCreateRequest $request, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Cart\Cart
-  - getCart(string $id, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Cart\Cart
-  - updateCart(Ucp\Sdk\Model\Cart\CartUpdateRequest $request, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Cart\Cart
-interface Ucp\Sdk\Contract\CatalogCapabilityInterface
-  - getProduct(Ucp\Sdk\Model\Catalog\CatalogProductRequest $request, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Catalog\Product
-  - lookup(Ucp\Sdk\Model\Catalog\CatalogLookupRequest $request, Ucp\Sdk\Model\RequestContext $context): array
-  - search(Ucp\Sdk\Model\Catalog\CatalogSearchRequest $request, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Catalog\CatalogSearchResponse
-interface Ucp\Sdk\Contract\CheckoutCapabilityInterface
-  - cancelCheckout(string $id, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Checkout\Checkout
-  - completeCheckout(string $id, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Checkout\Checkout
-  - createCheckout(Ucp\Sdk\Model\Checkout\CheckoutCreateRequest $request, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Checkout\Checkout
-  - getCheckout(string $id, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Checkout\Checkout
-  - updateCheckout(Ucp\Sdk\Model\Checkout\CheckoutUpdateRequest $request, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Checkout\Checkout
-interface Ucp\Sdk\Contract\CheckoutRequestValidatorInterface
-  - validate(Ucp\Sdk\Model\Checkout\CheckoutCreateRequest $request, Ucp\Sdk\Model\RequestContext $context): void
-interface Ucp\Sdk\Contract\CheckoutResponseAugmenterInterface
-  - augment(Ucp\Sdk\Model\Checkout\Checkout $checkout, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Checkout\Checkout
-interface Ucp\Sdk\Contract\DiscountCapabilityInterface
-  - applyCartDiscount(string $cartId, Ucp\Sdk\Model\Checkout\DiscountCode $discount, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Cart\Cart
-interface Ucp\Sdk\Contract\IdentityLinkingCapabilityInterface
-  - authorize(Ucp\Sdk\Model\Identity\OAuthAuthorizationRequest $request, Ucp\Sdk\Model\RequestContext $context): array
-  - getMetadata(Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Identity\OAuthMetadata
-  - issueToken(Ucp\Sdk\Model\Identity\OAuthTokenRequest $request, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Identity\OAuthTokenResponse
-interface Ucp\Sdk\Contract\OrderCapabilityInterface
-  - getOrder(string $id, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Order\OrderView
-interface Ucp\Sdk\Contract\OrderWebhookEnricherInterface
-  - enrich(Ucp\Sdk\Model\Webhook\OrderWebhookPayload $payload, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Webhook\OrderWebhookPayload
-interface Ucp\Sdk\Contract\PaymentAwareCheckoutCapabilityInterface
-  - completeCheckoutFromRequest(Ucp\Sdk\Model\Checkout\CheckoutCompleteRequest $request, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Checkout\Checkout
-interface Ucp\Sdk\Contract\PaymentHandlerInterface
-  - describe(Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Profile\PaymentHandlerDescriptor
-  - id(): string
-  - prepareInstrument(Ucp\Sdk\Model\Checkout\PaymentInstrument $instrument, Ucp\Sdk\Model\RequestContext $context): array
-  - supportsTokenization(): bool
-  - tokenize(Ucp\Sdk\Model\Checkout\PaymentInstrument $instrument, Ucp\Sdk\Model\RequestContext $context): ?array
-interface Ucp\Sdk\Contract\PaymentMandateVerifierInterface
-  - verify(Ucp\Sdk\Model\Checkout\PaymentInstrument $instrument, Ucp\Sdk\Model\RequestContext $context): void
-interface Ucp\Sdk\Contract\ProfileContributorInterface
-  - contribute(Ucp\Sdk\Model\Profile\PlatformProfile $profile, Ucp\Sdk\Model\Profile\ProfileBuildInput $input): Ucp\Sdk\Model\Profile\PlatformProfile
-interface Ucp\Sdk\Contract\ProfileSigningKeyProviderInterface
-  - provide(Ucp\Sdk\Model\Profile\ProfileBuildInput $input): array
-interface Ucp\Sdk\Contract\TokenizationCapabilityInterface
-  - tokenize(Ucp\Sdk\Model\Checkout\PaymentInstrument $instrument, Ucp\Sdk\Model\RequestContext $context): array
-enum Ucp\Sdk\Enum\AdjustmentStatus
+class Ucp\Sdk\Config\DiscoveryBudget
+  - __construct(int $maxFetchesPerWindow = 60, int $windowSeconds = 60, int $backoffBaseSeconds = 30, int $backoffMaxSeconds = 3600)
+class Ucp\Sdk\Config\DiscoveryConfig
+  - __construct(int $profileCacheMaxAge = 300, int $platformProfileCacheTtl = 600, int $platformProfileCacheMaxEntries = 1000, Ucp\Sdk\Config\DiscoveryBudget $budget = \Ucp\Sdk\Config\DiscoveryBudget::__set_state(array(
+   'maxFetchesPerWindow' => 60,
+   'windowSeconds' => 60,
+   'backoffBaseSeconds' => 30,
+   'backoffMaxSeconds' => 3600,
+)), bool $developmentMode = false)
+class Ucp\Sdk\Config\IdempotencyConfig
+  - __construct(bool $required = false, int $ttlSeconds = 86400, int $maxStoredResponseBytes = 262144)
+  - withMaxStoredResponseBytes(int $maxStoredResponseBytes): self
+  - withRequired(bool $required): self
+  - withTtlSeconds(int $ttlSeconds): self
+class Ucp\Sdk\Config\OAuthConfig
+  - __construct(int $authorizationCodeTtlSeconds = 600, ?string $issuer = null)
+class Ucp\Sdk\Config\ProtocolConfig
+  - __construct(string $baseUri, Ucp\Sdk\Enum\UcpProtocolVersion $primaryVersion = Ucp\Sdk\Enum\UcpProtocolVersion::V20260825, ?array $enabledVersions = null, array $enabledCapabilities = [], array $externalSupportedVersions = [], bool $fulfillmentOnCatalog = false)
+  - serves(Ucp\Sdk\Enum\UcpProtocolVersion $version): bool
+  - withBaseUri(string $baseUri): self
+  - withEnabledCapabilities(array $enabledCapabilities): self
+  - withEnabledVersions(array $enabledVersions): self
+  - withExternalSupportedVersions(array $externalSupportedVersions): self
+  - withFulfillmentOnCatalog(bool $fulfillmentOnCatalog): self
+  - withPrimaryVersion(Ucp\Sdk\Enum\UcpProtocolVersion $primaryVersion, ?array $enabledVersions = null): self
+class Ucp\Sdk\Config\RuntimeConfig
+  - __construct(Ucp\Sdk\Config\ProtocolConfig $protocol, Ucp\Sdk\Config\SecurityConfig $security, Ucp\Sdk\Config\TransportConfig $transport, Ucp\Sdk\Config\DiscoveryConfig $discovery = \Ucp\Sdk\Config\DiscoveryConfig::__set_state(array(
+   'profileCacheMaxAge' => 300,
+   'platformProfileCacheTtl' => 600,
+   'platformProfileCacheMaxEntries' => 1000,
+   'budget' => 
+  \Ucp\Sdk\Config\DiscoveryBudget::__set_state(array(
+     'maxFetchesPerWindow' => 60,
+     'windowSeconds' => 60,
+     'backoffBaseSeconds' => 30,
+     'backoffMaxSeconds' => 3600,
+  )),
+   'developmentMode' => false,
+)), Ucp\Sdk\Config\IdempotencyConfig $idempotency = \Ucp\Sdk\Config\IdempotencyConfig::__set_state(array(
+   'required' => false,
+   'ttlSeconds' => 86400,
+   'maxStoredResponseBytes' => 262144,
+)), Ucp\Sdk\Config\WebhookConfig $webhooks = \Ucp\Sdk\Config\WebhookConfig::__set_state(array(
+   'timeoutSeconds' => 10,
+   'maxResponseBodyBytes' => 262144,
+   'maxRetries' => 3,
+)), Ucp\Sdk\Config\SigningKeyConfig $signingKeys = \Ucp\Sdk\Config\SigningKeyConfig::__set_state(array(
+   'defaultKid' => 'default',
+   'algorithm' => 
+  \Ucp\Sdk\Enum\SignatureAlgorithm::Es256,
+   'retireAfter' => 'P30D',
+   'retiredRetention' => 'P30D',
+)), Ucp\Sdk\Config\OAuthConfig $oauth = \Ucp\Sdk\Config\OAuthConfig::__set_state(array(
+   'authorizationCodeTtlSeconds' => 600,
+   'issuer' => NULL,
+)), ?string $tenantId = null)
+  - static builder(string $baseUri): Ucp\Sdk\Config\RuntimeConfigBuilder
+  - toBuilder(): Ucp\Sdk\Config\RuntimeConfigBuilder
+class Ucp\Sdk\Config\RuntimeConfigBuilder
+  - build(): Ucp\Sdk\Config\RuntimeConfig
+  - static create(string $baseUri): self
+  - static from(Ucp\Sdk\Config\RuntimeConfig $config): self
+  - withDiscovery(Ucp\Sdk\Config\DiscoveryConfig $discovery): self
+  - withIdempotency(Ucp\Sdk\Config\IdempotencyConfig $idempotency): self
+  - withOAuth(Ucp\Sdk\Config\OAuthConfig $oauth): self
+  - withProtocol(Ucp\Sdk\Config\ProtocolConfig $protocol): self
+  - withSecurity(Ucp\Sdk\Config\SecurityConfig $security): self
+  - withSigningKeys(Ucp\Sdk\Config\SigningKeyConfig $signingKeys): self
+  - withTenantId(?string $tenantId): self
+  - withTransport(Ucp\Sdk\Config\TransportConfig $transport): self
+  - withWebhooks(Ucp\Sdk\Config\WebhookConfig $webhooks): self
+class Ucp\Sdk\Config\SecurityConfig
+  - __construct(Ucp\Sdk\Enum\SignaturePolicy $signaturePolicy = Ucp\Sdk\Enum\SignaturePolicy::Log, bool $responseSigningEnabled = false, int $signatureMaxLifetimeSeconds = 300, Ucp\Sdk\Enum\PlatformPolicy $platformPolicy = Ucp\Sdk\Enum\PlatformPolicy::Listed, array $allowedProfileHosts = [], array $allowedAgentDomains = [], int $maxRequestBodyBytes = 262144, bool $ap2Enabled = false)
+  - withAllowedAgentDomains(array $allowedAgentDomains): self
+  - withAllowedProfileHosts(array $allowedProfileHosts): self
+  - withAp2Enabled(bool $ap2Enabled): self
+  - withMaxRequestBodyBytes(int $maxRequestBodyBytes): self
+  - withPlatformPolicy(Ucp\Sdk\Enum\PlatformPolicy $platformPolicy): self
+  - withResponseSigningEnabled(bool $responseSigningEnabled): self
+  - withSignatureMaxLifetimeSeconds(int $signatureMaxLifetimeSeconds): self
+  - withSignaturePolicy(Ucp\Sdk\Enum\SignaturePolicy $signaturePolicy): self
+class Ucp\Sdk\Config\SigningKeyConfig
+  - __construct(string $defaultKid = 'default', Ucp\Sdk\Enum\SignatureAlgorithm $algorithm = Ucp\Sdk\Enum\SignatureAlgorithm::Es256, string $retireAfter = 'P30D', string $retiredRetention = 'P30D')
+class Ucp\Sdk\Config\TransportConfig
+  - __construct(array $enabled = [], array $endpoints = [], array $allowedEmbeddedOrigins = [], array $versionEndpoints = [], array $embeddedFrameAncestors = [])
+  - endpointFor(Ucp\Sdk\Enum\Transport $transport, Ucp\Sdk\Enum\UcpProtocolVersion $version): ?string
+  - isEnabled(Ucp\Sdk\Enum\Transport $transport): bool
+  - withAllowedEmbeddedOrigins(array $allowedEmbeddedOrigins): self
+  - withEmbeddedFrameAncestors(array $embeddedFrameAncestors): self
+  - withEnabled(array $enabled, ?array $endpoints = null): self
+  - withEndpoints(array $endpoints): self
+  - withVersionEndpoints(array $versionEndpoints): self
+class Ucp\Sdk\Config\WebhookConfig
+  - __construct(int $timeoutSeconds = 10, int $maxResponseBodyBytes = 262144, int $maxRetries = 3)
+class Ucp\Sdk\Domain\Capability\BuyerIdentity
+  - __construct(string $subject, string $clientId, array $scopes)
+  - hasScope(string $scope): bool
+class Ucp\Sdk\Domain\Capability\EarningBreakdown
+  - __construct(string $id, int $amount, string $description, ?string $benefitId = null)
+class Ucp\Sdk\Domain\Capability\EarningForecast
+  - __construct(int $amount, array $breakdown = [])
+class Ucp\Sdk\Domain\Capability\GeoPoint
+  - __construct(float $latitude, float $longitude)
+class Ucp\Sdk\Domain\Capability\Location
+  - __construct(string $id, string $name, array $address = [], ?Ucp\Sdk\Domain\Capability\GeoPoint $geo = null, array $amenities = [], array $hours = [], array $exceptionHours = [], ?string $timezone = null, array $extensions = [])
+class Ucp\Sdk\Domain\Capability\LocationDistance
+  - __construct(Ucp\Sdk\Domain\Capability\GeoPoint $center, float $maxMeters)
+class Ucp\Sdk\Domain\Capability\LocationLookupRequest
+  - __construct(array $ids, array $context = [], array $signals = [], ?Ucp\Sdk\Domain\Capability\LocationDistance $distance = null, ?array $serves = null, array $filters = [])
+class Ucp\Sdk\Domain\Capability\LocationLookupResult
+  - __construct(array $matches, array $messages = [])
+class Ucp\Sdk\Domain\Capability\LocationMatch
+  - __construct(Ucp\Sdk\Domain\Capability\Location $location, array $inputs)
+class Ucp\Sdk\Domain\Capability\LocationPage
+  - __construct(bool $hasNextPage, ?string $cursor = null, ?int $totalCount = null)
+class Ucp\Sdk\Domain\Capability\LocationSearchRequest
+  - __construct(?string $query = null, array $context = [], array $signals = [], ?Ucp\Sdk\Domain\Capability\LocationDistance $distance = null, ?array $serves = null, array $filters = [], ?string $cursor = null, ?int $limit = null)
+class Ucp\Sdk\Domain\Capability\LocationSearchResult
+  - __construct(array $locations, ?Ucp\Sdk\Domain\Capability\LocationPage $pagination = null, array $messages = [])
+class Ucp\Sdk\Domain\Capability\LoyaltyEnrichmentRequest
+  - __construct(string $operation, array $claims, array $response)
+class Ucp\Sdk\Domain\Capability\LoyaltyMembership
+  - __construct(string $id, string $name, bool $provisional, ?string $displayId = null, array $tiers = [], array $rewards = [])
+class Ucp\Sdk\Domain\Capability\MembershipReward
+  - __construct(Ucp\Sdk\Domain\Capability\RewardCurrency $currency, ?Ucp\Sdk\Domain\Capability\EarningForecast $earningForecast = null)
+class Ucp\Sdk\Domain\Capability\MembershipTier
+  - __construct(string $id, string $name, array $benefits = [])
+class Ucp\Sdk\Domain\Capability\MembershipTierBenefit
+  - __construct(string $id, string $description)
+class Ucp\Sdk\Domain\Capability\OAuthAuthorizationDecision
+  - static denied(string $error = 'access_denied', ?string $description = null): self
+  - static granted(string $subject, ?string $scope = null): self
+  - static interactionRequired(string $uri): self
+  - isGranted(): bool
+  - requiresInteraction(): bool
+class Ucp\Sdk\Domain\Capability\OAuthAuthorizationRequest
+  - __construct(string $clientId, string $redirectUri, string $scope = '', ?string $state = null)
+class Ucp\Sdk\Domain\Capability\OAuthClientCredentials
+  - __construct(Ucp\Sdk\Enum\OAuthClientAuthMethod $method, ?string $clientId, ?string $clientSecret = null, ?string $clientAssertion = null)
+class Ucp\Sdk\Domain\Capability\OAuthGrant
+  - __construct(string $subject, string $clientId, string $scope = '')
+class Ucp\Sdk\Domain\Capability\OAuthRefreshRequest
+  - __construct(string $refreshToken, string $clientId, ?string $scope = null)
+class Ucp\Sdk\Domain\Capability\OAuthRevocationRequest
+  - __construct(string $token, string $clientId, ?string $tokenTypeHint = null)
+class Ucp\Sdk\Domain\Capability\OAuthServerMetadata
+  - __construct(string $issuer, string $authorizationEndpoint, string $tokenEndpoint, array $scopesSupported = [], array $responseTypesSupported = [], array $grantTypesSupported = [], array $tokenEndpointAuthMethodsSupported = [], bool $authorizationResponseIssParameterSupported = true, ?string $revocationEndpoint = null)
+  - toWire(): array
+class Ucp\Sdk\Domain\Capability\OAuthTokenResponse
+  - __construct(string $accessToken, int $expiresIn, ?string $refreshToken = null, ?string $scope = null, string $tokenType = 'Bearer')
+  - toWire(): array
+class Ucp\Sdk\Domain\Capability\PermalinkIntent
+  - __construct(array $items = [], array $fields = [], ?string $continueTo = null)
+class Ucp\Sdk\Domain\Capability\PermalinkItem
+  - __construct(string $id, int $quantity)
+class Ucp\Sdk\Domain\Capability\PermalinkRedirect
+  - __construct(string $location)
+  - headers(): array
+class Ucp\Sdk\Domain\Capability\ProtectedResourceMetadata
+  - __construct(string $resource, array $authorizationServers, array $scopesSupported = [])
+  - toWire(): array
+class Ucp\Sdk\Domain\Capability\RewardCurrency
+  - __construct(string $name, string $code, int $decimalPlaces = 0)
+class Ucp\Sdk\Domain\Cart\AppliedDiscount
+  - __construct(string $title, int $amount, ?string $code = null, bool $automatic = false, ?string $method = null, ?int $priority = null, bool $provisional = false, ?string $eligibility = null, array $allocations = [])
+class Ucp\Sdk\Domain\Cart\Cart
+  - __construct(string $id, array $lineItems, string $currency, array $totals, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Common\Attribution $attribution = null, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?Ucp\Sdk\Domain\Cart\Discounts $discounts = null, ?Ucp\Sdk\Domain\Common\Actions $actions = null, array $messages = [], array $links = [], array $policies = [], ?string $continueUrl = null, ?DateTimeImmutable $expiresAt = null)
+  - withDiscounts(Ucp\Sdk\Domain\Cart\Discounts $discounts): self
+class Ucp\Sdk\Domain\Cart\CartCreateCommand
+  - __construct(array $lineItems, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Common\Attribution $attribution = null, ?array $discountCodes = null)
+class Ucp\Sdk\Domain\Cart\CartReference
+  - __construct(string $id)
+class Ucp\Sdk\Domain\Cart\CartUpdateCommand
+  - __construct(?string $bodyId, array $lineItems, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Common\Attribution $attribution = null, ?array $discountCodes = null)
+class Ucp\Sdk\Domain\Cart\DiscountAllocation
+  - __construct(string $path, int $amount)
+class Ucp\Sdk\Domain\Cart\Discounts
+  - __construct(array $codes = [], array $applied = [])
+class Ucp\Sdk\Domain\Catalog\Availability
+  - __construct(?bool $available = null, ?string $status = null)
+class Ucp\Sdk\Domain\Catalog\Barcode
+  - __construct(string $type, string $value)
+class Ucp\Sdk\Domain\Catalog\CatalogLookupQuery
+  - __construct(array $ids, ?Ucp\Sdk\Domain\Catalog\SearchFilters $filters = null, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Common\Attribution $attribution = null)
+class Ucp\Sdk\Domain\Catalog\CatalogLookupResult
+  - __construct(array $products, array $messages = [], array $policies = [], ?Ucp\Sdk\Domain\Common\Actions $actions = null)
+class Ucp\Sdk\Domain\Catalog\CatalogSearchQuery
+  - __construct(?string $query = null, ?Ucp\Sdk\Domain\Catalog\SearchFilters $filters = null, ?Ucp\Sdk\Domain\Catalog\PaginationRequest $pagination = null, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Common\Attribution $attribution = null)
+class Ucp\Sdk\Domain\Catalog\CatalogSearchResult
+  - __construct(array $products, ?Ucp\Sdk\Domain\Catalog\PaginationResponse $pagination = null, array $messages = [], array $policies = [], ?Ucp\Sdk\Domain\Common\Actions $actions = null)
+class Ucp\Sdk\Domain\Catalog\Category
+  - __construct(string $value, ?string $taxonomy = null)
+class Ucp\Sdk\Domain\Catalog\DetailOptionValue
+  - __construct(Ucp\Sdk\Domain\Catalog\OptionValue $value, ?bool $available = null, ?bool $exists = null)
+class Ucp\Sdk\Domain\Catalog\DetailProductOption
+  - __construct(string $name, array $values)
+class Ucp\Sdk\Domain\Catalog\InputCorrelation
+  - __construct(string $id, ?string $match = null)
+class Ucp\Sdk\Domain\Catalog\OptionValue
+  - __construct(string $label, ?string $id = null)
+class Ucp\Sdk\Domain\Catalog\PaginationRequest
+  - __construct(?string $cursor = null, ?int $limit = null)
+class Ucp\Sdk\Domain\Catalog\PaginationResponse
+  - __construct(bool $hasNextPage, ?string $cursor = null, ?int $totalCount = null)
+class Ucp\Sdk\Domain\Catalog\PriceFilter
+  - __construct(?int $min = null, ?int $max = null)
+class Ucp\Sdk\Domain\Catalog\PriceRange
+  - __construct(Ucp\Sdk\Domain\Common\Money $min, Ucp\Sdk\Domain\Common\Money $max)
+  - static fromPrices(array $prices): self
+class Ucp\Sdk\Domain\Catalog\Product
+  - __construct(string $id, string $title, Ucp\Sdk\Domain\Common\Description $description, array $variants, ?string $handle = null, ?string $url = null, array $categories = [], array $media = [], array $options = [], ?Ucp\Sdk\Domain\Catalog\Rating $rating = null, array $tags = [], array $metadata = [])
+  - withVariants(array $variants): self
+class Ucp\Sdk\Domain\Catalog\ProductDetail
+  - __construct(Ucp\Sdk\Domain\Catalog\Product $product, array $selected = [], array $options = [], array $messages = [], array $policies = [], ?Ucp\Sdk\Domain\Common\Actions $actions = null)
+class Ucp\Sdk\Domain\Catalog\ProductOption
+  - __construct(string $name, array $values)
+class Ucp\Sdk\Domain\Catalog\ProductQuery
+  - __construct(string $id, array $selected = [], array $preferences = [], ?Ucp\Sdk\Domain\Catalog\SearchFilters $filters = null, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Common\Attribution $attribution = null)
+class Ucp\Sdk\Domain\Catalog\ProductVariant
+  - __construct(string $id, string $title, Ucp\Sdk\Domain\Common\Description $description, Ucp\Sdk\Domain\Common\Money $price, ?string $sku = null, array $barcodes = [], ?string $handle = null, ?string $url = null, array $categories = [], ?Ucp\Sdk\Domain\Common\Money $listPrice = null, ?Ucp\Sdk\Domain\Common\QuantityUnit $quantityUnit = null, ?Ucp\Sdk\Domain\Common\UnitPrice $unitPrice = null, ?Ucp\Sdk\Domain\Catalog\Availability $availability = null, array $options = [], array $media = [], ?Ucp\Sdk\Domain\Catalog\Rating $rating = null, array $tags = [], array $metadata = [], ?Ucp\Sdk\Domain\Catalog\Seller $seller = null, array $inputs = [])
+  - withInputs(array $inputs): self
+class Ucp\Sdk\Domain\Catalog\Rating
+  - __construct(int|float $value, int|float $scaleMax, int|float $scaleMin = 1, ?int $count = null)
+class Ucp\Sdk\Domain\Catalog\SearchFilters
+  - __construct(array $categories = [], ?Ucp\Sdk\Domain\Catalog\PriceFilter $price = null, array $extensions = [])
+class Ucp\Sdk\Domain\Catalog\SelectedOption
+  - __construct(string $name, string $label, ?string $id = null)
+class Ucp\Sdk\Domain\Catalog\Seller
+  - __construct(?string $name = null, array $links = [])
+class Ucp\Sdk\Domain\Checkout\Ap2Data
+  - __construct(?string $merchantAuthorization = null, ?string $checkoutMandate = null)
+class Ucp\Sdk\Domain\Checkout\Checkout
+  - __construct(string $id, Ucp\Sdk\Domain\Checkout\CheckoutStatus $status, string $currency, array $lineItems, array $totals, array $links, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Common\Actions $actions = null, array $messages = [], array $policies = [], ?string $expiresAt = null, ?string $continueUrl = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, ?array $order = null, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, array $extensions = [], ?Ucp\Sdk\Domain\Cart\Discounts $discounts = null)
+class Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand
+  - __construct(string $id, Ucp\Sdk\Domain\Checkout\Payment $payment, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $signals = null, ?array $attribution = null, array $extensions = [])
+  - withId(string $id): self
+class Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand
+  - __construct(array $lineItems = [], ?string $cartId = null, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, array $extensions = [], ?array $discountCodes = null)
+enum Ucp\Sdk\Domain\Checkout\CheckoutStatus
   - static cases(): array
   - static from(string|int $value): static
   - static tryFrom(string|int $value): ?static
-enum Ucp\Sdk\Enum\CheckoutStatus
+class Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand
+  - __construct(string $id, array $lineItems, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, array $extensions = [], ?array $discountCodes = null)
+  - withId(string $id): self
+class Ucp\Sdk\Domain\Checkout\DetokenizeCommand
+  - __construct(string $token, Ucp\Sdk\Domain\Checkout\TokenBinding $binding, ?string $accessToken = null)
+class Ucp\Sdk\Domain\Checkout\InstrumentGroup
+  - __construct(array $types, ?int $min = null, ?int $max = null)
+  - admits(string $type): bool
+class Ucp\Sdk\Domain\Checkout\Payment
+  - __construct(array $instruments = [], array $terms = [], ?string $selectedTermId = null)
+class Ucp\Sdk\Domain\Checkout\PaymentHandlerDescriptor
+  - __construct(string $name, string $id, string $version, ?string $spec = null, ?string $schema = null, array $config = [], array $availableInstruments = [])
+  - toWire(): array
+class Ucp\Sdk\Domain\Checkout\PaymentInstrument
+  - __construct(string $id, string $handlerId, string $type, ?array $credential = null, ?Ucp\Sdk\Domain\Checkout\PaymentInstrumentDisplay $display = null, ?Ucp\Sdk\Domain\Common\Address $billingAddress = null, ?bool $selected = null, ?int $amount = null, ?string $network = null, array $extra = [])
+class Ucp\Sdk\Domain\Checkout\PaymentInstrumentDisplay
+  - __construct(?string $brand = null, ?string $lastDigits = null, ?int $expiryMonth = null, ?int $expiryYear = null, ?string $cardArt = null, array $extra = [])
+  - isEmpty(): bool
+class Ucp\Sdk\Domain\Checkout\PaymentOutcome
+  - __construct(Ucp\Sdk\Domain\Checkout\PaymentOutcomeStatus $status, Ucp\Sdk\Domain\Common\Actions $actions = \Ucp\Sdk\Domain\Common\Actions::__set_state(array(
+   'byKey' => 
+  array (
+  ),
+)), ?string $reference = null)
+enum Ucp\Sdk\Domain\Checkout\PaymentOutcomeStatus
+  - static cases(): array
+  - static from(string|int $value): static
+  - static tryFrom(string|int $value): ?static
+class Ucp\Sdk\Domain\Checkout\PaymentSchedule
+  - __construct(string $id, string $type, Ucp\Sdk\Domain\Common\Description $description, int $amount, ?string $dueAt = null)
+class Ucp\Sdk\Domain\Checkout\PaymentTerm
+  - __construct(string $id, string $title, array $schedules, ?Ucp\Sdk\Domain\Common\Description $description = null)
+class Ucp\Sdk\Domain\Checkout\SplitPaymentConfig
+  - __construct(array $allowedCombinations)
+  - allows(array $instruments): bool
+class Ucp\Sdk\Domain\Checkout\TokenBinding
+  - __construct(string $type, string $id)
+  - isCheckout(): bool
+class Ucp\Sdk\Domain\Checkout\TokenizeCommand
+  - __construct(array $credential, Ucp\Sdk\Domain\Checkout\TokenBinding $binding, ?string $accessToken = null)
+class Ucp\Sdk\Domain\Common\ActionInstance
+  - __construct(string $id, array $config = [])
+class Ucp\Sdk\Domain\Common\Actions
+  - __construct(array $byKey = [])
+  - static deviceDataCollection(string $id, string $paymentInstrumentId, string $url): self
+  - isEmpty(): bool
+  - static threeDsChallenge(string $id, string $paymentInstrumentId, string $url): self
+class Ucp\Sdk\Domain\Common\Address
+  - __construct(?string $streetAddress = null, ?string $extendedAddress = null, ?string $addressLocality = null, ?string $addressRegion = null, ?string $addressCountry = null, ?string $postalCode = null, ?string $firstName = null, ?string $lastName = null, ?string $phoneNumber = null)
+class Ucp\Sdk\Domain\Common\Attribution
+  - __construct(array $values = [])
+class Ucp\Sdk\Domain\Common\Buyer
+  - __construct(?string $firstName = null, ?string $lastName = null, ?string $email = null, ?string $phoneNumber = null, array $extensions = [], ?Ucp\Sdk\Domain\Common\BuyerConsent $consent = null)
+class Ucp\Sdk\Domain\Common\BuyerConsent
+  - __construct(array $purposes = [])
+class Ucp\Sdk\Domain\Common\ConsentPurpose
+  - __construct(string $key, bool $granted, ?string $source = null, ?string $description = null, array $links = [], array $segments = [])
+class Ucp\Sdk\Domain\Common\Context
+  - __construct(?string $addressCountry = null, ?string $addressRegion = null, ?string $postalCode = null, ?string $location = null, ?string $intent = null, ?string $language = null, ?string $currency = null, array $eligibility = [], array $payment = [], array $extensions = [])
+class Ucp\Sdk\Domain\Common\Description
+  - __construct(?string $plain = null, ?string $html = null, ?string $markdown = null)
+  - static plain(string $text): self
+class Ucp\Sdk\Domain\Common\Item
+  - __construct(string $id, ?string $title = null, ?int $price = null, ?Ucp\Sdk\Domain\Common\QuantityUnit $quantityUnit = null, ?Ucp\Sdk\Domain\Common\UnitPrice $unitPrice = null, ?string $imageUrl = null)
+class Ucp\Sdk\Domain\Common\JsonObject
+  - __construct(array $members = [])
+  - static empty(): self
+  - isEmpty(): bool
+  - jsonSerialize(): stdClass
+  - toArray(): array
+class Ucp\Sdk\Domain\Common\LineItem
+  - __construct(?string $id, Ucp\Sdk\Domain\Common\Item $item, int $quantity, array $totals = [], ?string $parentId = null)
+class Ucp\Sdk\Domain\Common\Link
+  - __construct(string $type, string $url, ?string $title = null)
+class Ucp\Sdk\Domain\Common\Measure
+  - __construct(Ucp\Sdk\Domain\Common\Unit $unit, int $value)
+class Ucp\Sdk\Domain\Common\Media
+  - __construct(string $type, string $url, ?string $altText = null, ?string $name = null, ?int $width = null, ?int $height = null, ?int $duration = null, ?Ucp\Sdk\Domain\Common\MediaPreview $preview = null, array $sources = [])
+class Ucp\Sdk\Domain\Common\MediaPreview
+  - __construct(string $url, ?int $width = null, ?int $height = null)
+class Ucp\Sdk\Domain\Common\MediaSource
+  - __construct(string $url, ?string $mimeType = null, ?string $format = null, ?int $width = null, ?int $height = null, ?int $filesize = null)
+class Ucp\Sdk\Domain\Common\Message
+  - __construct(Ucp\Sdk\Domain\Common\MessageType $type, string $content, ?string $code = null, ?string $path = null, string $contentType = 'plain', ?Ucp\Sdk\Error\MessageSeverity $severity = null, ?string $presentation = null, ?string $imageUrl = null, ?string $url = null)
+  - static fieldRequired(string $path, string $content): self
+enum Ucp\Sdk\Domain\Common\MessageType
+  - static cases(): array
+  - static from(string|int $value): static
+  - static tryFrom(string|int $value): ?static
+class Ucp\Sdk\Domain\Common\MinorUnits
+  - static exponent(string $currency): int
+  - static fromMajorUnits(float $amount, string $currency): int
+class Ucp\Sdk\Domain\Common\Money
+  - __construct(int $amount, string $currency)
+  - static fromMajorUnits(float $amount, string $currency): self
+class Ucp\Sdk\Domain\Common\PaymentContext
+  - __construct(string $handler, array $types = [])
+class Ucp\Sdk\Domain\Common\Policy
+  - __construct(string $type, Ucp\Sdk\Domain\Common\Description $description, array $appliesTo = [], ?string $url = null, array $extensions = [])
+class Ucp\Sdk\Domain\Common\QuantityUnit
+  - __construct(Ucp\Sdk\Domain\Common\Unit $unit, int $increment = 1)
+class Ucp\Sdk\Domain\Common\Signals
+  - __construct(array $values = [])
+  - buyerIp(): ?string
+  - userAgent(): ?string
+class Ucp\Sdk\Domain\Common\Total
+  - __construct(string $type, int $amount, ?string $displayText = null, array $lines = [])
+class Ucp\Sdk\Domain\Common\TotalLine
+  - __construct(string $displayText, int $amount)
+class Ucp\Sdk\Domain\Common\Unit
+  - __construct(string $code, string $displayText, int $scale = 0)
+class Ucp\Sdk\Domain\Common\UnitPrice
+  - __construct(Ucp\Sdk\Domain\Common\Money $price, Ucp\Sdk\Domain\Common\Measure $measure, Ucp\Sdk\Domain\Common\Measure $reference)
+class Ucp\Sdk\Domain\Http\HttpRequest
+  - __construct(string $method, string $absoluteUri, array $headers = [], array $query = [], string $body = '')
+class Ucp\Sdk\Domain\Http\HttpResponse
+  - __construct(int $statusCode, array $headers = [], string $body = '')
+class Ucp\Sdk\Domain\Http\TransportRequest
+  - __construct(Ucp\Sdk\Enum\Transport $transport, Ucp\Sdk\Domain\Http\HttpRequest $request, ?Ucp\Sdk\Enum\UcpProtocolVersion $routeVersion = null)
+class Ucp\Sdk\Domain\Http\TransportResponse
+  - __construct(Ucp\Sdk\Enum\Transport $transport, Ucp\Sdk\Domain\Http\HttpResponse $response)
+class Ucp\Sdk\Domain\Negotiation\NegotiatedCapability
+  - __construct(string $name, string $version, Ucp\Sdk\Domain\Profile\ProfileEntity $business)
+class Ucp\Sdk\Domain\Negotiation\NegotiationResult
+  - __construct(string $protocolVersion, array $capabilities = [], array $paymentHandlers = [])
+  - has(string $capability): bool
+  - isEmpty(): bool
+  - responseCapabilities(?string $root = null): array
+class Ucp\Sdk\Domain\Negotiation\VersionConstraint
+  - __construct(string $min, ?string $max = null)
+  - accepts(string $version): bool
+class Ucp\Sdk\Domain\Negotiation\VersionRequirements
+  - __construct(?Ucp\Sdk\Domain\Negotiation\VersionConstraint $protocol = null, array $capabilities = [])
+class Ucp\Sdk\Domain\Order\Order
+  - __construct(string $id, string $checkoutId, string $permalinkUrl, string $currency, array $lineItems, array $totals, array $expectations = [], array $events = [], array $adjustments = [], ?string $label = null, array $policies = [], array $messages = [], ?Ucp\Sdk\Domain\Common\JsonObject $attribution = null)
+class Ucp\Sdk\Domain\Order\OrderAdjustment
+  - __construct(string $id, string $type, string $occurredAt, Ucp\Sdk\Enum\OrderAdjustmentStatus $status, array $lineItems = [], array $totals = [])
+class Ucp\Sdk\Domain\Order\OrderExpectation
+  - __construct(string $id, array $lineItems, string $methodType, Ucp\Sdk\Domain\Common\JsonObject $destination, ?string $fulfillableOn = null)
+class Ucp\Sdk\Domain\Order\OrderFulfillmentEvent
+  - __construct(string $id, string $occurredAt, string $type, array $lineItems, ?string $trackingNumber = null, ?string $trackingUrl = null, ?string $carrier = null)
+class Ucp\Sdk\Domain\Order\OrderLineItem
+  - __construct(string $id, Ucp\Sdk\Domain\Common\Item $item, Ucp\Sdk\Domain\Order\OrderQuantity $quantity, array $totals = [], ?string $parentId = null)
+  - status(): Ucp\Sdk\Enum\OrderLineStatus
+class Ucp\Sdk\Domain\Order\OrderLineQuantity
+  - __construct(string $lineItemId, int $quantity)
+class Ucp\Sdk\Domain\Order\OrderQuantity
+  - __construct(?int $original, int $total, int $fulfilled)
+  - status(): Ucp\Sdk\Enum\OrderLineStatus
+class Ucp\Sdk\Domain\Profile\BusinessProfile
+  - __construct(string $version, array $services = [], array $capabilities = [], array $paymentHandlers = [], array $supportedVersions = [], Ucp\Sdk\Domain\Security\AgentKeyDirectory $keys = \Ucp\Sdk\Domain\Security\AgentKeyDirectory::__set_state(array(
+   'uri' => '',
+   'keys' => 
+  array (
+  ),
+   'unsupportedKeyIds' => 
+  array (
+  ),
+)))
+class Ucp\Sdk\Domain\Profile\PlatformProfile
+  - __construct(string $uri, string $version, array $services = [], array $capabilities = [], array $paymentHandlers = [], Ucp\Sdk\Domain\Security\AgentKeyDirectory $keys = \Ucp\Sdk\Domain\Security\AgentKeyDirectory::__set_state(array(
+   'uri' => '',
+   'keys' => 
+  array (
+  ),
+   'unsupportedKeyIds' => 
+  array (
+  ),
+)))
+  - scopeHash(): string
+class Ucp\Sdk\Domain\Profile\ProfileEntity
+  - __construct(string $name, string $version, ?string $id = null, ?string $spec = null, ?string $schema = null, ?Ucp\Sdk\Domain\Common\JsonObject $config = null, array $extends = [], array $members = [])
+  - member(string $name): mixed
+  - toArray(): array
+class Ucp\Sdk\Domain\Security\AgentKeyDirectory
+  - __construct(string $uri, array $keys = [], array $unsupportedKeyIds = [])
+  - static fromArray(string $uri, array $payload): self
+  - toArray(): array
+class Ucp\Sdk\Domain\Security\ManagedSigningKey
+  - __construct(string $kid, Ucp\Sdk\Enum\SignatureAlgorithm $algorithm, string $publicKeyPem, string $privateKeyPem, string $status = 'active', ?DateTimeImmutable $createdAt = null, ?DateTimeImmutable $retireAt = null)
+class Ucp\Sdk\Domain\Security\MandateVerificationResult
+  - __construct(bool $verified, array $claims = [], ?string $issuerKid = null, ?string $failureCode = null, ?string $failureReason = null)
+  - static failed(string $code, string $reason): self
+class Ucp\Sdk\Domain\Security\PublicSigningKey
+  - __construct(string $kid, Ucp\Sdk\Enum\SignatureAlgorithm $algorithm, string $publicKeyPem, string $thumbprint, string $use = 'sig', ?array $keyOps = null, array $jwk = [])
+  - canVerify(): bool
+  - static fromJwk(array $entry): self
+  - toJwk(): array
+  - static tryFromJwk(array $entry): ?self
+class Ucp\Sdk\Domain\Security\SignatureVerificationResult
+  - __construct(bool $verified, ?string $kid = null, ?Ucp\Sdk\Enum\SignatureAlgorithm $algorithm = null, ?string $label = null, ?string $tag = null, ?string $keyUri = null, ?int $created = null, ?int $expires = null, ?string $nonce = null, bool $contentDigestVerified = false, bool $replayChecked = false, ?string $failureCode = null, ?string $failureReason = null)
+class Ucp\Sdk\Domain\Webhook\WebhookDispatchResult
+  - __construct(string $webhookId, string $endpoint, bool $delivered, int $attempts, ?int $statusCode = null, string $failure = '')
+enum Ucp\Sdk\Enum\OAuthClientAuthMethod
+  - static cases(): array
+  - static from(string|int $value): static
+  - static tryFrom(string|int $value): ?static
+enum Ucp\Sdk\Enum\OAuthRevocationOutcome
+  - static cases(): array
+enum Ucp\Sdk\Enum\OrderAdjustmentStatus
+  - static cases(): array
+  - static from(string|int $value): static
+  - static tryFrom(string|int $value): ?static
+enum Ucp\Sdk\Enum\OrderLineStatus
   - static cases(): array
   - static from(string|int $value): static
   - static tryFrom(string|int $value): ?static
@@ -153,10 +478,8 @@ enum Ucp\Sdk\Enum\UcpProtocolVersion
   - static cases(): array
   - static current(): self
   - static from(string|int $value): static
-  - static isKnown(string $version): bool
-  - static isSupported(string $version): bool
   - static knownVersions(): array
-  - static supportedVersions(): array
+  - static servableVersions(): array
   - static tryFrom(string|int $value): ?static
 enum Ucp\Sdk\Enum\UcpResponseStatus
   - static cases(): array
@@ -166,378 +489,229 @@ enum Ucp\Sdk\Enum\VersionNegotiationOutcome
   - static cases(): array
   - static from(string|int $value): static
   - static tryFrom(string|int $value): ?static
-class Ucp\Sdk\Event\CheckoutRequestReceivedEvent
-  - __construct(Ucp\Sdk\Model\Checkout\CheckoutCreateRequest $request, Ucp\Sdk\Model\RequestContext $context)
-  - getContext(): Ucp\Sdk\Model\RequestContext
-  - getRequest(): Ucp\Sdk\Model\Checkout\CheckoutCreateRequest
-  - replaceRequest(Ucp\Sdk\Model\Checkout\CheckoutCreateRequest $request): void
-class Ucp\Sdk\Event\CheckoutResponsePreparedEvent
-  - __construct(Ucp\Sdk\Model\Checkout\Checkout $checkout, Ucp\Sdk\Model\RequestContext $context)
-  - getCheckout(): Ucp\Sdk\Model\Checkout\Checkout
-  - getContext(): Ucp\Sdk\Model\RequestContext
-  - replaceCheckout(Ucp\Sdk\Model\Checkout\Checkout $checkout): void
-class Ucp\Sdk\Event\OrderWebhookDispatchEvent
-  - __construct(Ucp\Sdk\Model\Webhook\OrderWebhookPayload $payload, Ucp\Sdk\Model\RequestContext $context, string $targetUrl)
-  - getContext(): Ucp\Sdk\Model\RequestContext
-  - getPayload(): Ucp\Sdk\Model\Webhook\OrderWebhookPayload
-  - getTargetUrl(): string
-  - replacePayload(Ucp\Sdk\Model\Webhook\OrderWebhookPayload $payload): void
-class Ucp\Sdk\Event\PaymentMandateVerificationEvent
-  - __construct(Ucp\Sdk\Model\Checkout\PaymentInstrument $instrument, Ucp\Sdk\Model\RequestContext $context)
-  - getContext(): Ucp\Sdk\Model\RequestContext
-  - getInstrument(): Ucp\Sdk\Model\Checkout\PaymentInstrument
-class Ucp\Sdk\Event\ProfileBuiltEvent
-  - __construct(Ucp\Sdk\Model\Profile\PlatformProfile $profile, Ucp\Sdk\Model\Profile\ProfileBuildInput $input)
-  - getInput(): Ucp\Sdk\Model\Profile\ProfileBuildInput
-  - getProfile(): Ucp\Sdk\Model\Profile\PlatformProfile
-  - replaceProfile(Ucp\Sdk\Model\Profile\PlatformProfile $profile): void
+class Ucp\Sdk\Error\BearerChallengeException
+  - static identityRequired(string $realm, string $resourceMetadata, ?string $invalidTokenDescription = null, string $message = ''): self
+  - static insufficientScope(string $realm, string $resourceMetadata, array $requiredScopes, string $message = ''): self
+class Ucp\Sdk\Error\BusinessOutcomeException
+  - __construct(string $errorCode, string $content, Ucp\Sdk\Error\MessageSeverity $severity = Ucp\Sdk\Error\MessageSeverity::Unrecoverable, ?string $path = null, ?string $continueUrl = null)
+  - messages(): array
+  - ucpErrorCode(): string
+  - static withMessages(array $messages, ?string $continueUrl = null): self
+class Ucp\Sdk\Error\JsonRpcErrorRenderer
+  - render(Ucp\Sdk\Error\ProtocolError $error, string|int|?null $id = null): Ucp\Sdk\Domain\Http\HttpResponse
+  - renderBusinessOutcome(array $envelope, string|int|?null $id = null): Ucp\Sdk\Domain\Http\HttpResponse
+enum Ucp\Sdk\Error\MessageSeverity
+  - static cases(): array
+  - static from(string|int $value): static
+  - static tryFrom(string|int $value): ?static
+class Ucp\Sdk\Error\ProtocolError
+  - __construct(Ucp\Sdk\Error\ProtocolErrorDescriptor $descriptor, string $content, ?string $continueUrl = null, ?string $path = null, array $details = [], array $messages = [], array $headers = [])
+class Ucp\Sdk\Error\ProtocolErrorCatalog
+  - static business(string $code, Ucp\Sdk\Error\MessageSeverity $severity = Ucp\Sdk\Error\MessageSeverity::Unrecoverable): Ucp\Sdk\Error\ProtocolErrorDescriptor
+  - static forCode(Ucp\Sdk\Error\ProtocolErrorCode|string $code): Ucp\Sdk\Error\ProtocolErrorDescriptor
+  - static internal(): Ucp\Sdk\Error\ProtocolError
+  - static resolve(Throwable $failure): Ucp\Sdk\Error\ProtocolError
+  - static tryForCode(Ucp\Sdk\Error\ProtocolErrorCode|string $code): ?Ucp\Sdk\Error\ProtocolErrorDescriptor
+enum Ucp\Sdk\Error\ProtocolErrorCode
+  - static cases(): array
+  - static from(string|int $value): static
+  - static tryFrom(string|int $value): ?static
+class Ucp\Sdk\Error\ProtocolErrorDescriptor
+  - __construct(string $ucpCode, int $httpStatus, ?int $jsonRpcCode, Ucp\Sdk\Error\MessageSeverity $severity, bool $isBusinessOutcome, string $defaultContent, ?int $retryAfterSeconds = null)
+  - withRetryAfter(int $seconds): self
+class Ucp\Sdk\Error\ResourceNotFoundException
+  - static forResource(string $type, string $id, ?string $continueUrl = null): self
+class Ucp\Sdk\Error\RestErrorRenderer
+  - render(Ucp\Sdk\Error\ProtocolError $error): Ucp\Sdk\Domain\Http\HttpResponse
+interface Ucp\Sdk\Error\UcpErrorCodeProviderInterface
+  - ucpErrorCode(): string
+class Ucp\Sdk\Error\UcpProtocolException
+  - __construct(Ucp\Sdk\Error\ProtocolErrorCode $errorCode, string $message = '', ?string $continueUrl = null, ?int $retryAfterSeconds = null, array $details = [], ?Throwable $previous = null)
+  - ucpErrorCode(): string
+class Ucp\Sdk\Event\OrderWebhookDispatchedEvent
+  - __construct(string $orderId, string $eventType, string $endpoint, bool $delivered, int $attempts)
+class Ucp\Sdk\Event\SignatureVerificationFailedEvent
+  - __construct(string $errorCode, string $reason, ?string $keyId, string $requestId)
 class Ucp\Sdk\Event\VersionNegotiationObservedEvent
-  - __construct(string $observedVersion, string $servedVersion, ?string $agentProfileUri, Ucp\Sdk\Enum\VersionNegotiationOutcome $outcome)
-  - getAgentProfileUri(): ?string
-  - getObservedVersion(): string
-  - getOutcome(): Ucp\Sdk\Enum\VersionNegotiationOutcome
-  - getServedVersion(): string
-class Ucp\Sdk\Exception\AgentProfileException
-  - static discoveryBudgetExceeded(string $uri, int $retryAfterSeconds): self
-  - static invalid(string $uri, string $reason, ?Throwable $previous = null): self
-  - static tooLarge(string $uri, int $maxResponseBytes): self
-  - static unavailable(string $uri, int $statusCode): self
-  - static unreachable(string $uri, ?Throwable $previous = null): self
-class Ucp\Sdk\Exception\ConfigurationException
-class Ucp\Sdk\Exception\IdempotencyConflictException
-class Ucp\Sdk\Exception\NegotiationException
-  - static capabilitiesIncompatible(string $message = 'Requested operation is not included in the negotiated capability intersection.'): self
-  - static versionUnsupported(string $message = 'Unsupported UCP profile version.'): self
-class Ucp\Sdk\Exception\OAuthException
-class Ucp\Sdk\Exception\ResourceNotFoundException
-class Ucp\Sdk\Exception\SignatureException
-class Ucp\Sdk\Exception\UcpException
-class Ucp\Sdk\Exception\UnsupportedCapabilityException
-class Ucp\Sdk\Exception\ValidationException
-  - __construct(string $message, array $violations = [])
-  - getViolations(): array
-class Ucp\Sdk\Model\Cart\Cart
-  - __construct(string $id, array $lineItems, string $currency, array $totals = [], array $messages = [], array $extra = [])
-  - jsonSerialize(): array
-  - toArray(): array
-class Ucp\Sdk\Model\Cart\CartCreateRequest
-  - __construct(array $lineItems, ?Ucp\Sdk\Model\Common\Signals $signals = null)
-class Ucp\Sdk\Model\Cart\CartUpdateRequest
-  - __construct(string $id, array $lineItems)
-class Ucp\Sdk\Model\Catalog\CatalogLookupRequest
-  - __construct(array $ids)
-class Ucp\Sdk\Model\Catalog\CatalogLookupResponse
-  - __construct(array $products)
-  - jsonSerialize(): array
-  - toArray(): array
-class Ucp\Sdk\Model\Catalog\CatalogProductRequest
-  - __construct(string $id, array $selected = [], array $filters = [], array $preferences = [], array $context = [], array $signals = [], array $attribution = [])
-class Ucp\Sdk\Model\Catalog\CatalogProductResponse
-  - __construct(Ucp\Sdk\Model\Catalog\Product $product)
-  - jsonSerialize(): array
-  - toArray(): array
-class Ucp\Sdk\Model\Catalog\CatalogSearchRequest
-  - __construct(string $query, int $limit = 20, ?string $cursor = null, array $filters = [])
-class Ucp\Sdk\Model\Catalog\CatalogSearchResponse
-  - __construct(array $items, ?string $nextCursor = null)
-  - jsonSerialize(): array
-  - toArray(): array
-class Ucp\Sdk\Model\Catalog\Product
-  - __construct(string $id, string $title, float $price, ?string $imageUrl = null, array $extra = [], string $currency = 'EUR', ?string $description = null, ?Ucp\Sdk\Model\Common\Unit $quantityUnit = null, ?Ucp\Sdk\Model\Common\UnitPrice $unitPrice = null, ?array $media = null)
-  - toArray(): array
-class Ucp\Sdk\Model\Checkout\BuyerConsent
-  - __construct(array $purposes = [])
-  - static fromArray(array $payload): self
-  - granted(string $purpose, ?string $segment = null): bool
-  - toArray(): array
-class Ucp\Sdk\Model\Checkout\Checkout
-  - __construct(string $id, Ucp\Sdk\Enum\CheckoutStatus $status, string $currency, array $lineItems, array $totals, array $messages = [], array $links = [], ?Ucp\Sdk\Model\Common\Buyer $buyer = null, ?string $continueUrl = null, ?string $expiresAt = null, ?Ucp\Sdk\Model\Checkout\OrderConfirmation $order = null, array $extra = [])
-  - jsonSerialize(): array
-  - toArray(): array
-class Ucp\Sdk\Model\Checkout\CheckoutCompleteRequest
-  - __construct(string $id, array $instruments = [], ?Ucp\Sdk\Model\Common\Signals $signals = null)
-  - selectedInstrument(): ?Ucp\Sdk\Model\Checkout\PaymentInstrument
-class Ucp\Sdk\Model\Checkout\CheckoutCreateRequest
-  - __construct(array $lineItems, ?Ucp\Sdk\Model\Common\Buyer $buyer = null, ?Ucp\Sdk\Model\Common\Signals $signals = null, array $discounts = [], ?Ucp\Sdk\Model\Checkout\FulfillmentSelection $fulfillment = null, ?Ucp\Sdk\Model\Checkout\BuyerConsent $consent = null, ?string $cartId = null, ?Ucp\Sdk\Model\Checkout\PaymentInstrument $payment = null)
-class Ucp\Sdk\Model\Checkout\CheckoutUpdateRequest
-  - __construct(string $id, array $lineItems, ?Ucp\Sdk\Model\Common\Buyer $buyer = null, array $discounts = [], ?Ucp\Sdk\Model\Checkout\FulfillmentSelection $fulfillment = null, ?Ucp\Sdk\Model\Checkout\BuyerConsent $consent = null, ?Ucp\Sdk\Model\Checkout\PaymentInstrument $payment = null)
-class Ucp\Sdk\Model\Checkout\ConsentPurpose
-  - __construct(bool $granted, string $source, string $description, array $segments = [], array $links = [])
-  - static fromArray(array $payload): ?self
-  - grantedFor(?string $segment = null): bool
-  - toArray(): array
-class Ucp\Sdk\Model\Checkout\DiscountCode
-  - __construct(string $code)
-class Ucp\Sdk\Model\Checkout\FulfillmentSelection
-  - __construct(string $type, ?string $methodId = null, array $extra = [])
-class Ucp\Sdk\Model\Checkout\OrderConfirmation
-  - __construct(string $id, string $permalinkUrl)
-  - toArray(): array
-class Ucp\Sdk\Model\Checkout\PaymentInstrument
-  - __construct(string $type, string $handlerId, array $credential = [], array $billingAddress = [], bool $selected = false)
-class Ucp\Sdk\Model\Common\Buyer
-  - __construct(?string $email = null, ?string $firstName = null, ?string $lastName = null, ?string $phoneNumber = null)
-  - toArray(): array
-class Ucp\Sdk\Model\Common\LineItem
-  - __construct(string $id, string $title, float $price, int $quantity = 1, ?string $imageUrl = null, array $extra = [], string $currency = 'EUR', ?Ucp\Sdk\Model\Common\Unit $quantityUnit = null, ?Ucp\Sdk\Model\Common\UnitPrice $unitPrice = null)
-  - toArray(): array
-class Ucp\Sdk\Model\Common\Link
-  - __construct(string $type, string $url, ?string $title = null)
-  - toArray(): array
-class Ucp\Sdk\Model\Common\Measure
-  - __construct(Ucp\Sdk\Model\Common\Unit $unit, int $value)
-  - static fromArray(array $payload): ?self
-  - toArray(): array
-class Ucp\Sdk\Model\Common\Media
-  - __construct(string $type, string $url, ?string $altText = null, ?int $width = null, ?int $height = null)
-  - toArray(): array
-class Ucp\Sdk\Model\Common\Message
-  - __construct(string $type, string $content, ?string $severity = null, ?string $code = null, ?string $path = null)
-  - toArray(): array
-class Ucp\Sdk\Model\Common\MonetaryAmount
-  - static fromMajorUnits(float $amount, string $currency = 'EUR'): self
-  - toPriceArray(): array
-class Ucp\Sdk\Model\Common\Money
-  - __construct(string $type, float $amount, ?string $displayText = null, string $currency = 'EUR')
-  - toArray(): array
-class Ucp\Sdk\Model\Common\Signals
-  - __construct(array $values = [])
-  - toArray(): array
-class Ucp\Sdk\Model\Common\UcpErrorDescriptor
-  - static forHttpStatus(int $httpStatus): self
-  - static fromThrowable(Throwable $throwable): self
-  - toMessage(string $content, ?string $path = null): Ucp\Sdk\Model\Common\Message
-class Ucp\Sdk\Model\Common\Unit
-  - __construct(string $unit, string $displayText, int $scale = 0)
-  - static fromArray(array $payload): ?self
-  - toArray(): array
-class Ucp\Sdk\Model\Common\UnitPrice
-  - __construct(int $amount, string $currency, Ucp\Sdk\Model\Common\Measure $measure, Ucp\Sdk\Model\Common\Measure $reference)
-  - static fromArray(array $payload): ?self
-  - toArray(): array
-class Ucp\Sdk\Model\Config\DiscoveryBudget
-  - __construct(int $maxFetchesPerWindow = 60, int $windowSeconds = 60, int $backoffBaseSeconds = 30, int $backoffMaxSeconds = 3600)
-  - backoffSeconds(int $consecutiveFailures): int
-  - windowStart(int $now): int
-class Ucp\Sdk\Model\Config\RuntimeConfiguration
-  - __construct(string $version, string $baseUri, Ucp\Sdk\Enum\SignaturePolicy $signaturePolicy = Ucp\Sdk\Enum\SignaturePolicy::Log, bool $idempotencyRequired = false, array $allowedProfileHosts = [], array $allowedAgentDomains = [], array $supportedVersions = [], array $transports = [], array $enabledCapabilities = [], ?string $tenantIdentifier = null, array $transportEndpoints = [], bool $profileFetchingDevelopmentMode = false, Ucp\Sdk\Enum\PlatformPolicy $platformPolicy = Ucp\Sdk\Enum\PlatformPolicy::Listed, array $allowedEmbeddedOrigins = [])
-  - embeddedOriginAllowList(): array
-  - isCapabilityEnabled(string $capabilityName): bool
-class Ucp\Sdk\Model\Http\HttpRequest
-  - __construct(string $method, string $absoluteUri, array $headers = [], array $query = [], string $body = '')
-class Ucp\Sdk\Model\Http\HttpResponse
-  - __construct(int $statusCode, array $headers = [], string $body = '')
-interface Ucp\Sdk\Model\Http\HttpResponseChunkInterface
-  - getContent(): string
-  - isFirst(): bool
-  - isTimeout(): bool
-interface Ucp\Sdk\Model\Http\HttpResponseInterface
-  - cancel(): void
-  - getHeaders(bool $throw = true): array
-  - getStatusCode(): int
-class Ucp\Sdk\Model\IdempotencyRecord
-  - __construct(string $key, string $fingerprint, string $status = 'pending', ?array $responseBody = null, ?int $statusCode = null, bool $replayable = true)
-class Ucp\Sdk\Model\Identity\OAuthAuthorizationRequest
-  - __construct(string $clientId, string $redirectUri, string $scope, string $state, ?string $codeChallenge = null, ?string $codeChallengeMethod = null)
-class Ucp\Sdk\Model\Identity\OAuthMetadata
-  - __construct(string $issuer, string $authorizationEndpoint, string $tokenEndpoint, array $scopesSupported = [], array $grantTypesSupported = [], array $tokenEndpointAuthMethodsSupported = [], array $codeChallengeMethodsSupported = [])
-  - toArray(): array
-class Ucp\Sdk\Model\Identity\OAuthTokenRequest
-  - __construct(string $grantType, ?string $code = null, ?string $refreshToken = null, ?string $clientId = null, ?string $clientSecret = null, ?string $codeVerifier = null, ?string $redirectUri = null)
-class Ucp\Sdk\Model\Identity\OAuthTokenResponse
-  - __construct(string $accessToken, string $tokenType = 'Bearer', int $expiresIn = 3600, ?string $refreshToken = null, ?string $scope = null)
-  - toArray(): array
-class Ucp\Sdk\Model\Negotiation\NegotiatedCapabilities
-  - __construct(array $capabilities = [], array $paymentHandlerIds = [], array $operationCapabilityMap = [], array $paymentHandlers = [])
-  - capabilitiesForOperation(string $operation): array
-  - capabilityNames(): array
-class Ucp\Sdk\Model\Negotiation\NegotiationSession
-  - __construct(string $id, string $platformProfileUri, string $protocolVersion, array $activeCapabilities, array $paymentHandlerIds = [], ?string $tenantIdentifier = null, ?string $lastUsedAt = null)
-class Ucp\Sdk\Model\OAuthState
-  - __construct(string $code, string $clientId, string $subject, ?string $refreshToken = null, ?int $expiresAt = null)
-class Ucp\Sdk\Model\Order\Adjustment
-  - __construct(string $id, string $type, string $occurredAt, Ucp\Sdk\Enum\AdjustmentStatus $status, array $lineItems = [], array $totals = [], ?string $description = null, array $extra = [])
-  - toArray(): array
-class Ucp\Sdk\Model\Order\AdjustmentLineItem
-  - __construct(string $id, int $quantity)
-  - toArray(): array
-class Ucp\Sdk\Model\Order\OrderView
-  - __construct(string $id, string $currency, array $lineItems, array $totals, array $messages = [], array $links = [], ?Ucp\Sdk\Model\Common\Buyer $buyer = null, ?string $createdAt = null, array $extra = [], ?string $checkoutId = null, ?string $permalinkUrl = null, ?array $fulfillment = null, array $adjustments = [])
-  - jsonSerialize(): array
-  - toArray(): array
-class Ucp\Sdk\Model\Profile\CachedPlatformProfile
-  - __construct(Ucp\Sdk\Model\Profile\PlatformProfile $profile, int $expiresAt, ?string $etag = null)
-  - isFresh(?int $now = null): bool
-class Ucp\Sdk\Model\Profile\CapabilityDescriptor
-  - __construct(string $name, string $version, string $specUrl, string $schemaUrl, ?array $extends = null, array $config = [], ?Ucp\Sdk\Model\Profile\CapabilityRequirements $requires = null)
-  - static fromProfileEntry(string $name, array $entry): self
-  - toProfileEntry(): array
-class Ucp\Sdk\Model\Profile\CapabilityRequirements
-  - __construct(?Ucp\Sdk\Model\Profile\VersionRange $protocol = null, array $capabilities = [])
-  - allowsProtocol(string $version): bool
-  - static fromArray(array $payload, string $context): self
-  - isEmpty(): bool
-  - toArray(): array
-class Ucp\Sdk\Model\Profile\PaymentHandlerDescriptor
-  - __construct(string $id, string $name, string $version, string $specUrl, string $configSchema, array $instrumentSchemas, array $config = [])
-  - static fromArray(array $entry): self
-  - toArray(): array
-class Ucp\Sdk\Model\Profile\PlatformProfile
-  - __construct(string $version, array $services, array $capabilities, array $paymentHandlers, array $signingKeys = [], array $supportedVersions = [])
-  - static fromArray(array $payload): self
-  - toArray(): array
-class Ucp\Sdk\Model\Profile\ProfileBuildInput
-  - __construct(string $version, string $baseUri, array $transports = [], array $supportedVersions = [], array $transportEndpoints = [], ?string $tenantIdentifier = null, array $enabledCapabilities = [])
-class Ucp\Sdk\Model\Profile\ServiceEndpoint
-  - __construct(Ucp\Sdk\Enum\Transport $transport, string $endpoint, string $version, string $specUrl, ?string $schemaUrl = null)
-  - static fromArray(array $entry): self
-  - toArray(): array
-class Ucp\Sdk\Model\Profile\VersionRange
-  - __construct(string $min, ?string $max = null)
-  - contains(string $version): bool
-  - static fromArray(array $payload, string $context): self
-  - highestWithin(array $versions): ?string
-  - intersect(self $other): ?self
-  - toArray(): array
-class Ucp\Sdk\Model\Protocol\UcpEnvelope
-  - __construct(string $version, Ucp\Sdk\Enum\UcpResponseStatus $status, array $services = [], array $capabilities = [], array $paymentHandlers = [])
-  - jsonSerialize(): array
-  - static response(string $version, Ucp\Sdk\Enum\UcpResponseStatus $status, ?Ucp\Sdk\Enum\UcpCapability $capability = null): self
-  - toArray(): array
-  - toJsonArray(): array
-interface Ucp\Sdk\Model\Protocol\UcpOperationPayload
-  - toArray(): array
-class Ucp\Sdk\Model\Protocol\UcpOperationResponse
-  - __construct(Ucp\Sdk\Model\Protocol\UcpOperationPayload $payload, Ucp\Sdk\Model\Protocol\UcpEnvelope $envelope)
-  - jsonSerialize(): array
-  - toArray(): array
-class Ucp\Sdk\Model\RequestContext
-  - __construct(string $host, array $headers = [], ?string $platformProfileUri = null, ?Ucp\Sdk\Model\Profile\PlatformProfile $platformProfile = null, array $negotiatedCapabilities = [], bool $signatureVerified = false, ?string $idempotencyKey = null, ?string $oauthClientId = null, ?Ucp\Sdk\Model\Config\RuntimeConfiguration $runtimeConfiguration = null, ?Ucp\Sdk\Model\Negotiation\NegotiatedCapabilities $negotiation = null, ?Ucp\Sdk\Model\Security\SignatureVerificationResult $requestSignatureVerification = null, ?Ucp\Sdk\Model\Security\MerchantAuthorizationVerificationResult $merchantAuthorizationVerification = null, ?string $negotiationSessionId = null)
-class Ucp\Sdk\Model\Security\AgentKeyDirectory
-  - __construct(string $uri, array $keys = [])
-  - static fromArray(string $uri, array $payload): self
-  - toArray(): array
-class Ucp\Sdk\Model\Security\ManagedSigningKey
-  - __construct(string $kid, string $publicKeyPem, string $privateKeyPem, string $algorithm = 'ES256', string $keyType = 'EC', string $use = 'sig', string $status = 'active', ?string $curve = 'P-256', ?string $createdAt = null, ?string $retireAt = null)
-class Ucp\Sdk\Model\Security\MerchantAuthorizationVerificationResult
-  - __construct(bool $verified, ?string $issuer = null, ?string $algorithm = null, array $claims = [], ?string $failureReason = null)
-class Ucp\Sdk\Model\Security\PublicSigningKey
-  - __construct(string $kid, string $algorithm = 'ES256', string $keyType = 'EC', string $use = 'sig', ?string $curve = null, ?string $x = null, ?string $y = null, ?string $publicKeyPem = null, array $jwk = [])
-  - static fromJwk(array $entry): self
-  - toJwk(): array
-  - static tryFromJwk(array $entry): ?self
-class Ucp\Sdk\Model\Security\SignatureVerificationResult
-  - __construct(bool $verified, ?string $kid = null, ?string $algorithm = null, ?int $created = null, ?int $expires = null, bool $contentDigestVerified = false, bool $replayChecked = false, ?string $failureReason = null)
-class Ucp\Sdk\Model\Webhook\OrderWebhookPayload
-  - __construct(string $event, string $orderId, array $payload = [])
-  - toArray(): array
-class Ucp\Sdk\Model\Webhook\WebhookDispatchResult
-  - __construct(string $targetUrl, int $statusCode, bool $successful, bool $retryable = false, array $responseHeaders = [], ?string $responseBody = null)
+  - __construct(string $requestedVersion, string $servedVersion, Ucp\Sdk\Enum\VersionNegotiationOutcome $outcome, string $requestId)
+interface Ucp\Sdk\Provider\CartProviderInterface
+  - cancel(Ucp\Sdk\Domain\Cart\CartReference $reference, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Cart\Cart
+  - create(Ucp\Sdk\Domain\Cart\CartCreateCommand $command, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Cart\Cart
+  - get(Ucp\Sdk\Domain\Cart\CartReference $reference, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Cart\Cart
+  - update(string $id, Ucp\Sdk\Domain\Cart\CartUpdateCommand $command, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Cart\Cart
+interface Ucp\Sdk\Provider\CatalogProviderInterface
+  - lookup(Ucp\Sdk\Domain\Catalog\CatalogLookupQuery $query, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Catalog\CatalogLookupResult
+  - product(Ucp\Sdk\Domain\Catalog\ProductQuery $query, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Catalog\ProductDetail
+  - search(Ucp\Sdk\Domain\Catalog\CatalogSearchQuery $query, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Catalog\CatalogSearchResult
+interface Ucp\Sdk\Provider\CheckoutProviderInterface
+  - cancel(string $id, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Checkout\Checkout
+  - complete(Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand $command, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Checkout\Checkout
+  - create(Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand $command, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Checkout\Checkout
+  - get(string $id, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Checkout\Checkout
+  - update(Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand $command, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Checkout\Checkout
+interface Ucp\Sdk\Provider\DiscountProviderInterface
+  - apply(Ucp\Sdk\Domain\Cart\Cart $cart, array $codes, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Cart\Discounts
+interface Ucp\Sdk\Provider\Extension\CheckoutAp2KeysInterface
+  - businessKeys(Ucp\Sdk\Kernel\RequestContext $context): array
+  - platformKeys(Ucp\Sdk\Kernel\RequestContext $context): array
+  - signingKey(Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Security\ManagedSigningKey
+interface Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface
+  - guard(object $command, ?Ucp\Sdk\Provider\Extension\StoredCheckout $stored, Ucp\Sdk\Kernel\RequestContext $context): void
+class Ucp\Sdk\Provider\Extension\CheckoutNegotiation
+  - static isNegotiated(Ucp\Sdk\Kernel\RequestContext $context, Ucp\Sdk\Enum\UcpCapability $capability): bool
+class Ucp\Sdk\Provider\Extension\CheckoutSplitPaymentsExtension
+  - __construct(?Ucp\Sdk\Domain\Checkout\SplitPaymentConfig $config = null)
+  - guard(object $command, ?Ucp\Sdk\Provider\Extension\StoredCheckout $stored, Ucp\Sdk\Kernel\RequestContext $context): void
+interface Ucp\Sdk\Provider\Extension\OrderWebhookEnricherInterface
+  - extend(Ucp\Sdk\Domain\Order\Order $order, Ucp\Sdk\Enum\UcpProtocolVersion $version): array
+interface Ucp\Sdk\Provider\Extension\PaymentMandateVerifierInterface
+  - verify(string $paymentMandate, array $checkout, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Security\MandateVerificationResult
+class Ucp\Sdk\Provider\Extension\StoredCheckout
+  - __construct(Closure $load)
+  - static fromWire(array $wire): self
+  - wire(): array
+interface Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface
+  - authenticateClient(Ucp\Sdk\Domain\Capability\OAuthClientCredentials $credentials, Ucp\Sdk\Kernel\RequestContext $context): ?string
+  - authorize(Ucp\Sdk\Domain\Capability\OAuthAuthorizationRequest $request, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\OAuthAuthorizationDecision
+  - isRedirectUriAllowed(string $clientId, string $redirectUri, Ucp\Sdk\Kernel\RequestContext $context): bool
+  - issueTokens(Ucp\Sdk\Domain\Capability\OAuthGrant $grant, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\OAuthTokenResponse
+  - revokeToken(Ucp\Sdk\Domain\Capability\OAuthRevocationRequest $request, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Enum\OAuthRevocationOutcome
+interface Ucp\Sdk\Provider\IdentityLinkingProviderInterface
+  - authorizationServerMetadata(Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\OAuthServerMetadata
+  - protectedResourceMetadata(Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\ProtectedResourceMetadata
+  - providers(Ucp\Sdk\Kernel\RequestContext $context): array
+  - scopes(Ucp\Sdk\Kernel\RequestContext $context): array
+interface Ucp\Sdk\Provider\IdentityLinkingRefreshInterface
+  - refreshTokens(Ucp\Sdk\Domain\Capability\OAuthRefreshRequest $request, Ucp\Sdk\Kernel\RequestContext $context): ?Ucp\Sdk\Domain\Capability\OAuthTokenResponse
+interface Ucp\Sdk\Provider\IdentityLinkingTokenVerifierInterface
+  - verifyAccessToken(string $accessToken, Ucp\Sdk\Kernel\RequestContext $context): ?Ucp\Sdk\Domain\Capability\BuyerIdentity
+interface Ucp\Sdk\Provider\LocationProviderInterface
+  - lookup(Ucp\Sdk\Domain\Capability\LocationLookupRequest $request, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\LocationLookupResult
+  - search(Ucp\Sdk\Domain\Capability\LocationSearchRequest $request, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\LocationSearchResult
+interface Ucp\Sdk\Provider\LoyaltyProviderInterface
+  - memberships(Ucp\Sdk\Domain\Capability\LoyaltyEnrichmentRequest $request, Ucp\Sdk\Kernel\RequestContext $context): array
+interface Ucp\Sdk\Provider\OrderProviderInterface
+  - find(string $id, Ucp\Sdk\Kernel\RequestContext $context): ?Ucp\Sdk\Domain\Order\Order
+class Ucp\Sdk\Provider\PaymentHandlerCatalog
+  - __construct(iterable $handlers)
+  - handlersFor(Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Common\JsonObject
+interface Ucp\Sdk\Provider\PaymentHandlerInterface
+  - descriptor(Ucp\Sdk\Kernel\RequestContext $context): ?Ucp\Sdk\Domain\Checkout\PaymentHandlerDescriptor
+interface Ucp\Sdk\Provider\PaymentProcessorInterface
+  - process(Ucp\Sdk\Domain\Checkout\Checkout $checkout, Ucp\Sdk\Domain\Checkout\PaymentInstrument $instrument, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Checkout\PaymentOutcome
+  - supports(Ucp\Sdk\Domain\Checkout\PaymentInstrument $instrument): bool
+interface Ucp\Sdk\Provider\PermalinkProviderInterface
+  - endpoint(Ucp\Sdk\Kernel\RequestContext $context): string
+  - fallback(Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\PermalinkRedirect
+  - resolve(Ucp\Sdk\Domain\Capability\PermalinkIntent $intent, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\PermalinkRedirect
+interface Ucp\Sdk\Provider\TokenizationProviderInterface
+  - detokenize(Ucp\Sdk\Domain\Checkout\DetokenizeCommand $command, Ucp\Sdk\Kernel\RequestContext $context): array
+  - tokenize(Ucp\Sdk\Domain\Checkout\TokenizeCommand $command, Ucp\Sdk\Kernel\RequestContext $context): string
 interface Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface
-  - delete(string $uri): bool
-  - find(string $uri, bool $allowExpired = false): ?Ucp\Sdk\Model\Security\AgentKeyDirectory
+  - delete(string $uri, ?string $tenantId = null): bool
+  - find(string $uri, ?string $tenantId = null): ?Ucp\Sdk\Repository\Record\CachedDocument
   - purgeExpired(int $olderThanUnixTimestamp): void
-  - save(string $uri, Ucp\Sdk\Model\Security\AgentKeyDirectory $directory): void
+  - save(Ucp\Sdk\Repository\Record\CachedDocument $document, ?string $tenantId = null): void
 interface Ucp\Sdk\Repository\DiscoveryBudgetRepositoryInterface
-  - clearFailures(string $uri): void
-  - countFetch(int $windowStart): int
-  - extendBackoff(string $uri, int $retryAfter): void
+  - clearFailures(string $uri, ?string $tenantId = null): void
+  - countFetch(int $windowStart, ?string $tenantId = null): int
+  - extendBackoff(string $uri, int $retryAfter, ?string $tenantId = null): void
   - purgeExpired(int $olderThanUnixTimestamp): void
-  - recordFailure(string $uri, int $retryAfter): int
-  - retryAfter(string $uri): ?int
+  - recordFailure(string $uri, int $retryAfter, ?string $tenantId = null): int
+  - retryAfter(string $uri, ?string $tenantId = null): ?int
 interface Ucp\Sdk\Repository\IdempotencyRepositoryInterface
-  - claimPending(string $key, string $fingerprint): bool
-  - delete(string $key): void
-  - find(string $key): ?Ucp\Sdk\Model\IdempotencyRecord
+  - claimPending(Ucp\Sdk\Repository\Record\IdempotencyKey $key, string $fingerprint, ?string $tenantId = null): bool
+  - delete(Ucp\Sdk\Repository\Record\IdempotencyKey $key, ?string $tenantId = null): void
+  - find(Ucp\Sdk\Repository\Record\IdempotencyKey $key, ?string $tenantId = null): ?Ucp\Sdk\Repository\Record\IdempotencyRecord
   - purgeExpired(int $olderThanUnixTimestamp): void
-  - save(Ucp\Sdk\Model\IdempotencyRecord $record): void
+  - save(Ucp\Sdk\Repository\Record\IdempotencyRecord $record, ?string $tenantId = null): void
 interface Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface
-  - active(): array
-  - allManaged(): array
-  - deleteManaged(string $kid): bool
-  - findManaged(string $kid): ?Ucp\Sdk\Model\Security\ManagedSigningKey
-  - purgeRetired(string $olderThanIso8601): void
-  - saveManaged(Ucp\Sdk\Model\Security\ManagedSigningKey $key): void
-interface Ucp\Sdk\Repository\NegotiationSessionRepositoryInterface
-  - find(string $id): ?Ucp\Sdk\Model\Negotiation\NegotiationSession
-  - findByProfileUri(string $platformProfileUri, ?string $tenantIdentifier = null): ?Ucp\Sdk\Model\Negotiation\NegotiationSession
-  - purgeExpired(int $olderThanUnixTimestamp): void
-  - save(Ucp\Sdk\Model\Negotiation\NegotiationSession $session): void
+  - active(?string $tenantId = null): array
+  - all(?string $tenantId = null): array
+  - delete(string $kid, ?string $tenantId = null): bool
+  - find(string $kid, ?string $tenantId = null): ?Ucp\Sdk\Repository\Record\SigningKeyRecord
+  - purgeRetired(int $olderThanUnixTimestamp): void
+  - save(Ucp\Sdk\Repository\Record\SigningKeyRecord $key, ?string $tenantId = null): void
 interface Ucp\Sdk\Repository\OAuthStateRepositoryInterface
-  - consume(string $code): ?Ucp\Sdk\Model\OAuthState
+  - consume(string $code, ?string $tenantId = null): ?Ucp\Sdk\Repository\Record\OAuthStateRecord
   - purgeExpired(int $olderThanUnixTimestamp): void
-  - save(Ucp\Sdk\Model\OAuthState $state): void
+  - save(Ucp\Sdk\Repository\Record\OAuthStateRecord $state, ?string $tenantId = null): void
 interface Ucp\Sdk\Repository\PlatformProfileCacheRepositoryInterface
-  - all(bool $allowExpired = false): array
-  - delete(string $uri): bool
-  - find(string $uri, bool $allowExpired = false): ?Ucp\Sdk\Model\Profile\PlatformProfile
+  - delete(string $uri, ?string $tenantId = null): bool
+  - find(string $uri, ?string $tenantId = null): ?Ucp\Sdk\Repository\Record\CachedDocument
   - purgeExpired(int $olderThanUnixTimestamp): void
-  - save(string $uri, Ucp\Sdk\Model\Profile\PlatformProfile $profile): void
-interface Ucp\Sdk\Repository\RevalidatingPlatformProfileCacheRepositoryInterface
-  - findEntry(string $uri): ?Ucp\Sdk\Model\Profile\CachedPlatformProfile
-  - saveEntry(string $uri, Ucp\Sdk\Model\Profile\PlatformProfile $profile, int $expiresAt, ?string $etag = null): void
+  - save(Ucp\Sdk\Repository\Record\CachedDocument $document, ?string $tenantId = null): void
+class Ucp\Sdk\Repository\Record\CachedDocument
+  - __construct(string $uri, string $payload, int $expiresAt, ?string $etag = null)
+  - isFresh(int $now): bool
+class Ucp\Sdk\Repository\Record\IdempotencyKey
+  - __construct(string $agentProfileHash, string $operation, string $key)
+class Ucp\Sdk\Repository\Record\IdempotencyRecord
+  - __construct(Ucp\Sdk\Repository\Record\IdempotencyKey $key, string $fingerprint, Ucp\Sdk\Repository\Record\IdempotencyStatus $status, ?int $statusCode = null, ?string $responseBody = null, bool $replayable = true)
+  - isInFlight(): bool
+enum Ucp\Sdk\Repository\Record\IdempotencyStatus
+  - static cases(): array
+  - static from(string|int $value): static
+  - static tryFrom(string|int $value): ?static
+class Ucp\Sdk\Repository\Record\OAuthStateRecord
+  - __construct(string $code, string $clientId, string $subject, ?string $refreshToken = null, ?int $expiresAt = null)
+class Ucp\Sdk\Repository\Record\SigningKeyRecord
+  - __construct(string $kid, string $publicKeyPem, string $privateKeyPem, string $algorithm, string $keyType = 'EC', string $use = 'sig', Ucp\Sdk\Repository\Record\SigningKeyStatus $status = Ucp\Sdk\Repository\Record\SigningKeyStatus::Active, ?string $curve = null, ?int $createdAt = null, ?int $retireAt = null)
+enum Ucp\Sdk\Repository\Record\SigningKeyStatus
+  - static cases(): array
+  - static from(string|int $value): static
+  - isPublished(): bool
+  - static tryFrom(string|int $value): ?static
 interface Ucp\Sdk\Repository\SignatureNonceRepositoryInterface
-  - has(string $scope, string $kid, string $signatureHash): bool
-  - purgeExpired(int $olderThanUnixTimestamp): void
-  - save(string $scope, string $kid, string $signatureHash, ?int $createdAt = null): void
-  - saveIfNew(string $scope, string $kid, string $signatureHash, ?int $createdAt = null): bool
-interface Ucp\Sdk\Repository\TenantAwareManagedSigningKeyRepositoryInterface
-  - activeForTenant(?string $tenantIdentifier): array
-  - allManagedForTenant(?string $tenantIdentifier): array
-  - deleteManagedForTenant(?string $tenantIdentifier, string $kid): bool
-  - findManagedForTenant(?string $tenantIdentifier, string $kid): ?Ucp\Sdk\Model\Security\ManagedSigningKey
-  - saveManagedForTenant(?string $tenantIdentifier, Ucp\Sdk\Model\Security\ManagedSigningKey $key): void
+  - consume(string $scope, string $keyId, string $nonce, DateTimeImmutable $expiresAt, ?string $tenantId = null): bool
+  - has(string $scope, string $keyId, string $nonce, ?string $tenantId = null): bool
+  - purgeExpired(int $nowUnixTimestamp): void
 interface Ucp\Sdk\Service\AgentKeyDirectoryFetcherInterface
-  - fetch(string $uri): Ucp\Sdk\Model\Security\AgentKeyDirectory
+  - fetch(string $keyDirectoryUri, Ucp\Sdk\Config\RuntimeConfig $config): Ucp\Sdk\Domain\Security\AgentKeyDirectory
 interface Ucp\Sdk\Service\AgentProfileFetcherInterface
-  - fetch(string $uri): Ucp\Sdk\Model\Profile\PlatformProfile
+  - fetch(string $profileUri, Ucp\Sdk\Config\RuntimeConfig $config, Ucp\Sdk\Protocol\ProfileWireCodecInterface $codec): Ucp\Sdk\Domain\Profile\PlatformProfile
 interface Ucp\Sdk\Service\CapabilityNegotiatorInterface
-  - negotiate(?Ucp\Sdk\Model\Profile\PlatformProfile $platformProfile, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Negotiation\NegotiatedCapabilities
-interface Ucp\Sdk\Service\CapabilityRegistryInterface
-  - all(): array
-  - find(string $name): ?Ucp\Sdk\Contract\CapabilityInterface
-  - firstImplementing(string $interface): ?Ucp\Sdk\Contract\CapabilityInterface
-interface Ucp\Sdk\Service\DeterministicJsonInterface
-  - canonicalize(array $payload): string
+  - negotiate(Ucp\Sdk\Domain\Profile\BusinessProfile $business, Ucp\Sdk\Domain\Profile\PlatformProfile $platform, array $requirements = []): Ucp\Sdk\Domain\Negotiation\NegotiationResult
+interface Ucp\Sdk\Service\ClockInterface
+  - now(): DateTimeImmutable
+interface Ucp\Sdk\Service\DiagnosticLoggerInterface
+  - log(string $level, string $message, array $context = []): void
+interface Ucp\Sdk\Service\DiscoveryHttpClientInterface
+  - get(string $uri, array $headers, int $timeoutSeconds, int $maxBytes, array $resolve = []): Ucp\Sdk\Service\DiscoveryHttpResponse
+class Ucp\Sdk\Service\DiscoveryHttpResponse
+  - __construct(int $statusCode, array $headers, string $body)
+  - header(string $name): ?string
 interface Ucp\Sdk\Service\EventDispatcherInterface
   - dispatch(object $event): object
-interface Ucp\Sdk\Service\HttpClientInterface
-  - request(string $method, string $url, array $options = []): Ucp\Sdk\Model\Http\HttpResponseInterface
-  - stream(Ucp\Sdk\Model\Http\HttpResponseInterface $response, ?float $timeout = null): iterable
-interface Ucp\Sdk\Service\HttpRequestContextFactoryInterface
-  - create(Ucp\Sdk\Model\Http\HttpRequest $request): Ucp\Sdk\Model\RequestContext
-interface Ucp\Sdk\Service\IdempotencyServiceInterface
-  - abort(Ucp\Sdk\Model\IdempotencyRecord $record): void
-  - claim(string $key, string $fingerprint): Ucp\Sdk\Model\IdempotencyRecord
-  - complete(Ucp\Sdk\Model\IdempotencyRecord $record, array $responseBody, int $statusCode, bool $replayable = true): void
-interface Ucp\Sdk\Service\MerchantAuthorizationServiceInterface
-  - verify(Ucp\Sdk\Model\Http\HttpRequest $request, array $keys, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Security\MerchantAuthorizationVerificationResult
+class Ucp\Sdk\Service\NullDiagnosticLogger
+  - log(string $level, string $message, array $context = []): void
+class Ucp\Sdk\Service\NullEventDispatcher
+  - dispatch(object $event): object
 interface Ucp\Sdk\Service\OrderWebhookPublisherInterface
-  - publish(string $targetUrl, Ucp\Sdk\Model\Webhook\OrderWebhookPayload $payload, Ucp\Sdk\Model\RequestContext $context): Ucp\Sdk\Model\Webhook\WebhookDispatchResult
-interface Ucp\Sdk\Service\PaymentHandlerRegistryInterface
-  - all(): array
-  - find(string $name): ?Ucp\Sdk\Contract\PaymentHandlerInterface
-interface Ucp\Sdk\Service\PolicyAwareAgentProfileFetcherInterface
-  - fetchForPolicy(string $uri, array $allowedProfileHosts, Ucp\Sdk\Enum\PlatformPolicy $platformPolicy): Ucp\Sdk\Model\Profile\PlatformProfile
+  - publish(Ucp\Sdk\Domain\Order\Order $order, string $targetUrl, Ucp\Sdk\Config\RuntimeConfig $config, ?string $eventId = null, ?Ucp\Sdk\Enum\UcpProtocolVersion $targetVersion = null): Ucp\Sdk\Domain\Webhook\WebhookDispatchResult
 interface Ucp\Sdk\Service\ProfileBuilderInterface
-  - build(Ucp\Sdk\Model\Profile\ProfileBuildInput $input): Ucp\Sdk\Model\Profile\PlatformProfile
-interface Ucp\Sdk\Service\ProtocolValidatorInterface
-  - validateRequest(string $operation, array $payload, Ucp\Sdk\Model\RequestContext $context): void
-  - validateResponse(string $operation, array $payload, Ucp\Sdk\Model\RequestContext $context): void
-interface Ucp\Sdk\Service\RequestScopedAgentProfileFetcherInterface
-  - fetchForAllowedHosts(string $uri, array $allowedProfileHosts): Ucp\Sdk\Model\Profile\PlatformProfile
-interface Ucp\Sdk\Service\RequestSignatureServiceInterface
-  - sign(Ucp\Sdk\Model\Http\HttpRequest $request, Ucp\Sdk\Model\Security\ManagedSigningKey $key, ?int $created = null, ?int $expires = null): array
-  - verify(Ucp\Sdk\Model\Http\HttpRequest $request, array $keys): Ucp\Sdk\Model\Security\SignatureVerificationResult
-interface Ucp\Sdk\Service\ResponseSignatureServiceInterface
-  - sign(Ucp\Sdk\Model\Http\HttpResponse $response, Ucp\Sdk\Model\Http\HttpRequest $request, Ucp\Sdk\Model\Security\ManagedSigningKey $key, ?int $created = null, ?int $expires = null): array
-interface Ucp\Sdk\Service\RuntimeConfigurationResolverInterface
-  - resolve(Ucp\Sdk\Model\Http\HttpRequest $request): Ucp\Sdk\Model\Config\RuntimeConfiguration
+  - build(Ucp\Sdk\Config\RuntimeConfig $config, Ucp\Sdk\Protocol\ProtocolPackInterface $pack, Ucp\Sdk\Domain\Security\AgentKeyDirectory $keys = \Ucp\Sdk\Domain\Security\AgentKeyDirectory::__set_state(array(
+   'uri' => '',
+   'keys' => 
+  array (
+  ),
+   'unsupportedKeyIds' => 
+  array (
+  ),
+))): Ucp\Sdk\Domain\Profile\BusinessProfile
+interface Ucp\Sdk\Service\PublicRequestUriResolverInterface
+  - resolve(Ucp\Sdk\Domain\Http\HttpRequest $request): string
+interface Ucp\Sdk\Service\RuntimeConfigResolverInterface
+  - resolve(Ucp\Sdk\Domain\Http\HttpRequest $request): Ucp\Sdk\Config\RuntimeConfig
 interface Ucp\Sdk\Service\SchemaValidatorInterface
-  - validate(string $schemaName, array $payload): void
-interface Ucp\Sdk\Service\SignatureReplayGuardInterface
-  - rememberOrThrow(string $scope, string $kid, string $signature, ?int $created = null): void
+  - validate(Ucp\Sdk\Enum\UcpProtocolVersion $version, Ucp\Sdk\Protocol\SchemaReference $schema, mixed $payload): array
+class Ucp\Sdk\Service\SchemaViolation
+  - __construct(string $path, string $message)
 interface Ucp\Sdk\Service\SigningKeyManagerInterface
-  - generate(string $kid, string $algorithm = 'ES256'): Ucp\Sdk\Model\Security\ManagedSigningKey
-  - publicKeyFromJwk(array $jwk): Ucp\Sdk\Model\Security\PublicSigningKey
-  - toPublicKey(Ucp\Sdk\Model\Security\ManagedSigningKey $key): Ucp\Sdk\Model\Security\PublicSigningKey
+  - generate(string $kid, Ucp\Sdk\Enum\SignatureAlgorithm $algorithm = Ucp\Sdk\Enum\SignatureAlgorithm::Es256): Ucp\Sdk\Domain\Security\ManagedSigningKey
+  - publicKeyFromJwk(array $jwk): Ucp\Sdk\Domain\Security\PublicSigningKey
+  - toPublicKey(Ucp\Sdk\Domain\Security\ManagedSigningKey $key): Ucp\Sdk\Domain\Security\PublicSigningKey
+class Ucp\Sdk\Service\SystemClock
+  - now(): DateTimeImmutable
+interface Ucp\Sdk\Service\WebhookTransportInterface
+  - post(Ucp\Sdk\Security\ValidatedProfileUri $target, array $headers, string $body, Ucp\Sdk\Config\WebhookConfig $config): Ucp\Sdk\Domain\Http\HttpResponse

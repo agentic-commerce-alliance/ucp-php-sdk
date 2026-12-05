@@ -2,18 +2,39 @@
 
 declare(strict_types=1);
 
-namespace MerchantSymfonyApp;
+namespace Ucp\Example\Merchant;
 
-use MerchantSymfonyApp\Support\JsonStateStore;
-use MerchantSymfonyApp\Support\MerchantSettings;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Kernel as BaseKernel;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
-use Ucp\Sdk\Symfony\Bridge\DoctrineDbal\SchemaBootstrapper;
+use Ucp\Example\Merchant\Bridge\DemoAp2KeysProvider;
+use Ucp\Example\Merchant\Bridge\DemoEmbeddedPageRenderer;
+use Ucp\Example\Merchant\Catalog\DemoCatalogFixture;
+use Ucp\Example\Merchant\Controller\ReferenceMcpController;
+use Ucp\Example\Merchant\Controller\SimulationController;
+use Ucp\Example\Merchant\Mcp\ReferenceMcpSessionStage;
+use Ucp\Example\Merchant\Provider\DemoCardPaymentHandler;
+use Ucp\Example\Merchant\Provider\DemoCartProvider;
+use Ucp\Example\Merchant\Provider\DemoCatalogProvider;
+use Ucp\Example\Merchant\Provider\DemoCheckoutProvider;
+use Ucp\Example\Merchant\Provider\DemoDiscountProvider;
+use Ucp\Example\Merchant\Provider\DemoIdentityLinkingAuthorization;
+use Ucp\Example\Merchant\Provider\DemoIdentityLinkingProvider;
+use Ucp\Example\Merchant\Provider\DemoIdentityLinkingTokenVerifier;
+use Ucp\Example\Merchant\Provider\DemoLocationProvider;
+use Ucp\Example\Merchant\Provider\DemoLoyaltyProvider;
+use Ucp\Example\Merchant\Provider\DemoOrderProvider;
+use Ucp\Example\Merchant\Provider\DemoPermalinkProvider;
+use Ucp\Example\Merchant\Provider\DemoWalletPaymentHandler;
+use Ucp\Example\Merchant\State\MerchantStateStore;
 use Ucp\Sdk\Symfony\UcpSdkBundle;
 
+/**
+ * Plain-Symfony reference merchant application serving UCP 2026-08-25 (primary) and
+ * UCP 2026-04-08 (N-1) simultaneously with zero version branches in domain providers.
+ */
 final class Kernel extends BaseKernel
 {
     use MicroKernelTrait;
@@ -24,204 +45,146 @@ final class Kernel extends BaseKernel
         yield new UcpSdkBundle();
     }
 
-    public function boot(): void
-    {
-        parent::boot();
-
-        $this->ensureVarDirectory();
-
-        /** @var SchemaBootstrapper $bootstrapper */
-        $bootstrapper = $this->getContainer()->get(SchemaBootstrapper::class);
-        $bootstrapper->ensureSchema();
-    }
-
-    protected function configureContainer(ContainerConfigurator $container): void
-    {
-        $baseUri = $this->baseUri();
-
-        $container->extension('framework', [
-            'secret' => 'ucp-sdk-merchant',
-            'test' => $this->environment === 'test',
-            'http_method_override' => false,
-            'router' => ['utf8' => true],
-        ]);
-
-        $container->extension('ucp_sdk', [
-            'base_uri' => $baseUri,
-            'allowed_profile_hosts' => $this->allowedProfileHosts($baseUri),
-            'allowed_agent_domains' => $this->allowedProfileHosts($baseUri),
-            'profile_fetching_development_mode' => $this->profileFetchingDevelopmentMode(),
-            'signature_policy' => $this->signaturePolicy(),
-            // The example provisions its own key on first use, so it boots into a state
-            // where it can actually sign what it publishes. A real merchant should leave
-            // this off and run `ucp:signing-keys:generate`, because a key that appears by
-            // itself is a key nobody decided to trust -- which is why the SDK warns rather
-            // than doing this for everyone.
-            'signing_keys' => ['auto_generate' => true],
-            'transports' => ['rest', 'a2a', 'embedded'],
-            'storage' => [
-                'dsn' => 'sqlite:///' . $this->stateDir() . '/ucp_sdk.sqlite',
-            ],
-        ]);
-
-        $services = $container->services()->defaults()->autowire()->autoconfigure();
-        $services->load('MerchantSymfonyApp\\', '../src/*')
-            ->exclude([
-                '../src/Kernel.php',
-                '../src/Resources/',
-            ]);
-
-        $services->set(MerchantSettings::class)
-            ->args([
-                $baseUri,
-                self::env('MERCHANT_BRAND_NAME') ?? 'Acme Outdoor',
-                'EUR',
-                'DE',
-                self::env('MERCHANT_WEBHOOK_TARGET') ?? $baseUri . '/merchant/demo/webhook-inbox',
-            ]);
-
-        $services->set(JsonStateStore::class)
-            ->arg('$stateDir', $this->stateDir());
-    }
-
-    protected function configureRoutes(RoutingConfigurator $routes): void
-    {
-        $routes->import(__DIR__ . '/Resources/config/routes.php');
-        $routes->import(dirname(__DIR__, 3) . '/packages/symfony-bundle/src/Resources/config/routes.php');
-    }
-
     public function getProjectDir(): string
     {
-        return dirname(__DIR__);
+        return \dirname(__DIR__);
     }
 
-    /**
-     * Where the compiled container goes, overridable for the same reason `stateDir()` is.
-     *
-     * The compiled container bakes in the values `stateDir()` resolved, the sqlite DSN among
-     * them. Two deployments of this app that differ only by `UCP_MERCHANT_STATE_DIR` therefore
-     * cannot share a cache directory -- and under Docker they did, because this returned a path
-     * inside the bind-mounted project while each container kept its own `/tmp`. The conformance
-     * lane runs exactly that pair: the merchant and the strict merchant, same image, same
-     * mounted repository, different state directories. Whichever warmed the cache last decided
-     * where the other one looked for its database, and the loser exited 14 -- SQLITE_CANTOPEN,
-     * a directory that only ever existed in the other container -- before serving a request.
-     */
     public function getCacheDir(): string
     {
-        $configured = self::env('UCP_MERCHANT_CACHE_DIR');
-        $base = $configured !== null
-            ? rtrim($configured, '/')
-            : $this->getProjectDir() . '/var/cache';
+        $override = Env::get('UCP_MERCHANT_CACHE_DIR');
 
-        return $base . '/' . $this->environment;
+        if ($override !== null) {
+            return rtrim($override, '/') . '/' . $this->environment;
+        }
+
+        return $this->getProjectDir() . '/var/cache/' . $this->environment;
     }
 
     public function getLogDir(): string
     {
+        $override = Env::get('UCP_MERCHANT_CACHE_DIR');
+
+        if ($override !== null) {
+            return rtrim($override, '/') . '/log';
+        }
+
         return $this->getProjectDir() . '/var/log';
     }
 
-    private function ensureVarDirectory(): void
+    protected function configureContainer(ContainerConfigurator $container): void
     {
-        foreach ([$this->getProjectDir() . '/var', $this->stateDir()] as $directory) {
-            if (is_dir($directory)) {
-                continue;
-            }
+        $stateDir = Env::string('UCP_MERCHANT_STATE_DIR', $this->getProjectDir() . '/var/state');
+        $storageDsn = Env::string('UCP_STORAGE_DSN', 'sqlite:///' . rtrim($stateDir, '/') . '/ucp_sdk.sqlite');
+        $baseUri = Env::string('UCP_MERCHANT_BASE_URI', 'https://merchant.ucp.test');
+        $signaturePolicy = Env::string('UCP_SIGNATURE_POLICY', 'strict');
+        $platformPolicy = Env::string('UCP_PLATFORM_POLICY', 'all');
+        $allowedHosts = Env::csv('UCP_ALLOWED_PROFILE_HOSTS', ['agent.ucp.test']);
+        $allowedEmbeddedOrigins = Env::csv('UCP_ALLOWED_EMBEDDED_ORIGINS', ['https://agent.ucp.test', 'https://host.ucp.test']);
+        $devProfileFetch = Env::bool('UCP_PROFILE_FETCHING_DEV_MODE', false);
+        $responseSigning = Env::bool('UCP_RESPONSE_SIGNING', true);
+        $caBundle = Env::get('UCP_CA_BUNDLE');
 
-            if (! mkdir($directory, 0777, true) && ! is_dir($directory)) {
-                throw new \RuntimeException(sprintf('Unable to create "%s".', $directory));
-            }
-        }
-    }
+        $frameworkConfig = [
+            'secret' => Env::string('APP_SECRET', 'ucp-merchant-reference-secret'),
+            'handle_all_throwables' => true,
+            // No is_file() check: the container is compiled on the first request, which can come
+            // before the private CA has issued its root, and the answer would be cached for good.
+            'http_client' => $caBundle !== null
+                ? ['default_options' => ['cafile' => $caBundle]]
+                : [],
+        ];
 
-    /**
-     * Where this app keeps the state it serves: the SDK's sqlite file and the JSON collections
-     * behind carts, checkouts and orders.
-     *
-     * Overridable so a run can be given an empty directory and therefore a known starting
-     * point. A conformance suite asserts on stock levels and order ids, so leftovers from a
-     * previous run are the difference between a reproducible result and a confusing one.
-     */
-    private function stateDir(): string
-    {
-        $configured = self::env('UCP_MERCHANT_STATE_DIR');
+        // Forwarded headers count only from these proxies. They decide the `@target-uri` an
+        // agent's signature is checked against, so a merchant behind a proxy must name it.
+        $trustedProxies = Env::get('UCP_TRUSTED_PROXIES');
 
-        return $configured !== null
-            ? rtrim($configured, '/')
-            : $this->getProjectDir() . '/var';
-    }
-
-    /**
-     * One reader for the environment, because there are three places to look and they disagree.
-     *
-     * `$_ENV` is only populated when `variables_order` says so, and under `php -S` it commonly
-     * is not. Reading it alone made the console and the HTTP server resolve different state
-     * directories from the same configuration -- so a signing key generated on the command line
-     * landed in a database the server never opened, and the server then declined to sign
-     * anything while reporting no configuration problem at all.
-     */
-    private static function env(string $name): ?string
-    {
-        $value = $_ENV[$name] ?? $_SERVER[$name] ?? getenv($name);
-
-        return is_string($value) && $value !== '' ? $value : null;
-    }
-
-    private function baseUri(): string
-    {
-        // getenv() too: whether the environment reaches `$_ENV` depends on `variables_order`,
-        // and under `php -S` it commonly does not. Falling back silently to a different host
-        // than the one the operator asked for changes which agents this app will talk to.
-        return self::env('UCP_MERCHANT_BASE_URI') ?? 'http://localhost:8081';
-    }
-
-    private function signaturePolicy(): string
-    {
-        return self::env('UCP_SIGNATURE_POLICY') ?? 'log';
-    }
-
-    /**
-     * On in dev, and settable in prod for one specific reason.
-     *
-     * Fetching a platform profile over plain http is refused outside this mode, which is
-     * correct for production: a profile carries the keys used to verify every request from
-     * that platform, so fetching it over a channel anyone can rewrite is worthless. The
-     * upstream conformance suite serves its mock agent profile at
-     * `http://localhost:<port>`, and cannot serve https, so a conformance run has no way
-     * to proceed without this. That run is local development by definition.
-     *
-     * It is deliberately its own switch rather than a consequence of `APP_ENV`. The
-     * conformance lane needs this one relaxation and nothing else that `dev` brings, and
-     * a run that quietly got the whole dev container would be one that passes for reasons
-     * nobody chose -- which is exactly what happened while `APP_ENV` was being read from
-     * `$_SERVER` alone and silently resolving to `dev` under the built-in server.
-     */
-    private function profileFetchingDevelopmentMode(): bool
-    {
-        $explicit = self::env('UCP_PROFILE_FETCHING_DEV_MODE');
-        if ($explicit !== null) {
-            return filter_var($explicit, FILTER_VALIDATE_BOOL);
+        if ($trustedProxies !== null) {
+            $frameworkConfig['trusted_proxies'] = $trustedProxies;
+            $frameworkConfig['trusted_headers'] = ['x-forwarded-for', 'x-forwarded-proto', 'x-forwarded-host', 'x-forwarded-port', 'x-forwarded-prefix'];
         }
 
-        return $this->environment === 'dev';
+        $container->extension('framework', $frameworkConfig);
+
+        $container->extension('ucp_sdk', [
+            'protocol' => [
+                'base_uri' => $baseUri,
+                'primary_version' => '2026-08-25',
+                'enabled_versions' => ['2026-08-25', '2026-04-08'],
+            ],
+            'security' => [
+                'signature_policy' => $signaturePolicy,
+                'response_signing_enabled' => $responseSigning,
+                'platform_policy' => $platformPolicy,
+                'allowed_profile_hosts' => $allowedHosts,
+                'ap2_enabled' => true,
+            ],
+            'transport' => [
+                'enabled' => ['rest', 'a2a', 'embedded', 'mcp'],
+                'endpoints' => [
+                    'mcp' => rtrim($baseUri, '/') . '/ucp/mcp',
+                ],
+                'version_endpoints' => [
+                    '2026-04-08' => ['mcp' => rtrim($baseUri, '/') . '/ucp/2026-04-08/mcp'],
+                ],
+                'allowed_embedded_origins' => $allowedEmbeddedOrigins,
+            ],
+            'discovery' => [
+                'profile_cache_max_age' => 300,
+                'development_mode' => $devProfileFetch,
+            ],
+            'idempotency' => [
+                'required' => Env::bool('UCP_IDEMPOTENCY_REQUIRED', false),
+            ],
+            'storage' => [
+                'dsn' => $storageDsn,
+                'encryption_secret' => Env::string('UCP_ENCRYPTION_SECRET', 'ucp-merchant-reference-encryption-key'),
+            ],
+            'agent_card' => [
+                'name' => 'Alpine Gear Reference Merchant',
+                'description' => 'Plain Symfony reference merchant implementing UCP 2026-08-25 and 2026-04-08.',
+            ],
+        ]);
+
+        $services = $container->services()->defaults()->autowire()->autoconfigure();
+        $services->set(MerchantStateStore::class)->args([$stateDir]);
+        $services->set(DemoCatalogFixture::class);
+        $services->set(DemoCatalogProvider::class);
+        $services->set(DemoDiscountProvider::class);
+        $services->set(DemoCartProvider::class);
+        $services->set(DemoCardPaymentHandler::class);
+        $services->set(DemoWalletPaymentHandler::class);
+        $services->set(DemoCheckoutProvider::class)
+            ->arg('$paymentHandlers', \Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator('ucp_sdk.payment_handler'));
+        $services->set(DemoOrderProvider::class);
+        $services->set(DemoPermalinkProvider::class);
+        $services->set(DemoLocationProvider::class);
+        $services->set(DemoLoyaltyProvider::class);
+        $services->set(DemoIdentityLinkingProvider::class);
+        $services->set(DemoIdentityLinkingAuthorization::class);
+        $services->set(DemoIdentityLinkingTokenVerifier::class);
+        $services->set(DemoEmbeddedPageRenderer::class);
+        $services->set(DemoAp2KeysProvider::class);
+        $services->set(ReferenceMcpSessionStage::class);
+        $services->set(ReferenceMcpController::class)->public();
+        $services->set(SimulationController::class)->public();
     }
 
-    /**
-     * @return list<string>
-     */
-    private function allowedProfileHosts(string $baseUri): array
+    protected function configureRoutes(RoutingConfigurator $routes): void
     {
-        $host = parse_url($baseUri, PHP_URL_HOST);
-        $host = is_string($host) && $host !== '' ? $host : 'localhost';
+        $routes->import('@UcpSdkBundle/Resources/config/routes.php');
 
-        // `localhost` and `127.0.0.1` are one host, and which of them appears here depends on
-        // how this app was started rather than on who it should trust. Treating them as
-        // different made the set of reachable agents an accident of configuration -- an agent
-        // profile served on the other spelling was refused, and every operation after it failed
-        // as an empty capability intersection.
-        $loopback = ['localhost', '127.0.0.1', '::1', '[::1]'];
+        $routes->add('merchant_mcp_primary', '/ucp/mcp')
+            ->controller([ReferenceMcpController::class, 'handle'])
+            ->methods(['POST']);
 
-        return in_array($host, $loopback, true) ? $loopback : [$host];
+        $routes->add('merchant_mcp_2026_04_08', '/ucp/2026-04-08/mcp')
+            ->controller([ReferenceMcpController::class, 'handle'])
+            ->defaults(['_ucp_version' => '2026-04-08'])
+            ->methods(['POST']);
+
+        $routes->add('merchant_simulation_advance_order', '/simulation/orders/{id}/advance')
+            ->controller([SimulationController::class, 'advanceOrder'])
+            ->methods(['POST']);
     }
 }

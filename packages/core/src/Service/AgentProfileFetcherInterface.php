@@ -4,15 +4,19 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Service;
 
-use Ucp\Sdk\Exception\AgentProfileException;
-use Ucp\Sdk\Exception\ValidationException;
-use Ucp\Sdk\Model\Profile\PlatformProfile;
+use Ucp\Sdk\Config\RuntimeConfig;
+use Ucp\Sdk\Domain\Profile\PlatformProfile;
+use Ucp\Sdk\Error\UcpProtocolException;
+use Ucp\Sdk\Protocol\ProfileWireCodecInterface;
 
+/**
+ * Fetches and decodes the platform profile named by a `UCP-Agent` header.
+ */
 interface AgentProfileFetcherInterface
 {
     /**
-     * @throws ValidationException   when the URI is unsafe, or the fetched profile is malformed
-     * @throws AgentProfileException when the profile cannot be fetched or is not a profile document
+     * @throws UcpProtocolException `invalid_profile_url`, `profile_not_trusted`, `profile_unreachable`,
+     *                              `profile_malformed`, or `service_unavailable` (with a retry delay) while the discovery budget is spent
      */
-    public function fetch(string $uri): PlatformProfile;
+    public function fetch(string $profileUri, RuntimeConfig $config, ProfileWireCodecInterface $codec): PlatformProfile;
 }

@@ -4,139 +4,159 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Internal\Negotiation;
 
-use Ucp\Sdk\Contract\CapabilityInterface;
-use Ucp\Sdk\Contract\CartCapabilityInterface;
-use Ucp\Sdk\Contract\CatalogCapabilityInterface;
-use Ucp\Sdk\Contract\CheckoutCapabilityInterface;
-use Ucp\Sdk\Contract\DiscountCapabilityInterface;
-use Ucp\Sdk\Contract\IdentityLinkingCapabilityInterface;
-use Ucp\Sdk\Contract\OrderCapabilityInterface;
-use Ucp\Sdk\Contract\TokenizationCapabilityInterface;
-use Ucp\Sdk\Model\Negotiation\NegotiatedCapabilities;
-use Ucp\Sdk\Model\Profile\PlatformProfile;
-use Ucp\Sdk\Model\RequestContext;
+use Ucp\Sdk\Domain\Negotiation\NegotiatedCapability;
+use Ucp\Sdk\Domain\Negotiation\NegotiationResult;
+use Ucp\Sdk\Domain\Negotiation\VersionRequirements;
+use Ucp\Sdk\Domain\Profile\BusinessProfile;
+use Ucp\Sdk\Domain\Profile\PlatformProfile;
+use Ucp\Sdk\Domain\Profile\ProfileEntity;
 use Ucp\Sdk\Service\CapabilityNegotiatorInterface;
-use Ucp\Sdk\Service\CapabilityRegistryInterface;
-use Ucp\Sdk\Service\PaymentHandlerRegistryInterface;
 
-/** @internal */
+/**
+ * Capability negotiation as the spec defines it (overview, "Capability Negotiation"):
+ *
+ * 1. a capability is in the intersection when both profiles list it at the same version; with
+ *    several shared versions the latest date wins, with none the capability is excluded;
+ * 2. an extension whose parents (`extends`) are all gone is pruned, repeatedly, until stable;
+ * 3. `requires` does not select versions, it verifies the selected ones: an extension whose
+ *    requirements fail is excluded and the pruning runs again.
+ */
 final class DefaultCapabilityNegotiator implements CapabilityNegotiatorInterface
 {
-    public function __construct(
-        private readonly CapabilityRegistryInterface $capabilityRegistry,
-        private readonly PaymentHandlerRegistryInterface $paymentHandlerRegistry,
-        private readonly NegotiatedCapabilityResolver $capabilityResolver = new NegotiatedCapabilityResolver(),
-    ) {
-    }
-
-    public function negotiate(?PlatformProfile $platformProfile, RequestContext $context): NegotiatedCapabilities
+    public function negotiate(BusinessProfile $business, PlatformProfile $platform, array $requirements = []): NegotiationResult
     {
-        if ($platformProfile === null) {
-            return new NegotiatedCapabilities();
-        }
+        $selected = $this->intersect($business->capabilities, $platform->capabilities);
 
-        $localCapabilities = [];
-        $operationCapabilityMap = [];
-        foreach ($this->capabilityRegistry->all() as $capability) {
-            $descriptor = $capability->describe();
-            if ($context->runtimeConfiguration !== null && ! $context->runtimeConfiguration->isCapabilityEnabled($descriptor->name)) {
-                continue;
-            }
+        do {
+            $before = count($selected);
+            $selected = $this->pruneOrphans($selected);
+            $selected = $this->dropUnmet($selected, $requirements, $business->version);
+        } while (count($selected) !== $before);
 
-            $localCapabilities[$descriptor->name] = $descriptor;
-
-            foreach ($this->supportedOperations($capability) as $operation) {
-                $operationCapabilityMap[$operation][] = $descriptor->name;
-            }
-        }
-
-        $capabilities = $this->capabilityResolver->resolve(
-            array_intersect_key($platformProfile->capabilities, $localCapabilities),
-            $localCapabilities,
-            $context->runtimeConfiguration?->version,
+        return new NegotiationResult(
+            $business->version,
+            $selected,
+            $this->intersectPaymentHandlers($business->paymentHandlers, $platform->paymentHandlers),
         );
-
-        $localPaymentHandlerIds = [];
-        $localPaymentHandlers = [];
-        foreach ($this->paymentHandlerRegistry->all() as $handler) {
-            $descriptor = $handler->describe($context);
-            $localPaymentHandlerIds[] = $descriptor->id;
-            $localPaymentHandlers[$descriptor->id] = $descriptor;
-        }
-
-        $remotePaymentHandlerIds = [];
-        foreach ($platformProfile->paymentHandlers as $handlers) {
-            foreach ($handlers as $handler) {
-                $remotePaymentHandlerIds[] = $handler->id;
-            }
-        }
-
-        $paymentHandlerIds = array_values(array_intersect($localPaymentHandlerIds, $remotePaymentHandlerIds));
-        $paymentHandlers = [];
-        foreach ($paymentHandlerIds as $id) {
-            $descriptor = $localPaymentHandlers[$id] ?? null;
-            if ($descriptor === null) {
-                continue;
-            }
-
-            $paymentHandlers[$descriptor->name][] = $descriptor;
-        }
-
-        $negotiatedCapabilityNames = array_keys($capabilities);
-        foreach ($operationCapabilityMap as $operation => $names) {
-            $filtered = array_values(array_filter(
-                array_values(array_unique($names)),
-                static fn (string $name): bool => in_array($name, $negotiatedCapabilityNames, true),
-            ));
-
-            if ($filtered === []) {
-                unset($operationCapabilityMap[$operation]);
-
-                continue;
-            }
-
-            $operationCapabilityMap[$operation] = $filtered;
-        }
-
-        return new NegotiatedCapabilities($capabilities, $paymentHandlerIds, $operationCapabilityMap, $paymentHandlers);
     }
 
     /**
-     * @return list<string>
+     * @param array<string, list<ProfileEntity>> $business
+     * @param array<string, list<ProfileEntity>> $platform
+     *
+     * @return array<string, NegotiatedCapability>
      */
-    private function supportedOperations(CapabilityInterface $capability): array
+    private function intersect(array $business, array $platform): array
     {
-        $operations = [];
+        $selected = [];
 
-        if ($capability instanceof CatalogCapabilityInterface) {
-            $operations = [...$operations, 'catalog.search', 'catalog.lookup', 'catalog.product'];
+        foreach ($business as $name => $entries) {
+            $versions = $this->versions($platform[$name] ?? []);
+            $shared = array_filter($entries, static fn (ProfileEntity $entry): bool => in_array($entry->version, $versions, true));
+
+            if ($shared === []) {
+                continue;
+            }
+
+            usort($shared, static fn (ProfileEntity $a, ProfileEntity $b): int => strcmp($b->version, $a->version));
+            $selected[$name] = new NegotiatedCapability($name, $shared[0]->version, $shared[0]);
         }
 
-        if ($capability instanceof CartCapabilityInterface) {
-            $operations = [...$operations, 'cart.create', 'cart.update', 'cart.get', 'cart.cancel'];
-        }
-
-        if ($capability instanceof DiscountCapabilityInterface) {
-            $operations = [...$operations, 'discount.apply', 'cart.create', 'cart.update', 'checkout.create', 'checkout.update'];
-        }
-
-        if ($capability instanceof CheckoutCapabilityInterface) {
-            $operations = [...$operations, 'checkout.create', 'checkout.update', 'checkout.get', 'checkout.complete', 'checkout.cancel'];
-        }
-
-        if ($capability instanceof TokenizationCapabilityInterface) {
-            $operations[] = 'tokenization';
-        }
-
-        if ($capability instanceof IdentityLinkingCapabilityInterface) {
-            $operations = [...$operations, 'oauth.metadata', 'oauth.authorize', 'oauth.token'];
-        }
-
-        if ($capability instanceof OrderCapabilityInterface) {
-            $operations[] = 'order.get';
-        }
-
-        return array_values(array_unique($operations));
+        return $selected;
     }
 
+    /**
+     * @param array<string, NegotiatedCapability> $selected
+     *
+     * @return array<string, NegotiatedCapability>
+     */
+    private function pruneOrphans(array $selected): array
+    {
+        do {
+            $before = count($selected);
+
+            foreach ($selected as $name => $capability) {
+                $parents = $capability->business->extends;
+
+                if ($parents !== [] && array_intersect($parents, array_keys($selected)) === []) {
+                    unset($selected[$name]);
+                }
+            }
+        } while (count($selected) !== $before);
+
+        return $selected;
+    }
+
+    /**
+     * @param array<string, NegotiatedCapability> $selected
+     * @param array<string, VersionRequirements>  $requirements
+     *
+     * @return array<string, NegotiatedCapability>
+     */
+    private function dropUnmet(array $selected, array $requirements, string $protocolVersion): array
+    {
+        foreach ($selected as $name => $capability) {
+            $required = $requirements[$name] ?? null;
+
+            if ($required !== null && ! $this->satisfied($required, $selected, $protocolVersion)) {
+                unset($selected[$name]);
+            }
+        }
+
+        return $selected;
+    }
+
+    /**
+     * @param array<string, NegotiatedCapability> $selected
+     */
+    private function satisfied(VersionRequirements $required, array $selected, string $protocolVersion): bool
+    {
+        if ($required->protocol !== null && ! $required->protocol->accepts($protocolVersion)) {
+            return false;
+        }
+
+        foreach ($required->capabilities as $name => $constraint) {
+            if (! isset($selected[$name]) || ! $constraint->accepts($selected[$name]->version)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Payment handlers carry no spec-defined intersection beyond their registry name, so the
+     * SDK keeps the business's own entries (their ids are the business's to choose) for each
+     * handler name the platform also lists at one of the same versions.
+     *
+     * @param array<string, list<ProfileEntity>> $business
+     * @param array<string, list<ProfileEntity>> $platform
+     *
+     * @return array<string, list<ProfileEntity>>
+     */
+    private function intersectPaymentHandlers(array $business, array $platform): array
+    {
+        $shared = [];
+
+        foreach ($business as $name => $entries) {
+            $versions = $this->versions($platform[$name] ?? []);
+            $usable = array_values(array_filter($entries, static fn (ProfileEntity $entry): bool => in_array($entry->version, $versions, true)));
+
+            if ($usable !== []) {
+                $shared[$name] = $usable;
+            }
+        }
+
+        return $shared;
+    }
+
+    /**
+     * @param list<ProfileEntity> $entries
+     *
+     * @return list<string>
+     */
+    private function versions(array $entries): array
+    {
+        return array_map(static fn (ProfileEntity $entry): string => $entry->version, $entries);
+    }
 }
