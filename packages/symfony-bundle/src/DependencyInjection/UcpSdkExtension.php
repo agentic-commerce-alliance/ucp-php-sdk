@@ -519,6 +519,9 @@ final class UcpSdkExtension extends Extension
             new Reference(PublicRequestUriResolverInterface::class),
             new Reference(RestErrorRenderer::class),
             new Reference(SymfonyHttpBridge::class),
+            new Reference(UcpOperationBus::class),
+            new Reference(ProtocolPackRegistry::class),
+            new Reference(DiagnosticLoggerInterface::class),
             new TaggedIteratorArgument(self::TAG_EMBEDDED_RENDERER),
         ]))->addTag('controller.service_arguments')->setPublic(true));
 

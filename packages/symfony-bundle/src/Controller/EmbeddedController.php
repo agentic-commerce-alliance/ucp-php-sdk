@@ -7,12 +7,20 @@ namespace Ucp\Sdk\Symfony\Controller;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Ucp\Sdk\Config\RuntimeConfig;
+use Ucp\Sdk\Domain\Http\HttpRequest;
 use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
+use Ucp\Sdk\Error\ProtocolErrorCatalog;
+use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\RestErrorRenderer;
 use Ucp\Sdk\Internal\Json;
+use Ucp\Sdk\Kernel\Operation\UcpOperationBus;
+use Ucp\Sdk\Kernel\RequestContext;
+use Ucp\Sdk\Protocol\ProtocolPackRegistry;
+use Ucp\Sdk\Service\DiagnosticLoggerInterface;
 use Ucp\Sdk\Service\PublicRequestUriResolverInterface;
 use Ucp\Sdk\Service\RuntimeConfigResolverInterface;
+use Ucp\Sdk\Symfony\Bridge\EmbeddedPage;
 use Ucp\Sdk\Symfony\Bridge\EmbeddedPageRendererInterface;
 use Ucp\Sdk\Symfony\Bridge\OriginMatcher;
 use Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge;
@@ -29,6 +37,10 @@ use Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge;
  *   `X-Robots-Tag: noindex, nofollow` on every response, refusals included: the page URL carries
  *   the cart or checkout id and the host's `ec_auth` token, and the page shows buyer data.
  * - Resolves self/REST links via {@see PublicRequestUriResolverInterface} (zero `$request->getUri()`).
+ * - Hands each {@see EmbeddedPageRendererInterface} an {@see EmbeddedPage} with the resolved request
+ *   context, and renders what a renderer throws as an error response with the headers above:
+ *   `not_found` as `404`, since a page load is not an API call that reports outcomes with `200`.
+ *   An internal error is logged, as the kernel logs it.
  */
 final class EmbeddedController
 {
@@ -40,6 +52,9 @@ final class EmbeddedController
         private readonly PublicRequestUriResolverInterface $uris,
         private readonly RestErrorRenderer $restErrors,
         private readonly SymfonyHttpBridge $bridge,
+        private readonly UcpOperationBus $bus,
+        private readonly ProtocolPackRegistry $packs,
+        private readonly DiagnosticLoggerInterface $logger,
         private readonly iterable $renderers = [],
     ) {
     }
@@ -65,7 +80,7 @@ final class EmbeddedController
 
         $response = strtoupper($request->getMethod()) === 'OPTIONS'
             ? new Response('', Response::HTTP_NO_CONTENT)
-            : $this->customPage($type, $id, $request) ?? new Response(
+            : $this->customPage($type, $id, $request, $resolved, $verifiedOrigin) ?? new Response(
                 Json::encode([
                     'type' => $type,
                     'id' => $id,
@@ -100,17 +115,46 @@ final class EmbeddedController
         );
     }
 
-    private function customPage(string $type, string $id, Request $request): ?Response
+    private function customPage(string $type, string $id, Request $request, ResolvedRequest $resolved, ?string $verifiedOrigin): ?Response
     {
-        foreach ($this->renderers as $renderer) {
-            $custom = $renderer->render($type, $id, $request);
+        $page = null;
+        $requestId = bin2hex(random_bytes(8));
 
-            if ($custom instanceof Response) {
-                return $custom;
+        try {
+            foreach ($this->renderers as $renderer) {
+                $page ??= new EmbeddedPage($type, $id, $request, $this->context($resolved, $requestId), $verifiedOrigin, $this->bus->execute(...));
+                $custom = $renderer->render($page);
+
+                if ($custom instanceof Response) {
+                    return $custom;
+                }
             }
+        } catch (\Throwable $failure) {
+            return $this->failure($failure, $requestId);
         }
 
         return null;
+    }
+
+    private function context(ResolvedRequest $resolved, string $requestId): RequestContext
+    {
+        $http = $resolved->http;
+        $public = new HttpRequest($http->method, $this->uris->resolve($http), $http->headers, $http->query, $http->body);
+
+        return new RequestContext(Transport::Embedded, $public, $resolved->config, $requestId, $resolved->version, $this->packs->get($resolved->version));
+    }
+
+    private function failure(\Throwable $failure, string $requestId): Response
+    {
+        $error = ProtocolErrorCatalog::resolve($failure);
+
+        if ($error->descriptor->ucpCode === ProtocolErrorCode::InternalError->value) {
+            $this->logger->log('error', 'Embedded page failed with an internal error.', ['request_id' => $requestId, 'exception' => $failure]);
+        }
+
+        $response = SymfonyHttpBridge::toSymfonyResponse($this->restErrors->render($error));
+
+        return $error->descriptor->ucpCode === ProtocolErrorCode::NotFound->value ? $response->setStatusCode(Response::HTTP_NOT_FOUND) : $response;
     }
 
     private function restLink(RuntimeConfig $config, UcpProtocolVersion $version, string $type, string $id): string

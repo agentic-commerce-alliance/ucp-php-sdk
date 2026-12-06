@@ -57,6 +57,7 @@ use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
+use Ucp\Sdk\Internal\Json;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Protocol\ProfileWireCodecInterface;
 use Ucp\Sdk\Protocol\SchemaDirection;
@@ -79,9 +80,12 @@ use Ucp\Sdk\Security\PkceVerifier;
 use Ucp\Sdk\Security\Rfc9421RequestSigner;
 use Ucp\Sdk\Service\AgentKeyDirectoryFetcherInterface;
 use Ucp\Sdk\Service\AgentProfileFetcherInterface;
+use Ucp\Sdk\Service\DiagnosticLoggerInterface;
 use Ucp\Sdk\Service\RuntimeConfigResolverInterface;
 use Ucp\Sdk\Service\SchemaValidatorInterface;
 use Ucp\Sdk\Service\SystemClock;
+use Ucp\Sdk\Symfony\Bridge\EmbeddedPage;
+use Ucp\Sdk\Symfony\Bridge\EmbeddedPageRendererInterface;
 use Ucp\Sdk\Symfony\Bridge\PublishedSigningKeysResolver;
 use Ucp\Sdk\Symfony\Bridge\RawRequestUriExtractor;
 use Ucp\Sdk\Symfony\Bridge\RequestUriExtractorInterface;
@@ -745,6 +749,87 @@ final class UcpSdkBundleKernelTest extends TestCase
         $denied = $kernel->handle(Request::create('https://shop.example/ucp/embedded/checkout/chk_1', 'GET', [], [], [], ['HTTP_ORIGIN' => 'https://frame.example']));
         self::assertSame(403, $denied->getStatusCode());
         self::assertSame("frame-ancestors 'self' https://frame.example", $denied->headers->get('Content-Security-Policy'));
+    }
+
+    #[Test]
+    public function anEmbeddedRendererReadsTheResourceThroughTheOperationBus(): void
+    {
+        $kernel = $this->bootKernel(['checkout' => true, 'embedded_renderer' => true]);
+
+        $response = $kernel->handle(Request::create('https://shop.example/ucp/embedded/checkout/chk_1', 'GET', [], [], [], ['HTTP_ORIGIN' => 'https://host.example']));
+
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+        $page = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($page);
+        $body = $page['body'];
+        self::assertIsArray($body);
+        $envelope = $body['ucp'];
+        self::assertIsArray($envelope);
+        self::assertSame(['embedded', '2026-08-25', 'https://host.example', '/ucp/embedded/checkout/chk_1', 'get_checkout', 'success', 'chk_1', '2026-08-25'], [$page['transport'], $page['version'], $page['origin'], $page['path'], $page['operation'], $page['status'], $body['id'], $envelope['version']]);
+        self::assertSame("frame-ancestors 'self' https://host.example", $response->headers->get('Content-Security-Policy'));
+    }
+
+    #[Test]
+    public function aResourceTheProviderDoesNotFindReachesTheRendererAsABusinessOutcome(): void
+    {
+        $kernel = $this->bootKernel(['embedded_renderer' => true]);
+
+        $response = $kernel->handle(Request::create('https://shop.example/ucp/2026-04-08/embedded/cart/cart-9', 'GET'));
+
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+        $page = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($page);
+        $body = $page['body'];
+        self::assertIsArray($body);
+        $messages = $body['messages'];
+        self::assertIsArray($messages);
+        $message = $messages[0];
+        self::assertIsArray($message);
+        self::assertSame(['2026-04-08', 'get_cart', 'error', 'not_found'], [$page['version'], $page['operation'], $page['status'], $message['code']]);
+    }
+
+    #[Test]
+    public function aNotFoundARendererThrowsIsA404WithTheEmbeddedHeaders(): void
+    {
+        $kernel = $this->bootKernel(['embedded_renderer' => true]);
+
+        $response = $kernel->handle(Request::create('https://shop.example/ucp/embedded/checkout/renderer-not-found', 'GET'));
+
+        self::assertSame(404, $response->getStatusCode());
+        self::assertStringContainsString('"code":"not_found"', (string) $response->getContent());
+        self::assertSame("frame-ancestors 'self' https://host.example", $response->headers->get('Content-Security-Policy'));
+        self::assertSame('no-store, private', $response->headers->get('Cache-Control'));
+        self::assertFalse($response->headers->has('X-Frame-Options'));
+    }
+
+    #[Test]
+    public function aFailingRendererIsAnInternalErrorWithTheEmbeddedHeaders(): void
+    {
+        $kernel = $this->bootKernel(['embedded_renderer' => true]);
+
+        $response = $kernel->handle(Request::create('https://shop.example/ucp/embedded/checkout/renderer-fails', 'GET'));
+
+        self::assertSame(500, $response->getStatusCode());
+        self::assertStringContainsString('"code":"internal_error"', (string) $response->getContent());
+        self::assertStringNotContainsString('renderer bug', (string) $response->getContent());
+        $logger = $kernel->getContainer()->get(DiagnosticLoggerInterface::class);
+        self::assertInstanceOf(RecordingDiagnosticLogger::class, $logger);
+        self::assertCount(1, $logger->entries);
+        self::assertSame(['error', 'Embedded page failed with an internal error.'], [$logger->entries[0]['level'], $logger->entries[0]['message']]);
+        self::assertInstanceOf(\RuntimeException::class, $logger->entries[0]['context']['exception'] ?? null);
+        self::assertSame("frame-ancestors 'self' https://host.example", $response->headers->get('Content-Security-Policy'));
+        self::assertSame('no-store, private', $response->headers->get('Cache-Control'));
+    }
+
+    #[Test]
+    public function aRendererThatPassesLeavesTheDefaultEmbeddedDocument(): void
+    {
+        $kernel = $this->bootKernel(['embedded_renderer' => true]);
+
+        $response = $kernel->handle(Request::create('https://shop.example/ucp/embedded/payment-action/act_1', 'GET'));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertStringContainsString('"mode":"embedded"', (string) $response->getContent());
     }
 
     #[Test]
@@ -1709,6 +1794,11 @@ final class BundleTestKernel extends Kernel
             $container->register(CheckoutProviderInterface::class, FakeCheckoutProvider::class);
         }
 
+        if (($this->options['embedded_renderer'] ?? false) === true) {
+            $container->register(ReadingEmbeddedPageRenderer::class)->addTag('ucp_sdk.embedded_renderer');
+            $container->register(DiagnosticLoggerInterface::class, RecordingDiagnosticLogger::class)->setPublic(true);
+        }
+
         if (($this->options['ap2'] ?? false) === true) {
             $container->register(CheckoutAp2KeysInterface::class, FakeAp2Keys::class);
         }
@@ -1784,6 +1874,42 @@ final class BundleTestKernel extends Kernel
     protected function configureRoutes(RoutingConfigurator $routes): void
     {
         $routes->import(__DIR__ . '/../../src/Resources/config/routes.php');
+    }
+}
+
+/**
+ * Answers with what it was handed and what `read()` returned, throws for two reserved ids and
+ * passes a payment-action page on.
+ *
+ * @internal
+ */
+final class ReadingEmbeddedPageRenderer implements EmbeddedPageRendererInterface
+{
+    public function render(EmbeddedPage $page): ?Response
+    {
+        if ($page->id === 'renderer-not-found') {
+            throw \Ucp\Sdk\Error\ResourceNotFoundException::forResource('checkout', $page->id);
+        }
+
+        if ($page->id === 'renderer-fails') {
+            throw new \RuntimeException('renderer bug');
+        }
+
+        $result = $page->read();
+
+        if ($result === null) {
+            return null;
+        }
+
+        return new Response(Json::encode([
+            'transport' => $page->context->transport->value,
+            'version' => $page->context->version()->value,
+            'origin' => $page->verifiedOrigin,
+            'path' => $page->request->getPathInfo(),
+            'operation' => $page->operation(),
+            'status' => $result->status->value,
+            'body' => $result->body,
+        ]), 200, ['Content-Type' => 'application/json']);
     }
 }
 
@@ -2088,6 +2214,20 @@ final class OriginalRequestUriExtractor implements RequestUriExtractorInterface
         $original = $request->attributes->get(self::ATTRIBUTE);
 
         return is_string($original) ? $request->getSchemeAndHttpHost() . $original : (new RawRequestUriExtractor())->extract($request);
+    }
+}
+
+/** @internal */
+final class RecordingDiagnosticLogger implements DiagnosticLoggerInterface
+{
+    /**
+     * @var list<array{level: string, message: string, context: array<string, mixed>}>
+     */
+    public array $entries = [];
+
+    public function log(string $level, string $message, array $context = []): void
+    {
+        $this->entries[] = ['level' => $level, 'message' => $message, 'context' => $context];
     }
 }
 
