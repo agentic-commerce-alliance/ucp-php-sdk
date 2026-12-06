@@ -16,6 +16,7 @@ final class OrderAdjustment
      * @param string                  $occurredAt RFC 3339 date-time
      * @param list<OrderLineQuantity> $lineItems  signed quantities
      * @param list<Total>        $totals
+     * @param ?string                 $description human-readable reason, such as "Defective item"
      */
     public function __construct(
         public readonly string $id,
@@ -24,6 +25,7 @@ final class OrderAdjustment
         public readonly OrderAdjustmentStatus $status,
         public readonly array $lineItems = [],
         public readonly array $totals = [],
+        public readonly ?string $description = null,
     ) {
     }
 }

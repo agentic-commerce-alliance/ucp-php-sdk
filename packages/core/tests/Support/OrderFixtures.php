@@ -6,6 +6,8 @@ namespace Ucp\Sdk\Tests\Support;
 
 use Ucp\Sdk\Domain\Common\Item;
 use Ucp\Sdk\Domain\Common\JsonObject;
+use Ucp\Sdk\Domain\Common\Message;
+use Ucp\Sdk\Domain\Common\MessageType;
 use Ucp\Sdk\Domain\Common\QuantityUnit;
 use Ucp\Sdk\Domain\Common\Total;
 use Ucp\Sdk\Domain\Common\Unit;
@@ -49,12 +51,12 @@ final class OrderFixtures
                 ),
             ],
             [new Total('subtotal', 9000), new Total('discount', -500, 'Spring sale'), new Total('total', 8500)],
-            [new OrderExpectation('exp_1', [new OrderLineQuantity('li_1', 3)], 'shipping', $destination, '2026-02-01T00:00:00Z')],
-            [new OrderFulfillmentEvent('evt_1', '2026-01-20T10:00:00Z', 'shipped', [new OrderLineQuantity('li_1', 1)], '1Z999', 'https://carrier.example/1Z999', 'UPS')],
-            [new OrderAdjustment('adj_1', 'refund', '2026-01-25T10:00:00Z', OrderAdjustmentStatus::Completed, [new OrderLineQuantity('li_2', -1)], [new Total('total', -1500)])],
+            [new OrderExpectation('exp_1', [new OrderLineQuantity('li_1', 3)], 'shipping', $destination, '2026-02-01T00:00:00Z', 'Arrives in 5-8 business days')],
+            [new OrderFulfillmentEvent('evt_1', '2026-01-20T10:00:00Z', 'shipped', [new OrderLineQuantity('li_1', 1)], '1Z999', 'https://carrier.example/1Z999', 'UPS', 'Out for delivery')],
+            [new OrderAdjustment('adj_1', 'refund', '2026-01-25T10:00:00Z', OrderAdjustmentStatus::Completed, [new OrderLineQuantity('li_2', -1)], [new Total('total', -1500)], 'Defective item')],
             'Order #1001',
             [new JsonObject(['type' => 'dev.ucp.shopping.policy.return', 'description' => ['plain' => '30 day returns'], 'url' => 'https://shop.example/returns'])],
-            [new JsonObject(['type' => 'info', 'code' => 'shipped_in_parts', 'content' => 'Shipping in two parts.'])],
+            [new Message(MessageType::Info, 'Shipping in two parts.', 'shipped_in_parts')],
         );
     }
 }

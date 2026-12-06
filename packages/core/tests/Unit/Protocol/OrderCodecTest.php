@@ -74,6 +74,26 @@ final class OrderCodecTest extends TestCase
 
     #[Test]
     #[DataProvider('codecs')]
+    public function theHumanReadableDescriptionsReachTheWire(UcpProtocolVersion $version, WireEncoderInterface $codec): void
+    {
+        $wire = WireJson::object(Json::encode($this->envelope($version, $codec, OrderFixtures::order())));
+
+        self::assertSame('Arrives in 5-8 business days', WireJson::at($wire, 'fulfillment', 'expectations', 0, 'description'));
+        self::assertSame('Out for delivery', WireJson::at($wire, 'fulfillment', 'events', 0, 'description'));
+        self::assertSame('Defective item', WireJson::at($wire, 'adjustments', 0, 'description'));
+    }
+
+    #[Test]
+    #[DataProvider('codecs')]
+    public function aMessageIsEncodedLikeEveryOtherBusinessOutcomeMessage(UcpProtocolVersion $version, WireEncoderInterface $codec): void
+    {
+        $wire = WireJson::object(Json::encode($this->envelope($version, $codec, OrderFixtures::order())));
+
+        self::assertSame(['type' => 'info', 'code' => 'shipped_in_parts', 'content' => 'Shipping in two parts.'], WireJson::at($wire, 'messages', 0));
+    }
+
+    #[Test]
+    #[DataProvider('codecs')]
     public function theEnvelopeIsTheOnlyHolderOfTheUcpKey(UcpProtocolVersion $version, WireEncoderInterface $codec): void
     {
         $body = $codec->encode(OrderModule::getOrderDefinition(), OrderFixtures::order());

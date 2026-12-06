@@ -57,7 +57,7 @@ final class OrderDocumentEncoder
         }
 
         if ($order->messages !== []) {
-            $document['messages'] = $order->messages;
+            $document['messages'] = array_map($this->common->encodeMessage(...), $order->messages);
         }
 
         if ($order->attribution !== null) {
@@ -153,7 +153,13 @@ final class OrderDocumentEncoder
             'destination' => $expectation->destination,
         ];
 
-        return $expectation->fulfillableOn === null ? $wire : $wire + ['fulfillable_on' => $expectation->fulfillableOn];
+        foreach (['description' => $expectation->description, 'fulfillable_on' => $expectation->fulfillableOn] as $key => $value) {
+            if ($value !== null) {
+                $wire[$key] = $value;
+            }
+        }
+
+        return $wire;
     }
 
     /**
@@ -168,7 +174,7 @@ final class OrderDocumentEncoder
             'line_items' => array_map($this->reference(...), $event->lineItems),
         ];
 
-        foreach (['tracking_number' => $event->trackingNumber, 'tracking_url' => $event->trackingUrl, 'carrier' => $event->carrier] as $key => $value) {
+        foreach (['tracking_number' => $event->trackingNumber, 'tracking_url' => $event->trackingUrl, 'carrier' => $event->carrier, 'description' => $event->description] as $key => $value) {
             if ($value !== null) {
                 $wire[$key] = $value;
             }
@@ -195,6 +201,10 @@ final class OrderDocumentEncoder
 
         if ($adjustment->totals !== []) {
             $wire['totals'] = array_map($this->total(...), $adjustment->totals);
+        }
+
+        if ($adjustment->description !== null) {
+            $wire['description'] = $adjustment->description;
         }
 
         return $wire;
