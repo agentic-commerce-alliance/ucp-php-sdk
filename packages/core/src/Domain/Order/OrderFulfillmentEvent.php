@@ -12,6 +12,7 @@ final class OrderFulfillmentEvent
     /**
      * @param list<OrderLineQuantity> $lineItems
      * @param string                  $occurredAt RFC 3339 date-time
+     * @param ?string                 $description human-readable shipment status, such as "Out for delivery"
      */
     public function __construct(
         public readonly string $id,
@@ -21,6 +22,7 @@ final class OrderFulfillmentEvent
         public readonly ?string $trackingNumber = null,
         public readonly ?string $trackingUrl = null,
         public readonly ?string $carrier = null,
+        public readonly ?string $description = null,
     ) {
     }
 }

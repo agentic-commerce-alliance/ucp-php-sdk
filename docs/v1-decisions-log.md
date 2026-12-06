@@ -523,6 +523,16 @@ Found porting the Shopware plugin's checkout MCP tools onto `1.0.0-beta7`
 | PF3 | `IdempotencyConfig::$required` keeps its default `false`. | The REST prose says servers "SHOULD support" the key ("When provided, the server MUST ..."), so a business that accepts a write without one is still conformant. Requiring it is the business's choice, and with PF1 that choice is conformant too. |
 | PF4 | No validate-only entry point on `UcpKernel` (no `validate()`), so there is no SDK dry run of `complete_checkout`. | No UCP version defines a dry run or validate-only mode. Request schema validation runs in the dispatch stage, as the module decodes the body right before it calls the provider. The failures a completion actually hits, such as stock, price, payment handler and the PSP, happen in the provider, and a stop before the provider cannot see them. The spec's own pre-completion signal is the checkout status `ready_for_complete` ("platform can finalize programmatically", `shopping/checkout/index.md`), which `get_checkout` already returns. |
 
+## Plugin friction: order domain
+
+Found porting the Shopware plugin's orders onto `1.0.0-beta8`
+(https://github.com/shopware/agentic-commerce/pull/441, its decisions O1 to O14).
+
+| # | Decision | Reason |
+|---|---|---|
+| OD1 | `OrderAdjustment`, `OrderExpectation` and `OrderFulfillmentEvent` gain `?string $description` as their last constructor parameter, written when not `null`. | The pinned `types/adjustment.json`, `expectation.json` and `fulfillment_event.json` define `description` in both versions, and nothing else on those objects carries the human-readable reason, promise or status. The last position keeps positional constructions working. |
+| OD2 | `Order::$messages` is `list<Domain\Common\Message>`, encoded by `AbstractCommonCodec::encodeMessage()`. Supersedes DC7. | `order.json` references the same message type as `cart.json` and `checkout.json` (`common/types/message.json` in 2026-08-25, `shopping/types/message.json` in 2026-04-08), whose domain objects already take `Message`. DC7 deferred the change because it touches a stable signature; that is cheaper before 1.0.0 than after, and `Message` refuses an error or warning without `code` and an error without `severity`, which `message_error.json` and `message_warning.json` require in both versions and a `JsonObject` let through. |
+
 ## Plugin friction: accessors
 
 Found porting the Shopware plugin's orders and cart tools onto `1.0.0-beta8`

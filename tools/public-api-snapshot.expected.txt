@@ -376,11 +376,11 @@ class Ucp\Sdk\Domain\Negotiation\VersionRequirements
 class Ucp\Sdk\Domain\Order\Order
   - __construct(string $id, string $checkoutId, string $permalinkUrl, string $currency, array $lineItems, array $totals, array $expectations = [], array $events = [], array $adjustments = [], ?string $label = null, array $policies = [], array $messages = [], ?Ucp\Sdk\Domain\Common\JsonObject $attribution = null)
 class Ucp\Sdk\Domain\Order\OrderAdjustment
-  - __construct(string $id, string $type, string $occurredAt, Ucp\Sdk\Enum\OrderAdjustmentStatus $status, array $lineItems = [], array $totals = [])
+  - __construct(string $id, string $type, string $occurredAt, Ucp\Sdk\Enum\OrderAdjustmentStatus $status, array $lineItems = [], array $totals = [], ?string $description = null)
 class Ucp\Sdk\Domain\Order\OrderExpectation
-  - __construct(string $id, array $lineItems, string $methodType, Ucp\Sdk\Domain\Common\JsonObject $destination, ?string $fulfillableOn = null)
+  - __construct(string $id, array $lineItems, string $methodType, Ucp\Sdk\Domain\Common\JsonObject $destination, ?string $fulfillableOn = null, ?string $description = null)
 class Ucp\Sdk\Domain\Order\OrderFulfillmentEvent
-  - __construct(string $id, string $occurredAt, string $type, array $lineItems, ?string $trackingNumber = null, ?string $trackingUrl = null, ?string $carrier = null)
+  - __construct(string $id, string $occurredAt, string $type, array $lineItems, ?string $trackingNumber = null, ?string $trackingUrl = null, ?string $carrier = null, ?string $description = null)
 class Ucp\Sdk\Domain\Order\OrderLineItem
   - __construct(string $id, Ucp\Sdk\Domain\Common\Item $item, Ucp\Sdk\Domain\Order\OrderQuantity $quantity, array $totals = [], ?string $parentId = null)
   - status(): Ucp\Sdk\Enum\OrderLineStatus
