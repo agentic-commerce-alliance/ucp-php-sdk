@@ -172,7 +172,11 @@ survive it.
 
 Implement `Ucp\Sdk\Symfony\Bridge\EmbeddedPageRendererInterface` to render cart,
 checkout and payment-action pages. It is tagged `ucp_sdk.embedded_renderer`
-automatically; origin and frame-ancestor checks stay in the SDK.
+automatically; origin and frame-ancestor checks stay in the SDK. `render()` receives an
+`EmbeddedPage` with the resolved `RequestContext` and the verified `Origin`, and
+`$page->read()` returns the cart or checkout as the REST binding encodes it. The SDK does
+not authenticate the page load, so check the plugin's own token from the page URL before
+calling `read()`.
 
 ### Plugin-only concerns
 
