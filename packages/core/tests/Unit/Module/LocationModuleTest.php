@@ -45,8 +45,7 @@ final class LocationModuleTest extends TestCase
         $operations = $this->module->operations();
 
         self::assertSame(['dev.ucp.common.location.search', 'dev.ucp.common.location.lookup'], $this->module->capabilities());
-        self::assertSame(['search_locations', 'lookup_locations'], LocationModule::OPERATIONS);
-        self::assertSame(LocationModule::OPERATIONS, array_map(static fn ($d): string => $d->name, $operations));
+        self::assertSame(['search_locations', 'lookup_locations'], array_map(static fn ($d): string => $d->name, $operations));
         self::assertSame(['/locations/search', '/locations/lookup'], array_map(static fn ($d): string => $d->httpPath, $operations));
         self::assertSame([UcpProtocolVersion::V20260825], $this->module->availableIn());
     }

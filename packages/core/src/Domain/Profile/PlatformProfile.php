@@ -46,7 +46,7 @@ final class PlatformProfile
     public function orderWebhookUrl(): ?string
     {
         foreach ($this->capabilities[UcpCapability::Order->value] ?? [] as $entry) {
-            $url = $entry->config?->members['webhook_url'] ?? null;
+            $url = $entry->config->members['webhook_url'] ?? null;
 
             if (is_string($url) && trim($url) !== '') {
                 return $url;

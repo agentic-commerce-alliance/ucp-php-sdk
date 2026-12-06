@@ -63,14 +63,12 @@ final class CatalogCartModulesTest extends TestCase
     }
 
     #[Test]
-    public function theOperationConstantsNameExactlyTheOperationsEachModuleDefines(): void
+    public function theCartOperationConstantsNameExactlyTheOperationsTheModuleDefines(): void
     {
         $names = static fn (CapabilityModuleInterface $module): array => array_map(static fn (OperationDefinition $operation): string => $operation->name, $module->operations());
 
         self::assertSame(['create_cart', 'get_cart', 'update_cart', 'cancel_cart'], CartModule::OPERATIONS);
         self::assertSame(CartModule::OPERATIONS, $names(new CartModule($this->carts)));
-        self::assertSame(['search_catalog', 'lookup_catalog', 'get_product'], CatalogModule::OPERATIONS);
-        self::assertSame(CatalogModule::OPERATIONS, $names(new CatalogModule($this->createMock(CatalogProviderInterface::class))));
     }
 
     #[Test]

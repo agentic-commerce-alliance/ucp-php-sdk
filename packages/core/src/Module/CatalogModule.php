@@ -24,14 +24,6 @@ use Ucp\Sdk\Provider\CatalogProviderInterface;
  */
 final class CatalogModule implements CapabilityModuleInterface
 {
-    public const SEARCH = 'search_catalog';
-
-    public const LOOKUP = 'lookup_catalog';
-
-    public const GET_PRODUCT = 'get_product';
-
-    public const OPERATIONS = [self::SEARCH, self::LOOKUP, self::GET_PRODUCT];
-
     private const OBJECT = ['type' => 'object'];
 
     public function __construct(
@@ -50,7 +42,7 @@ final class CatalogModule implements CapabilityModuleInterface
 
         return [
             new OperationDefinition(
-                self::SEARCH,
+                'search_catalog',
                 UcpCapability::CatalogSearch->value,
                 'POST',
                 '/catalog/search',
@@ -65,7 +57,7 @@ final class CatalogModule implements CapabilityModuleInterface
                 toolArgument: 'catalog',
             ),
             new OperationDefinition(
-                self::LOOKUP,
+                'lookup_catalog',
                 UcpCapability::CatalogLookup->value,
                 'POST',
                 '/catalog/lookup',
@@ -79,7 +71,7 @@ final class CatalogModule implements CapabilityModuleInterface
                 toolArgument: 'catalog',
             ),
             new OperationDefinition(
-                self::GET_PRODUCT,
+                'get_product',
                 UcpCapability::CatalogLookup->value,
                 'POST',
                 '/catalog/product',
