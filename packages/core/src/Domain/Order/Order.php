@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ucp\Sdk\Domain\Order;
 
 use Ucp\Sdk\Domain\Common\JsonObject;
+use Ucp\Sdk\Domain\Common\Message;
 use Ucp\Sdk\Domain\Common\Total;
 
 /**
@@ -22,7 +23,7 @@ final class Order
      * @param list<OrderFulfillmentEvent> $events
      * @param list<OrderAdjustment>      $adjustments
      * @param list<JsonObject>           $policies     snapshot of the checkout policies (2026-08-25 only)
-     * @param list<JsonObject>           $messages     business outcome messages
+     * @param list<Message>              $messages     business outcome messages
      */
     public function __construct(
         public readonly string $id,
