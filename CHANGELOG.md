@@ -31,6 +31,9 @@
 
 ### Added
 
+- `RequestContext::platformProfile(): ?PlatformProfile` and `signatureResult(): ?SignatureVerificationResult` read the calling platform's profile and the RFC 9421 outcome without `attribute()` and an `instanceof` check, as `buyerIdentity()` already did. The SDK's own pipeline stages use them.
+- `PlatformProfile::orderWebhookUrl(): ?string` returns the `webhook_url` the platform publishes in the config of its `dev.ucp.shopping.order` capability (`shopping/order/index.md`, "Webhook URL Configuration"), the target `OrderWebhookPublisherInterface::publish()` expects.
+- `CartModule` names its operations in constants (`CREATE`, `GET`, `UPDATE`, `CANCEL`) with an `OPERATIONS` list, as `CheckoutModule` already did.
 - `OrderAdjustment`, `OrderExpectation` and `OrderFulfillmentEvent` take an optional last argument, `?string $description`, written as `description` in both protocol versions. `types/adjustment.json`, `expectation.json` and `fulfillment_event.json` define it as the human-readable reason, delivery promise or shipment status ("Defective item", "Arrives in 5-8 business days", "Out for delivery"); the SDK had no way to send it.
 - 2026-08-25 profiles of a business that serves location search or lookup now publish `services["dev.ucp.common"]` (REST and MCP entries, same endpoints as `dev.ucp.shopping`), as `services/common/rest.openapi.json` and `mcp.openrpc.json` require; before, a platform could not discover the `/locations/*` endpoints from the profile.
 - `ProtocolConfig::withBaseUri()`, `withPrimaryVersion()` (with an optional `$enabledVersions`, since the primary must be enabled), `withEnabledVersions()`, `withEnabledCapabilities()`, `withExternalSupportedVersions()` and `withFulfillmentOnCatalog()`, each replacing one field and keeping the rest, as the other config groups already do.

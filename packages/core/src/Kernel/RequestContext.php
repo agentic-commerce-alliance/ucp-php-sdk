@@ -7,6 +7,8 @@ namespace Ucp\Sdk\Kernel;
 use Ucp\Sdk\Config\RuntimeConfig;
 use Ucp\Sdk\Domain\Capability\BuyerIdentity;
 use Ucp\Sdk\Domain\Http\HttpRequest;
+use Ucp\Sdk\Domain\Profile\PlatformProfile;
+use Ucp\Sdk\Domain\Security\SignatureVerificationResult;
 use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
 use Ucp\Sdk\Protocol\ProtocolPackInterface;
@@ -75,9 +77,6 @@ final class RequestContext
     }
 
     /**
-     * A request header, matched case-insensitively.
-     */
-    /**
      * The buyer of a request whose user identity token the host verified, or `null` when the request
      * is not user-authenticated.
      */
@@ -88,6 +87,32 @@ final class RequestContext
         return $identity instanceof BuyerIdentity ? $identity : null;
     }
 
+    /**
+     * The calling platform's decoded profile, or `null` before the agent-profile stage ran. That
+     * stage refuses a request whose profile it cannot fetch, so a provider always sees one.
+     */
+    public function platformProfile(): ?PlatformProfile
+    {
+        $profile = $this->attributes[self::ATTR_PLATFORM_PROFILE] ?? null;
+
+        return $profile instanceof PlatformProfile ? $profile : null;
+    }
+
+    /**
+     * The RFC 9421 verification outcome, or `null` when the signature policy is `off` (the stage
+     * does not run then) and before the stage ran. A result does not mean a valid signature: under
+     * the `log` policy an unsigned or failing request passes on, so check `$verified`.
+     */
+    public function signatureResult(): ?SignatureVerificationResult
+    {
+        $result = $this->attributes[self::ATTR_SIGNATURE_RESULT] ?? null;
+
+        return $result instanceof SignatureVerificationResult ? $result : null;
+    }
+
+    /**
+     * A request header, matched case-insensitively.
+     */
     public function header(string $name): ?string
     {
         foreach ($this->request->headers as $key => $value) {

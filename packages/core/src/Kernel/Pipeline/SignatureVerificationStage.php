@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Ucp\Sdk\Kernel\Pipeline;
 
 use Ucp\Sdk\Domain\Http\TransportResponse;
-use Ucp\Sdk\Domain\Profile\PlatformProfile;
 use Ucp\Sdk\Domain\Security\AgentKeyDirectory;
 use Ucp\Sdk\Enum\SignaturePolicy;
 use Ucp\Sdk\Kernel\RequestContext;
@@ -70,8 +69,8 @@ final class SignatureVerificationStage implements PipelineStageInterface
      */
     private function resolveKeyDirectory(RequestContext $context, Rfc9421RequestVerifier $verifier): AgentKeyDirectory
     {
-        $profile = $context->attribute(RequestContext::ATTR_PLATFORM_PROFILE);
-        $profileKeys = $profile instanceof PlatformProfile ? $profile->keys : new AgentKeyDirectory('');
+        $profile = $context->platformProfile();
+        $profileKeys = $profile->keys ?? new AgentKeyDirectory('');
         $signatureAgent = $context->header('Signature-Agent');
 
         if ($signatureAgent === null || trim($signatureAgent) === '' || $this->keyDirectoryFetcher === null) {
@@ -80,7 +79,7 @@ final class SignatureVerificationStage implements PipelineStageInterface
 
         $url = $this->memberUrl(SignatureAgentHeader::parse($signatureAgent), $verifier, $context);
 
-        if ($url === null || ($profile instanceof PlatformProfile && $url === $profile->uri)) {
+        if ($url === null || ($profile !== null && $url === $profile->uri)) {
             return $profileKeys;
         }
 

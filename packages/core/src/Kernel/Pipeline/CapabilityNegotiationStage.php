@@ -6,7 +6,6 @@ namespace Ucp\Sdk\Kernel\Pipeline;
 
 use Ucp\Sdk\Domain\Common\JsonObject;
 use Ucp\Sdk\Domain\Http\TransportResponse;
-use Ucp\Sdk\Domain\Profile\PlatformProfile;
 use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
@@ -54,9 +53,9 @@ final class CapabilityNegotiationStage implements PipelineStageInterface
             return $next($context);
         }
 
-        $platform = $context->attribute(RequestContext::ATTR_PLATFORM_PROFILE);
+        $platform = $context->platformProfile();
 
-        if (! $platform instanceof PlatformProfile) {
+        if ($platform === null) {
             throw new \LogicException('Capability negotiation needs the platform profile; the agent-profile stage must run first.');
         }
 

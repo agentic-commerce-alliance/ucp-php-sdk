@@ -30,6 +30,16 @@ use Ucp\Sdk\Provider\DiscountProviderInterface;
  */
 final class CartModule implements CapabilityModuleInterface
 {
+    public const CREATE = 'create_cart';
+
+    public const GET = 'get_cart';
+
+    public const UPDATE = 'update_cart';
+
+    public const CANCEL = 'cancel_cart';
+
+    public const OPERATIONS = [self::CREATE, self::GET, self::UPDATE, self::CANCEL];
+
     public function __construct(
         private readonly CartProviderInterface $provider,
         private readonly ?DiscountProviderInterface $discounts = null,
@@ -47,7 +57,7 @@ final class CartModule implements CapabilityModuleInterface
 
         return [
             new OperationDefinition(
-                'create_cart',
+                self::CREATE,
                 $cart,
                 'POST',
                 '/carts',
@@ -60,7 +70,7 @@ final class CartModule implements CapabilityModuleInterface
                 toolArgument: 'cart',
             ),
             new OperationDefinition(
-                'get_cart',
+                self::GET,
                 $cart,
                 'GET',
                 '/carts/{id}',
@@ -69,7 +79,7 @@ final class CartModule implements CapabilityModuleInterface
                 hasPayload: false,
             ),
             new OperationDefinition(
-                'update_cart',
+                self::UPDATE,
                 $cart,
                 'PUT',
                 '/carts/{id}',
@@ -81,7 +91,7 @@ final class CartModule implements CapabilityModuleInterface
                 toolArgument: 'cart',
             ),
             new OperationDefinition(
-                'cancel_cart',
+                self::CANCEL,
                 $cart,
                 'POST',
                 '/carts/{id}/cancel',
@@ -97,10 +107,10 @@ final class CartModule implements CapabilityModuleInterface
     public function execute(OperationCall $call, object|array $command, RequestContext $context): Cart
     {
         return match ($call->operation) {
-            'create_cart' => $this->withDiscounts($this->provider->create($this->command($command, CartCreateCommand::class, $call), $context), $command, $context),
-            'get_cart' => $this->provider->get($this->reference($call), $context),
-            'update_cart' => $this->update($call, $this->command($command, CartUpdateCommand::class, $call), $context),
-            'cancel_cart' => $this->provider->cancel($this->reference($call), $context),
+            self::CREATE => $this->withDiscounts($this->provider->create($this->command($command, CartCreateCommand::class, $call), $context), $command, $context),
+            self::GET => $this->provider->get($this->reference($call), $context),
+            self::UPDATE => $this->update($call, $this->command($command, CartUpdateCommand::class, $call), $context),
+            self::CANCEL => $this->provider->cancel($this->reference($call), $context),
             default => throw new \LogicException(sprintf('The cart module has no operation "%s".', $call->operation)),
         };
     }

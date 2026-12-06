@@ -6,7 +6,6 @@ namespace Ucp\Sdk\Kernel\Pipeline;
 
 use Ucp\Sdk\Domain\Http\HttpResponse;
 use Ucp\Sdk\Domain\Http\TransportResponse;
-use Ucp\Sdk\Domain\Profile\PlatformProfile;
 use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
@@ -159,9 +158,7 @@ final class IdempotencyStage implements PipelineStageInterface
 
     private function scope(RequestContext $context): string
     {
-        $profile = $context->attribute(RequestContext::ATTR_PLATFORM_PROFILE);
-
-        return $profile instanceof PlatformProfile ? $profile->scopeHash() : hash('sha256', self::ANONYMOUS_SCOPE);
+        return $context->platformProfile()?->scopeHash() ?? hash('sha256', self::ANONYMOUS_SCOPE);
     }
 
     private function replay(RequestContext $context, ?IdempotencyRecord $existing, string $fingerprint): TransportResponse

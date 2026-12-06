@@ -409,6 +409,7 @@ class Ucp\Sdk\Domain\Profile\PlatformProfile
   array (
   ),
 )))
+  - orderWebhookUrl(): ?string
   - scopeHash(): string
 class Ucp\Sdk\Domain\Profile\ProfileEntity
   - __construct(string $name, string $version, ?string $id = null, ?string $spec = null, ?string $schema = null, ?Ucp\Sdk\Domain\Common\JsonObject $config = null, array $extends = [], array $members = [])
