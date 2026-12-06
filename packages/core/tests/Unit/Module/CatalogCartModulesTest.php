@@ -33,7 +33,9 @@ use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
+use Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface;
 use Ucp\Sdk\Kernel\Operation\OperationCall;
+use Ucp\Sdk\Kernel\Operation\OperationDefinition;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Module\CartModule;
 use Ucp\Sdk\Module\CatalogModule;
@@ -58,6 +60,17 @@ final class CatalogCartModulesTest extends TestCase
         $this->cart = new Cart('c1', [], 'EUR', [new Total('total', 0)]);
         $this->carts = $this->createMock(CartProviderInterface::class);
         $this->discounts = $this->createMock(DiscountProviderInterface::class);
+    }
+
+    #[Test]
+    public function theOperationConstantsNameExactlyTheOperationsEachModuleDefines(): void
+    {
+        $names = static fn (CapabilityModuleInterface $module): array => array_map(static fn (OperationDefinition $operation): string => $operation->name, $module->operations());
+
+        self::assertSame(['create_cart', 'get_cart', 'update_cart', 'cancel_cart'], CartModule::OPERATIONS);
+        self::assertSame(CartModule::OPERATIONS, $names(new CartModule($this->carts)));
+        self::assertSame(['search_catalog', 'lookup_catalog', 'get_product'], CatalogModule::OPERATIONS);
+        self::assertSame(CatalogModule::OPERATIONS, $names(new CatalogModule($this->createMock(CatalogProviderInterface::class))));
     }
 
     #[Test]

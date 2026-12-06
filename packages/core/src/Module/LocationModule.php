@@ -25,6 +25,12 @@ use Ucp\Sdk\Provider\LocationProviderInterface;
  */
 final class LocationModule implements VersionScopedModuleInterface
 {
+    public const SEARCH = LocationCodec::OPERATION_SEARCH;
+
+    public const LOOKUP = LocationCodec::OPERATION_LOOKUP;
+
+    public const OPERATIONS = [self::SEARCH, self::LOOKUP];
+
     public function __construct(private readonly LocationProviderInterface $provider)
     {
     }
@@ -43,7 +49,7 @@ final class LocationModule implements VersionScopedModuleInterface
     {
         return [
             new OperationDefinition(
-                LocationCodec::OPERATION_SEARCH,
+                self::SEARCH,
                 UcpCapability::LocationSearch->value,
                 'POST',
                 '/locations/search',
@@ -62,7 +68,7 @@ final class LocationModule implements VersionScopedModuleInterface
                 toolArgument: 'location',
             ),
             new OperationDefinition(
-                LocationCodec::OPERATION_LOOKUP,
+                self::LOOKUP,
                 UcpCapability::LocationLookup->value,
                 'POST',
                 '/locations/lookup',

@@ -30,6 +30,9 @@
 
 ### Added
 
+- `RequestContext::platformProfile(): ?PlatformProfile` and `signatureResult(): ?SignatureVerificationResult` read the calling platform's profile and the RFC 9421 outcome without `attribute()` and an `instanceof` check, as `buyerIdentity()` already did. The SDK's own pipeline stages use them.
+- `PlatformProfile::orderWebhookUrl(): ?string` returns the `webhook_url` the platform publishes in the config of its `dev.ucp.shopping.order` capability (`shopping/order/index.md`, "Webhook URL Configuration"), the target `OrderWebhookPublisherInterface::publish()` expects.
+- `CartModule`, `CatalogModule` and `LocationModule` name their operations in constants (`CartModule::CREATE`, `GET`, `UPDATE`, `CANCEL`; `CatalogModule::SEARCH`, `LOOKUP`, `GET_PRODUCT`; `LocationModule::SEARCH`, `LOOKUP`) with an `OPERATIONS` list each, as `CheckoutModule` and `OrderModule` already did.
 - 2026-08-25 profiles of a business that serves location search or lookup now publish `services["dev.ucp.common"]` (REST and MCP entries, same endpoints as `dev.ucp.shopping`), as `services/common/rest.openapi.json` and `mcp.openrpc.json` require; before, a platform could not discover the `/locations/*` endpoints from the profile.
 - `ProtocolConfig::withBaseUri()`, `withPrimaryVersion()` (with an optional `$enabledVersions`, since the primary must be enabled), `withEnabledVersions()`, `withEnabledCapabilities()`, `withExternalSupportedVersions()` and `withFulfillmentOnCatalog()`, each replacing one field and keeping the rest, as the other config groups already do.
 - `Ucp\Sdk\Symfony\Bridge\PublishedSigningKeysResolver` is public API: it is no longer `@internal` and its service is public, so a host that builds its own profile injects it instead of copying it.
