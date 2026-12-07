@@ -120,3 +120,5 @@
 [BC] CHANGED: The parameter $current of Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface#guard() changed from array|null to Ucp\Sdk\Provider\Extension\StoredCheckout|null
 [BC] CHANGED: Parameter 1 of Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface#guard() changed name from current to stored
 [BC] CHANGED: The parameter $current of Ucp\Sdk\Provider\Extension\CheckoutSplitPaymentsExtension#guard() changed from array|null to a non-contravariant Ucp\Sdk\Provider\Extension\StoredCheckout|null
+[BC] REMOVED: Constant Ucp\Sdk\Protocol\Version\V20260825\LocationCodec::OPERATION_SEARCH was removed
+[BC] REMOVED: Constant Ucp\Sdk\Protocol\Version\V20260825\LocationCodec::OPERATION_LOOKUP was removed
