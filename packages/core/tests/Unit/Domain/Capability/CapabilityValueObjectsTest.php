@@ -26,6 +26,8 @@ use Ucp\Sdk\Domain\Capability\MembershipTierBenefit;
 use Ucp\Sdk\Domain\Capability\PermalinkItem;
 use Ucp\Sdk\Domain\Capability\PermalinkRedirect;
 use Ucp\Sdk\Domain\Capability\RewardCurrency;
+use Ucp\Sdk\Domain\Common\Message;
+use Ucp\Sdk\Domain\Common\MessageType;
 
 #[CoversClass(GeoPoint::class)]
 #[CoversClass(LocationDistance::class)]
@@ -172,14 +174,16 @@ final class CapabilityValueObjectsTest extends TestCase
     {
         $location = new Location('s1', 'Store');
         $match = new LocationMatch($location, ['S1']);
+        $info = new Message(MessageType::Info, 'note');
+        $warning = new Message(MessageType::Warning, 'capped', 'batch_limit_applied');
 
-        $search = new LocationSearchResult([$location], new LocationPage(false), [['type' => 'info']]);
-        $lookup = new LocationLookupResult([$match], [['type' => 'warning']]);
+        $search = new LocationSearchResult([$location], new LocationPage(false), [$info]);
+        $lookup = new LocationLookupResult([$match], [$warning]);
 
         self::assertSame([$location], $search->locations);
-        self::assertSame([['type' => 'info']], $search->messages);
+        self::assertSame([$info], $search->messages);
         self::assertSame(['S1'], $lookup->matches[0]->inputs);
-        self::assertSame([['type' => 'warning']], $lookup->messages);
+        self::assertSame([$warning], $lookup->messages);
     }
 
     #[Test]
