@@ -17,6 +17,7 @@ use Ucp\Sdk\Domain\Common\Message;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Kernel\Operation\OperationDefinition;
+use Ucp\Sdk\Module\LocationModule;
 use Ucp\Sdk\Protocol\WireDecoderInterface;
 use Ucp\Sdk\Protocol\WireEncoderInterface;
 
@@ -32,12 +33,9 @@ final class LocationCodec implements WireDecoderInterface, WireEncoderInterface
     ) {
     }
 
-    public const OPERATION_SEARCH = 'search_locations';
-    public const OPERATION_LOOKUP = 'lookup_locations';
-
     public function supports(OperationDefinition $operation): bool
     {
-        return $operation->name === self::OPERATION_SEARCH || $operation->name === self::OPERATION_LOOKUP;
+        return in_array($operation->name, LocationModule::OPERATIONS, true);
     }
 
     public function decode(OperationDefinition $operation, array $payload): object
@@ -48,7 +46,7 @@ final class LocationCodec implements WireDecoderInterface, WireEncoderInterface
         $signals = $this->objectOrNull($payload['signals'] ?? null, 'signals') ?? [];
         $filters = $this->objectOrNull($payload['filters'] ?? null, 'filters') ?? [];
 
-        if ($operation->name === self::OPERATION_LOOKUP) {
+        if ($operation->name === LocationModule::LOOKUP) {
             return new LocationLookupRequest($this->ids($payload['ids'] ?? null), $context, $signals, $distance, $serves, $filters);
         }
 

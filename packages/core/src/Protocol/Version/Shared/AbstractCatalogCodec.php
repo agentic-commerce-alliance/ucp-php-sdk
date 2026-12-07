@@ -30,6 +30,7 @@ use Ucp\Sdk\Domain\Common\Message;
 use Ucp\Sdk\Domain\Common\Policy;
 use Ucp\Sdk\Domain\Common\Signals;
 use Ucp\Sdk\Kernel\Operation\OperationDefinition;
+use Ucp\Sdk\Module\CatalogModule;
 use Ucp\Sdk\Protocol\WireDecoderInterface;
 use Ucp\Sdk\Protocol\WireEncoderInterface;
 
@@ -40,8 +41,6 @@ use Ucp\Sdk\Protocol\WireEncoderInterface;
  */
 abstract class AbstractCatalogCodec implements WireEncoderInterface, WireDecoderInterface
 {
-    private const OPERATIONS = ['search_catalog', 'lookup_catalog', 'get_product'];
-
     public function __construct(
         private readonly AbstractCommonCodec $common,
     ) {
@@ -49,15 +48,15 @@ abstract class AbstractCatalogCodec implements WireEncoderInterface, WireDecoder
 
     public function supports(OperationDefinition $operation): bool
     {
-        return in_array($operation->name, self::OPERATIONS, true);
+        return in_array($operation->name, CatalogModule::OPERATIONS, true);
     }
 
     public function decode(OperationDefinition $operation, array $payload): object
     {
         return match ($operation->name) {
-            'search_catalog' => $this->decodeSearch($payload),
-            'lookup_catalog' => $this->decodeLookup($payload),
-            'get_product' => $this->decodeProduct($payload),
+            CatalogModule::SEARCH => $this->decodeSearch($payload),
+            CatalogModule::LOOKUP => $this->decodeLookup($payload),
+            CatalogModule::GET_PRODUCT => $this->decodeProduct($payload),
             default => throw new \LogicException(sprintf('The catalog codec does not decode "%s".', $operation->name)),
         };
     }
