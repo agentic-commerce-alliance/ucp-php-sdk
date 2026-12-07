@@ -97,6 +97,7 @@ Read the provider interfaces for exact signatures. They return `Ucp\Sdk\Domain\*
 | `Contract\PaymentMandateVerifierInterface` (tag `ucp_sdk.payment_mandate_verifier`) | `Provider\Extension\PaymentMandateVerifierInterface::verify()`, passed to `Ap2MandateModule` |
 | `Contract\PaymentHandlerInterface` (tag `ucp_sdk.payment_handler`) | `Provider\PaymentHandlerInterface` (tag `ucp_sdk.payment_handler`, autoconfigured) |
 | Embedded page renderer (tag `ucp_sdk.embedded_renderer`) | `Ucp\Sdk\Symfony\Bridge\EmbeddedPageRendererInterface` (tag `ucp_sdk.embedded_renderer`, autoconfigured) |
+| none: the renderer checked its own token before reading the resource | `Ucp\Sdk\Symfony\Bridge\EmbeddedPageAuthenticatorInterface` (tag `ucp_sdk.embedded_authenticator`, autoconfigured); `EmbeddedPage::read()` refuses with `403 access_denied` until one accepts the load |
 | `Contract\ProfileContributorInterface` (tag `ucp_sdk.profile_contributor`) | Removed, no direct replacement. Replace `Service\ProfileBuilderInterface` to change the profile |
 | `Contract\ProfileSigningKeyProviderInterface` (tag `ucp_sdk.profile_signing_key_provider`) | Removed, no direct replacement. Published keys come from `ManagedSigningKeyRepositoryInterface` |
 | (none) | `Kernel\Pipeline\PipelineStageInterface` (tag `ucp_sdk.pipeline_stage`) and `Kernel\Operation\TransportBindingInterface` (tag `ucp_sdk.transport_binding`) |

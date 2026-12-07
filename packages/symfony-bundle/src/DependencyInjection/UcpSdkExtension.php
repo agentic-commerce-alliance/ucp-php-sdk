@@ -86,6 +86,7 @@ use Ucp\Sdk\Service\SigningKeyManagerInterface;
 use Ucp\Sdk\Service\SystemClock;
 use Ucp\Sdk\Service\WebhookTransportInterface;
 use Ucp\Sdk\Symfony\Bridge\A2aAgentCardBuilder;
+use Ucp\Sdk\Symfony\Bridge\EmbeddedPageAuthenticatorInterface;
 use Ucp\Sdk\Symfony\Bridge\EmbeddedPageRendererInterface;
 use Ucp\Sdk\Symfony\Bridge\OAuthAuthorizationFlow;
 use Ucp\Sdk\Symfony\Bridge\PsrDiagnosticLogger;
@@ -141,6 +142,7 @@ final class UcpSdkExtension extends Extension
     private const TAG_PAYMENT_HANDLER = 'ucp_sdk.payment_handler';
     private const TAG_WEBHOOK_ENRICHER = 'ucp_sdk.webhook_enricher';
     private const TAG_EMBEDDED_RENDERER = 'ucp_sdk.embedded_renderer';
+    private const TAG_EMBEDDED_AUTHENTICATOR = 'ucp_sdk.embedded_authenticator';
 
     public function load(array $configs, ContainerBuilder $container): void
     {
@@ -166,6 +168,7 @@ final class UcpSdkExtension extends Extension
         $container->registerForAutoconfiguration(PaymentHandlerInterface::class)->addTag(self::TAG_PAYMENT_HANDLER);
         $container->registerForAutoconfiguration(OrderWebhookEnricherInterface::class)->addTag(self::TAG_WEBHOOK_ENRICHER);
         $container->registerForAutoconfiguration(EmbeddedPageRendererInterface::class)->addTag(self::TAG_EMBEDDED_RENDERER);
+        $container->registerForAutoconfiguration(EmbeddedPageAuthenticatorInterface::class)->addTag(self::TAG_EMBEDDED_AUTHENTICATOR);
     }
 
     /**
@@ -523,6 +526,7 @@ final class UcpSdkExtension extends Extension
             new Reference(ProtocolPackRegistry::class),
             new Reference(DiagnosticLoggerInterface::class),
             new TaggedIteratorArgument(self::TAG_EMBEDDED_RENDERER),
+            new TaggedIteratorArgument(self::TAG_EMBEDDED_AUTHENTICATOR),
         ]))->addTag('controller.service_arguments')->setPublic(true));
 
         $container->setDefinition(OAuthController::class, (new Definition(OAuthController::class, [

@@ -85,6 +85,7 @@ use Ucp\Sdk\Service\RuntimeConfigResolverInterface;
 use Ucp\Sdk\Service\SchemaValidatorInterface;
 use Ucp\Sdk\Service\SystemClock;
 use Ucp\Sdk\Symfony\Bridge\EmbeddedPage;
+use Ucp\Sdk\Symfony\Bridge\EmbeddedPageAuthenticatorInterface;
 use Ucp\Sdk\Symfony\Bridge\EmbeddedPageRendererInterface;
 use Ucp\Sdk\Symfony\Bridge\PublishedSigningKeysResolver;
 use Ucp\Sdk\Symfony\Bridge\RawRequestUriExtractor;
@@ -754,9 +755,9 @@ final class UcpSdkBundleKernelTest extends TestCase
     #[Test]
     public function anEmbeddedRendererReadsTheResourceThroughTheOperationBus(): void
     {
-        $kernel = $this->bootKernel(['checkout' => true, 'embedded_renderer' => true]);
+        $kernel = $this->bootKernel(['checkout' => true, 'embedded_renderer' => true, 'embedded_authenticator' => true]);
 
-        $response = $kernel->handle(Request::create('https://shop.example/ucp/embedded/checkout/chk_1', 'GET', [], [], [], ['HTTP_ORIGIN' => 'https://host.example']));
+        $response = $kernel->handle(Request::create('https://shop.example/ucp/embedded/checkout/chk_1?ec_auth=valid', 'GET', [], [], [], ['HTTP_ORIGIN' => 'https://host.example']));
 
         self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
         $page = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
@@ -765,16 +766,16 @@ final class UcpSdkBundleKernelTest extends TestCase
         self::assertIsArray($body);
         $envelope = $body['ucp'];
         self::assertIsArray($envelope);
-        self::assertSame(['embedded', '2026-08-25', 'https://host.example', '/ucp/embedded/checkout/chk_1', 'get_checkout', 'success', 'chk_1', '2026-08-25'], [$page['transport'], $page['version'], $page['origin'], $page['path'], $page['operation'], $page['status'], $body['id'], $envelope['version']]);
+        self::assertSame(['embedded', '2026-08-25', 'https://host.example', '/ucp/embedded/checkout/chk_1', true, 'get_checkout', 'success', 'chk_1', '2026-08-25'], [$page['transport'], $page['version'], $page['origin'], $page['path'], $page['authenticated'], $page['operation'], $page['status'], $body['id'], $envelope['version']]);
         self::assertSame("frame-ancestors 'self' https://host.example", $response->headers->get('Content-Security-Policy'));
     }
 
     #[Test]
     public function aResourceTheProviderDoesNotFindReachesTheRendererAsABusinessOutcome(): void
     {
-        $kernel = $this->bootKernel(['embedded_renderer' => true]);
+        $kernel = $this->bootKernel(['embedded_renderer' => true, 'embedded_authenticator' => true]);
 
-        $response = $kernel->handle(Request::create('https://shop.example/ucp/2026-04-08/embedded/cart/cart-9', 'GET'));
+        $response = $kernel->handle(Request::create('https://shop.example/ucp/2026-04-08/embedded/cart/cart-9?ec_auth=valid', 'GET'));
 
         self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
         $page = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
@@ -786,6 +787,46 @@ final class UcpSdkBundleKernelTest extends TestCase
         $message = $messages[0];
         self::assertIsArray($message);
         self::assertSame(['2026-04-08', 'get_cart', 'error', 'not_found'], [$page['version'], $page['operation'], $page['status'], $message['code']]);
+    }
+
+    #[Test]
+    public function withoutAnAuthenticatorAnEmbeddedReadIsRefusedWith403AndTheEmbeddedHeaders(): void
+    {
+        $kernel = $this->bootKernel(['checkout' => true, 'embedded_renderer' => true]);
+
+        $response = $kernel->handle(Request::create('https://shop.example/ucp/embedded/checkout/chk_1?ec_auth=valid', 'GET'));
+
+        self::assertSame(403, $response->getStatusCode(), (string) $response->getContent());
+        self::assertStringContainsString('"code":"access_denied"', (string) $response->getContent());
+        self::assertStringNotContainsString('chk_1', (string) $response->getContent());
+        self::assertSame("frame-ancestors 'self' https://host.example", $response->headers->get('Content-Security-Policy'));
+        self::assertSame('no-store, private', $response->headers->get('Cache-Control'));
+        self::assertFalse($response->headers->has('X-Frame-Options'));
+    }
+
+    #[Test]
+    public function anEmbeddedReadNoAuthenticatorAcceptsIsRefusedWith403(): void
+    {
+        $kernel = $this->bootKernel(['checkout' => true, 'embedded_renderer' => true, 'embedded_authenticator' => true]);
+
+        $response = $kernel->handle(Request::create('https://shop.example/ucp/embedded/checkout/chk_1?ec_auth=forged', 'GET'));
+
+        self::assertSame(403, $response->getStatusCode(), (string) $response->getContent());
+        self::assertStringContainsString('"code":"access_denied"', (string) $response->getContent());
+    }
+
+    #[Test]
+    public function aFailingAuthenticatorIsAnInternalErrorWithTheEmbeddedHeaders(): void
+    {
+        $kernel = $this->bootKernel(['embedded_renderer' => true, 'embedded_authenticator' => true]);
+
+        $response = $kernel->handle(Request::create('https://shop.example/ucp/embedded/checkout/chk_1?ec_auth=broken', 'GET'));
+
+        self::assertSame(500, $response->getStatusCode());
+        self::assertStringContainsString('"code":"internal_error"', (string) $response->getContent());
+        self::assertStringNotContainsString('authenticator bug', (string) $response->getContent());
+        self::assertSame("frame-ancestors 'self' https://host.example", $response->headers->get('Content-Security-Policy'));
+        self::assertSame('no-store, private', $response->headers->get('Cache-Control'));
     }
 
     #[Test]
@@ -1799,6 +1840,10 @@ final class BundleTestKernel extends Kernel
             $container->register(DiagnosticLoggerInterface::class, RecordingDiagnosticLogger::class)->setPublic(true);
         }
 
+        if (($this->options['embedded_authenticator'] ?? false) === true) {
+            $container->register(TokenEmbeddedPageAuthenticator::class)->setAutoconfigured(true);
+        }
+
         if (($this->options['ap2'] ?? false) === true) {
             $container->register(CheckoutAp2KeysInterface::class, FakeAp2Keys::class);
         }
@@ -1906,10 +1951,35 @@ final class ReadingEmbeddedPageRenderer implements EmbeddedPageRendererInterface
             'version' => $page->context->version()->value,
             'origin' => $page->verifiedOrigin,
             'path' => $page->request->getPathInfo(),
+            'authenticated' => $page->authenticated,
             'operation' => $page->operation(),
             'status' => $result->status->value,
             'body' => $result->body,
         ]), 200, ['Content-Type' => 'application/json']);
+    }
+}
+
+/**
+ * Accepts the page token `valid`, throws for `broken`, and checks that the page it is handed does
+ * not read yet.
+ *
+ * @internal
+ */
+final class TokenEmbeddedPageAuthenticator implements EmbeddedPageAuthenticatorInterface
+{
+    public function authenticate(EmbeddedPage $page): bool
+    {
+        $token = $page->request->query->get('ec_auth');
+
+        if ($token === 'broken') {
+            throw new \RuntimeException('authenticator bug');
+        }
+
+        if ($page->authenticated) {
+            throw new \LogicException('An authenticator must be handed an unauthenticated page.');
+        }
+
+        return $token === 'valid';
     }
 }
 

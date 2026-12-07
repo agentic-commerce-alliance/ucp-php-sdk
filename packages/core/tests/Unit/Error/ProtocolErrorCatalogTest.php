@@ -80,6 +80,7 @@ final class ProtocolErrorCatalogTest extends TestCase
         yield 'not_found is a result' => [ProtocolErrorCode::NotFound, 200, null, true];
         yield 'invalid_request, JSON-RPC invalid params' => [ProtocolErrorCode::InvalidRequest, 422, -32602, false];
         yield 'endpoint_not_found, JSON-RPC method not found' => [ProtocolErrorCode::EndpointNotFound, 404, -32601, false];
+        yield 'access_denied, a 403 transport error' => [ProtocolErrorCode::AccessDenied, 403, -32000, false];
         yield 'payload_too_large, JSON-RPC invalid request' => [ProtocolErrorCode::PayloadTooLarge, 413, -32600, false];
         yield 'parse_error, JSON-RPC parse error' => [ProtocolErrorCode::ParseError, 400, -32700, false];
     }

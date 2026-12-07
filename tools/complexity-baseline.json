@@ -45,9 +45,9 @@
         "Ucp\\Sdk\\Security\\Rfc9421RequestVerifier::verifyOne": 6,
         "Ucp\\Sdk\\Security\\SdJwtMandateVerifier::assertKeyBinding": 7,
         "Ucp\\Sdk\\Security\\SignatureVerificationService::__construct": 6,
-        "Ucp\\Sdk\\Symfony\\Bridge\\EmbeddedPage::__construct": 6,
+        "Ucp\\Sdk\\Symfony\\Bridge\\EmbeddedPage::__construct": 7,
         "Ucp\\Sdk\\Symfony\\Controller\\DiscoveryController::__construct": 6,
-        "Ucp\\Sdk\\Symfony\\Controller\\EmbeddedController::__construct": 8,
+        "Ucp\\Sdk\\Symfony\\Controller\\EmbeddedController::__construct": 9,
         "Ucp\\Sdk\\Symfony\\Controller\\OAuthController::__construct": 6
     },
     "lines": [],

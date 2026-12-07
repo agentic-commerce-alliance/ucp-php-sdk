@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Ucp\Sdk\Symfony\Bridge;
 
 use Symfony\Component\HttpFoundation\Request;
+use Ucp\Sdk\Error\ProtocolErrorCode;
+use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Kernel\Operation\OperationCall;
 use Ucp\Sdk\Kernel\Operation\OperationResult;
 use Ucp\Sdk\Kernel\RequestContext;
@@ -24,10 +26,12 @@ use Ucp\Sdk\Module\CheckoutModule;
  * - {@see read()} runs `get_cart` or `get_checkout` through the operation bus, so the page shows
  *   the resource exactly as the REST binding returns it.
  *
- * The SDK does not authenticate a page load. A browser sends no agent signature, so `read()` runs
- * the operation without the kernel's pipeline stages (agent profile, signature, identity
- * and capability negotiation) and returns the resource for any id. Check the host's own access token from the
- * page URL before calling it.
+ * - `$authenticated` is `true` once an {@see EmbeddedPageAuthenticatorInterface} accepted the load.
+ *
+ * A browser sends no agent signature, so `read()` runs the operation without the kernel's pipeline
+ * stages (agent profile, signature, identity and capability negotiation). It therefore fails
+ * closed: it refuses with `403 access_denied` unless the page is authenticated, and the host
+ * decides what authenticates a load (usually its own `ec_auth` token from the page URL).
  */
 final class EmbeddedPage
 {
@@ -44,6 +48,7 @@ final class EmbeddedPage
         public readonly RequestContext $context,
         public readonly ?string $verifiedOrigin,
         private readonly \Closure $execute,
+        public readonly bool $authenticated = false,
     ) {
     }
 
@@ -67,9 +72,12 @@ final class EmbeddedPage
      * and the renderer decides how a page shows it. The first call runs the operation; later calls
      * return the same result.
      *
-     * @throws \Throwable what the operation throws besides a business outcome, for example
-     *                    `endpoint_not_found` when the resolved configuration does not serve the
-     *                    capability; `EmbeddedController` renders it like any other failure
+     * @throws UcpProtocolException `access_denied` when the page has a resource and is not
+     *                              authenticated
+     * @throws \Throwable           what the operation throws besides a business outcome, for example
+     *                              `endpoint_not_found` when the resolved configuration does not
+     *                              serve the capability; `EmbeddedController` renders it like any
+     *                              other failure
      */
     public function read(): ?OperationResult
     {
@@ -77,6 +85,10 @@ final class EmbeddedPage
 
         if ($operation === null) {
             return null;
+        }
+
+        if (! $this->authenticated) {
+            throw new UcpProtocolException(ProtocolErrorCode::AccessDenied, 'The embedded page load is not authenticated.');
         }
 
         return $this->result ??= ($this->execute)(new OperationCall($operation, resourceId: $this->id), $this->context);
