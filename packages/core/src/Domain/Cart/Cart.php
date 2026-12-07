@@ -8,6 +8,7 @@ use Ucp\Sdk\Domain\Common\Actions;
 use Ucp\Sdk\Domain\Common\Attribution;
 use Ucp\Sdk\Domain\Common\Buyer;
 use Ucp\Sdk\Domain\Common\Context;
+use Ucp\Sdk\Domain\Common\EmbeddedSession;
 use Ucp\Sdk\Domain\Common\LineItem;
 use Ucp\Sdk\Domain\Common\Link;
 use Ucp\Sdk\Domain\Common\Message;
@@ -27,6 +28,8 @@ final class Cart
      * @param list<Message>  $messages
      * @param list<Link>     $links
      * @param list<Policy>   $policies
+     * @param EmbeddedSession|null $embedded the embedded binding for this session; null keeps it
+     *                                       redirect-only. Needs `$continueUrl`, the URL the host embeds
      */
     public function __construct(
         public readonly string $id,
@@ -44,9 +47,14 @@ final class Cart
         public readonly array $policies = [],
         public readonly ?string $continueUrl = null,
         public readonly ?\DateTimeImmutable $expiresAt = null,
+        public readonly ?EmbeddedSession $embedded = null,
     ) {
         if (trim($id) === '') {
             throw new \InvalidArgumentException('A cart needs an id.');
+        }
+
+        if ($embedded !== null && ($continueUrl === null || $continueUrl === '')) {
+            throw new \InvalidArgumentException('An embedded cart needs a continue_url to embed.');
         }
     }
 
@@ -71,6 +79,7 @@ final class Cart
             $this->policies,
             $this->continueUrl,
             $this->expiresAt,
+            $this->embedded,
         );
     }
 }

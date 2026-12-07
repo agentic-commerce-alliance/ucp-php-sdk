@@ -32,6 +32,7 @@
 
 ### Added
 
+- Cart and checkout responses can carry the embedded service binding the spec requires for an embeddable session (`checkout/embedded.md`, "Per-Checkout Configuration"; `cart/embedded.md`, "Per-Cart Configuration"). `Cart` and `Checkout` take an optional last argument, `?Ucp\Sdk\Domain\Common\EmbeddedSession $embedded`, with the delegations the business accepts for the session and the color schemes the page supports. When it is set and the embedded transport is enabled, the envelope gains `ucp.services["dev.ucp.shopping"]` with one `transport: "embedded"` entry and its `config`; without it the session stays redirect-only. A cart or checkout with an embedded binding needs a `continue_url`. `ResponseEnvelopeAssembler::assemble()` takes the session as an optional fourth argument.
 - `RequestContext::platformProfile(): ?PlatformProfile` and `signatureResult(): ?SignatureVerificationResult` read the calling platform's profile and the RFC 9421 outcome without `attribute()` and an `instanceof` check, as `buyerIdentity()` already did. The SDK's own pipeline stages use them.
 - `PlatformProfile::orderWebhookUrl(): ?string` returns the `webhook_url` the platform publishes in the config of its `dev.ucp.shopping.order` capability (`shopping/order/index.md`, "Webhook URL Configuration"), the target `OrderWebhookPublisherInterface::publish()` expects.
 - `CartModule` names its operations in constants (`CREATE`, `GET`, `UPDATE`, `CANCEL`) with an `OPERATIONS` list, as `CheckoutModule` already did.

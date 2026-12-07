@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Kernel\Operation;
 
+use Ucp\Sdk\Domain\Cart\Cart;
+use Ucp\Sdk\Domain\Checkout\Checkout;
 use Ucp\Sdk\Enum\UcpResponseStatus;
 use Ucp\Sdk\Error\BusinessOutcomeException;
 use Ucp\Sdk\Error\ProtocolError;
@@ -49,6 +51,7 @@ final class UcpOperationBus
         }
 
         $encoder = $pack->wireEncoder();
+        $embedded = $result instanceof Checkout || $result instanceof Cart ? $result->embedded : null;
 
         if (is_object($result)) {
             if (! $encoder->supports($definition)) {
@@ -58,7 +61,7 @@ final class UcpOperationBus
             $result = $encoder->encode($definition, $result);
         }
 
-        $body = $this->envelopes->assemble($definition, $result, $context);
+        $body = $this->envelopes->assemble($definition, $result, $context, $embedded);
         $this->validate($context, $definition, SchemaDirection::Response, $body);
 
         return new OperationResult($definition, $body, $definition->successStatus);

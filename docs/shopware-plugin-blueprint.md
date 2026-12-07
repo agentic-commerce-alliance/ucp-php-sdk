@@ -178,6 +178,10 @@ automatically; origin and frame-ancestor checks stay in the SDK. `render()` rece
 not authenticate the page load, so check the plugin's own token from the page URL before
 calling `read()`.
 
+A cart or checkout the plugin offers for embedding passes an `EmbeddedSession` with the
+delegations it accepts for that session; the SDK writes it into `ucp.services` as the
+embedded binding. Without one the session is redirect-only.
+
 ### Plugin-only concerns
 
 - sales-channel scoped UCP configuration in plugin-owned DAL state
