@@ -94,6 +94,9 @@ provision them with `ucp:signing-keys:generate`.
 - `EmbeddedPage::read()` fails closed: it refuses with `403 access_denied` until an
   `EmbeddedPageAuthenticatorInterface` service accepts the page load. Do not add a default
   authenticator that accepts everything; the token format is the host's.
+- `EmbeddedPage::hostParameters()` is where a renderer or authenticator reads `ec_version`, `ec_auth`,
+  `ec_delegate` and `ec_color_scheme` (checkout) or the `ep_*` set (cart, delegate `ep_cart_delegate`).
+  Do not re-read those names from `$page->request` in the SDK or the examples.
 - Generic MCP profile metadata may live here. The bundle serves no MCP endpoint;
   platform-specific MCP proxies, tools, and platform API wiring belong in downstream
   integrations.

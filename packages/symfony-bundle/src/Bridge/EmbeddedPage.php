@@ -93,4 +93,56 @@ final class EmbeddedPage
 
         return $this->result ??= ($this->execute)(new OperationCall($operation, resourceId: $this->id), $this->context);
     }
+
+    /**
+     * The host's query parameters for this page's binding: `ec_version`, `ec_auth`, `ec_delegate` and
+     * `ec_color_scheme` on a checkout page, `ep_version`, `ep_auth`, `ep_cart_delegate` and
+     * `ep_color_scheme` on a cart page. A `payment-action` page has none in the specification, so
+     * the result is empty. Reading them does not authenticate or negotiate anything.
+     */
+    public function hostParameters(): EmbeddedHostParameters
+    {
+        $names = match ($this->type) {
+            'checkout' => ['ec_version', 'ec_auth', 'ec_delegate', 'ec_color_scheme'],
+            'cart' => ['ep_version', 'ep_auth', 'ep_cart_delegate', 'ep_color_scheme'],
+            default => null,
+        };
+
+        if ($names === null) {
+            return new EmbeddedHostParameters();
+        }
+
+        [$version, $auth, $delegate, $colorScheme] = $names;
+
+        $scheme = $this->query($colorScheme);
+
+        return new EmbeddedHostParameters(
+            $this->query($version),
+            $this->query($auth),
+            $this->delegates($this->query($delegate)),
+            \in_array($scheme, [EmbeddedHostParameters::COLOR_SCHEME_LIGHT, EmbeddedHostParameters::COLOR_SCHEME_DARK], true) ? $scheme : null,
+        );
+    }
+
+    private function query(string $name): ?string
+    {
+        $value = $this->request->query->all()[$name] ?? null;
+
+        return \is_string($value) && $value !== '' ? $value : null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function delegates(?string $value): array
+    {
+        if ($value === null) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter(
+            array_map('trim', explode(',', $value)),
+            static fn (string $delegate): bool => $delegate !== '',
+        )));
+    }
 }
