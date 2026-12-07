@@ -42,6 +42,13 @@ enum ProtocolErrorCode: string
     /** SDK-level: the transport, protocol version, capability or route is not served here. */
     case EndpointNotFound = 'endpoint_not_found';
 
+    /**
+     * SDK-level: the caller is not allowed to see the resource, for example an embedded page load
+     * no host authenticator accepted. Sent as `403`: the host's page token has no HTTP
+     * authentication scheme to challenge with.
+     */
+    case AccessDenied = 'access_denied';
+
     /** SDK-level: the body is not parseable JSON. */
     case ParseError = 'parse_error';
     case RateLimited = 'rate_limited';

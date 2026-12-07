@@ -21,6 +21,7 @@ use Ucp\Sdk\Service\DiagnosticLoggerInterface;
 use Ucp\Sdk\Service\PublicRequestUriResolverInterface;
 use Ucp\Sdk\Service\RuntimeConfigResolverInterface;
 use Ucp\Sdk\Symfony\Bridge\EmbeddedPage;
+use Ucp\Sdk\Symfony\Bridge\EmbeddedPageAuthenticatorInterface;
 use Ucp\Sdk\Symfony\Bridge\EmbeddedPageRendererInterface;
 use Ucp\Sdk\Symfony\Bridge\OriginMatcher;
 use Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge;
@@ -37,15 +38,19 @@ use Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge;
  *   `X-Robots-Tag: noindex, nofollow` on every response, refusals included: the page URL carries
  *   the cart or checkout id and the host's `ec_auth` token, and the page shows buyer data.
  * - Resolves self/REST links via {@see PublicRequestUriResolverInterface} (zero `$request->getUri()`).
- * - Hands each {@see EmbeddedPageRendererInterface} an {@see EmbeddedPage} with the resolved request
- *   context, and renders what a renderer throws as an error response with the headers above:
+ * - Asks the {@see EmbeddedPageAuthenticatorInterface} services whether the load may see its
+ *   resource, then hands each {@see EmbeddedPageRendererInterface} an {@see EmbeddedPage} with the
+ *   resolved request context. `read()` refuses with `403 access_denied` unless an authenticator
+ *   accepted the load. What a renderer or authenticator throws is rendered as an error response
+ *   with the headers above:
  *   `not_found` as `404`, since a page load is not an API call that reports outcomes with `200`.
  *   An internal error is logged, as the kernel logs it.
  */
 final class EmbeddedController
 {
     /**
-     * @param iterable<EmbeddedPageRendererInterface> $renderers
+     * @param iterable<EmbeddedPageRendererInterface>      $renderers
+     * @param iterable<EmbeddedPageAuthenticatorInterface> $authenticators
      */
     public function __construct(
         private readonly RuntimeConfigResolverInterface $configs,
@@ -56,6 +61,7 @@ final class EmbeddedController
         private readonly ProtocolPackRegistry $packs,
         private readonly DiagnosticLoggerInterface $logger,
         private readonly iterable $renderers = [],
+        private readonly iterable $authenticators = [],
     ) {
     }
 
@@ -122,7 +128,7 @@ final class EmbeddedController
 
         try {
             foreach ($this->renderers as $renderer) {
-                $page ??= new EmbeddedPage($type, $id, $request, $this->context($resolved, $requestId), $verifiedOrigin, $this->bus->execute(...));
+                $page ??= $this->authenticate(new EmbeddedPage($type, $id, $request, $this->context($resolved, $requestId), $verifiedOrigin, $this->bus->execute(...)));
                 $custom = $renderer->render($page);
 
                 if ($custom instanceof Response) {
@@ -134,6 +140,21 @@ final class EmbeddedController
         }
 
         return null;
+    }
+
+    /**
+     * The page as the renderers see it: authenticated when an authenticator accepted it, otherwise
+     * the page unchanged, whose `read()` refuses.
+     */
+    private function authenticate(EmbeddedPage $page): EmbeddedPage
+    {
+        foreach ($this->authenticators as $authenticator) {
+            if ($authenticator->authenticate($page)) {
+                return new EmbeddedPage($page->type, $page->id, $page->request, $page->context, $page->verifiedOrigin, $this->bus->execute(...), true);
+            }
+        }
+
+        return $page;
     }
 
     private function context(ResolvedRequest $resolved, string $requestId): RequestContext

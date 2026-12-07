@@ -144,6 +144,7 @@ final class ProtocolErrorCatalog
             self::row(ProtocolErrorCode::InvalidRequest, 422, -32602, 'The request is not valid.'),
             self::row(ProtocolErrorCode::InternalError, 500, -32603, 'An internal error occurred.'),
             self::row(ProtocolErrorCode::EndpointNotFound, 404, -32601, 'This endpoint is not available.'),
+            self::row(ProtocolErrorCode::AccessDenied, 403, self::JSON_RPC_SERVER_ERROR, 'Access to this resource is denied.'),
             self::row(ProtocolErrorCode::RateLimited, 429, self::JSON_RPC_SERVER_ERROR, 'Too many requests. Retry later.'),
             self::row(ProtocolErrorCode::ServiceUnavailable, 503, self::JSON_RPC_SERVER_ERROR, 'The service is temporarily unavailable. Retry later.'),
             self::row(ProtocolErrorCode::ParseError, 400, -32700, 'The request body is not valid JSON.'),

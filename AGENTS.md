@@ -116,6 +116,9 @@ into a provider.
   refusals included, carries `Cache-Control: no-store, private`,
   `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex, nofollow`, because
   the URL carries the resource id and `ec_auth` and the page shows buyer data.
+  `EmbeddedPage::read()` fails closed with `403 access_denied` until a host
+  `EmbeddedPageAuthenticatorInterface` accepts the load; the SDK ships none, because the
+  `ec_auth` format is business-defined.
 - MCP tool arguments follow the UCP MCP binding in the pinned
   `mcp.openrpc.json` files: `meta` on every tool, `id` where the tool addresses
   a resource, and the body as an object named after the resource (`checkout`,
