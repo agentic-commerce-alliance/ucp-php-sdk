@@ -53,7 +53,7 @@ final class ProtocolPack extends AbstractProtocolPack
         $cart = new CartCodec($common);
         $checkout = new CheckoutCodec();
         $order = new OrderCodec();
-        $location = new LocationCodec();
+        $location = new LocationCodec($common);
 
         parent::__construct(
             SpecMetadata::create(),

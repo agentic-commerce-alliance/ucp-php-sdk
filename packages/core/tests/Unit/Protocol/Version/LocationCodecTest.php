@@ -16,6 +16,8 @@ use Ucp\Sdk\Domain\Capability\LocationMatch;
 use Ucp\Sdk\Domain\Capability\LocationPage;
 use Ucp\Sdk\Domain\Capability\LocationSearchRequest;
 use Ucp\Sdk\Domain\Capability\LocationSearchResult;
+use Ucp\Sdk\Domain\Common\Message;
+use Ucp\Sdk\Domain\Common\MessageType;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Kernel\Operation\OperationDefinition;
@@ -144,12 +146,13 @@ final class LocationCodecTest extends TestCase
         $result = new LocationSearchResult(
             [$this->richLocation(), new Location('s2', 'Bare store')],
             new LocationPage(true, 'next', 12),
-            [['type' => 'info', 'code' => 'x', 'content' => 'note', 'severity' => 'recoverable']],
+            [new Message(MessageType::Info, 'Showing stores within 25 km.', 'radius_applied')],
         );
 
         $body = $this->codec->encode($this->search, $result);
 
         self::assertSame([], PinnedSchema::violations('2026-08-25', 'common/location_search.json#/$defs/search_response', $this->json($body)));
+        self::assertSame([['type' => 'info', 'code' => 'radius_applied', 'content' => 'Showing stores within 25 km.']], WireJson::at($body, 'messages'));
         self::assertSame('Berlin store', WireJson::at($body, 'locations', 0, 'name'));
         self::assertSame(['description' => 'Wi-Fi'], WireJson::at($body, 'locations', 0, 'amenities', 'dev.ucp.amenity.wi_fi'));
         self::assertSame(['has_next_page' => true, 'cursor' => 'next', 'total_count' => 12], WireJson::at($body, 'pagination'));
@@ -170,12 +173,13 @@ final class LocationCodecTest extends TestCase
     {
         $result = new LocationLookupResult(
             [new LocationMatch($this->richLocation(), ['S-1', 'alias-1']), new LocationMatch(new Location('s2', 'Bare store'), ['s2'])],
-            [['type' => 'warning', 'code' => 'batch_limit_applied', 'content' => 'Only 2 ids were processed.', 'severity' => 'recoverable']],
+            [new Message(MessageType::Warning, 'Only 2 ids were processed.', 'batch_limit_applied')],
         );
 
         $body = $this->codec->encode($this->lookup, $result);
 
         self::assertSame([], PinnedSchema::violations('2026-08-25', 'common/location_lookup.json#/$defs/lookup_response', $this->json($body)));
+        self::assertSame([['type' => 'warning', 'code' => 'batch_limit_applied', 'content' => 'Only 2 ids were processed.']], WireJson::at($body, 'messages'));
         self::assertSame([['id' => 'S-1'], ['id' => 'alias-1']], WireJson::at($body, 'locations', 0, 'inputs'));
     }
 

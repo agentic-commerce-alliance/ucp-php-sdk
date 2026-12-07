@@ -13,6 +13,7 @@ use Ucp\Sdk\Domain\Capability\LocationMatch;
 use Ucp\Sdk\Domain\Capability\LocationPage;
 use Ucp\Sdk\Domain\Capability\LocationSearchRequest;
 use Ucp\Sdk\Domain\Capability\LocationSearchResult;
+use Ucp\Sdk\Domain\Common\Message;
 use Ucp\Sdk\Error\ProtocolErrorCode;
 use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Kernel\Operation\OperationDefinition;
@@ -27,6 +28,11 @@ use Ucp\Sdk\Protocol\WireEncoderInterface;
  */
 final class LocationCodec implements WireDecoderInterface, WireEncoderInterface
 {
+    public function __construct(
+        private readonly CommonCodec $common = new CommonCodec(),
+    ) {
+    }
+
     public function supports(OperationDefinition $operation): bool
     {
         return in_array($operation->name, LocationModule::OPERATIONS, true);
@@ -129,15 +135,15 @@ final class LocationCodec implements WireDecoderInterface, WireEncoderInterface
     }
 
     /**
-     * @param array<string, mixed>       $body
-     * @param list<array<string, mixed>> $messages
+     * @param array<string, mixed> $body
+     * @param list<Message>        $messages
      *
      * @return array<string, mixed>
      */
     private function withMessages(array $body, array $messages): array
     {
         if ($messages !== []) {
-            $body['messages'] = $messages;
+            $body['messages'] = array_map($this->common->encodeMessage(...), $messages);
         }
 
         return $body;
