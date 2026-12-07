@@ -31,6 +31,9 @@ final class TransportConfig
      * @param list<string>                          $embeddedFrameAncestors origins allowed to frame the embedded pages, rendered into the
      *                                                                       `frame-ancestors` CSP next to `'self'`; empty falls back to
      *                                                                       `$allowedEmbeddedOrigins`, then to the allowed agent domains
+     * @param list<string>                          $embeddedDelegations    delegations the embedded pages can hand to a host (`payment.credential`,
+     *                                                                       `fulfillment.address_change`, `window.open`, ...), published as the
+     *                                                                       discovery profile's embedded `config.delegate`; empty publishes none
      */
     public function __construct(
         array $enabled = [Transport::Rest],
@@ -38,6 +41,7 @@ final class TransportConfig
         public readonly array $allowedEmbeddedOrigins = [],
         public readonly array $versionEndpoints = [],
         public readonly array $embeddedFrameAncestors = [],
+        public readonly array $embeddedDelegations = [],
     ) {
         if ($enabled === []) {
             throw new \InvalidArgumentException('TransportConfig::$enabled must enable at least one transport.');
@@ -59,6 +63,7 @@ final class TransportConfig
 
         ConfigAssert::listOfNonEmptyStrings($allowedEmbeddedOrigins, 'TransportConfig::$allowedEmbeddedOrigins');
         ConfigAssert::listOfNonEmptyStrings($embeddedFrameAncestors, 'TransportConfig::$embeddedFrameAncestors');
+        ConfigAssert::listOfNonEmptyStrings($embeddedDelegations, 'TransportConfig::$embeddedDelegations');
 
         foreach ($versionEndpoints as $version => $byTransport) {
             if (UcpProtocolVersion::tryFrom((string) $version) === null) {
@@ -104,6 +109,7 @@ final class TransportConfig
             allowedEmbeddedOrigins: $this->allowedEmbeddedOrigins,
             versionEndpoints: $this->versionEndpoints,
             embeddedFrameAncestors: $this->embeddedFrameAncestors,
+            embeddedDelegations: $this->embeddedDelegations,
         );
     }
 
@@ -118,6 +124,7 @@ final class TransportConfig
             allowedEmbeddedOrigins: $this->allowedEmbeddedOrigins,
             versionEndpoints: $this->versionEndpoints,
             embeddedFrameAncestors: $this->embeddedFrameAncestors,
+            embeddedDelegations: $this->embeddedDelegations,
         );
     }
 
@@ -132,6 +139,7 @@ final class TransportConfig
             allowedEmbeddedOrigins: $allowedEmbeddedOrigins,
             versionEndpoints: $this->versionEndpoints,
             embeddedFrameAncestors: $this->embeddedFrameAncestors,
+            embeddedDelegations: $this->embeddedDelegations,
         );
     }
 
@@ -146,6 +154,7 @@ final class TransportConfig
             allowedEmbeddedOrigins: $this->allowedEmbeddedOrigins,
             versionEndpoints: $versionEndpoints,
             embeddedFrameAncestors: $this->embeddedFrameAncestors,
+            embeddedDelegations: $this->embeddedDelegations,
         );
     }
 
@@ -160,6 +169,22 @@ final class TransportConfig
             allowedEmbeddedOrigins: $this->allowedEmbeddedOrigins,
             versionEndpoints: $this->versionEndpoints,
             embeddedFrameAncestors: $embeddedFrameAncestors,
+            embeddedDelegations: $this->embeddedDelegations,
+        );
+    }
+
+    /**
+     * @param list<string> $embeddedDelegations
+     */
+    public function withEmbeddedDelegations(array $embeddedDelegations): self
+    {
+        return new self(
+            enabled: $this->enabled,
+            endpoints: $this->endpoints,
+            allowedEmbeddedOrigins: $this->allowedEmbeddedOrigins,
+            versionEndpoints: $this->versionEndpoints,
+            embeddedFrameAncestors: $this->embeddedFrameAncestors,
+            embeddedDelegations: $embeddedDelegations,
         );
     }
 }

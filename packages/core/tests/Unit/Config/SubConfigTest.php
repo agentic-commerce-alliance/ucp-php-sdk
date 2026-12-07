@@ -125,6 +125,7 @@ final class SubConfigTest extends TestCase
         yield 'blank version endpoint' => [static fn (): object => new TransportConfig(versionEndpoints: ['2026-04-08' => ['mcp' => ' ']]), 'TransportConfig::$versionEndpoints["2026-04-08"]["mcp"] must not be empty.'];
         yield 'blank embedded origin' => [static fn (): object => new TransportConfig(allowedEmbeddedOrigins: ['']), 'TransportConfig::$allowedEmbeddedOrigins must contain only non-empty strings.'];
         yield 'blank embedded frame ancestor' => [static fn (): object => new TransportConfig(embeddedFrameAncestors: [' ']), 'TransportConfig::$embeddedFrameAncestors must contain only non-empty strings.'];
+        yield 'blank embedded delegation' => [static fn (): object => new TransportConfig(embeddedDelegations: ['']), 'TransportConfig::$embeddedDelegations must contain only non-empty strings.'];
         yield 'blank signing kid' => [static fn (): object => new SigningKeyConfig(defaultKid: ''), 'SigningKeyConfig::$defaultKid must not be empty.'];
         yield 'invalid retire duration' => [static fn (): object => new SigningKeyConfig(retireAfter: '30 days'), 'SigningKeyConfig::$retireAfter must be an ISO 8601 duration'];
         yield 'invalid retention duration' => [static fn (): object => new SigningKeyConfig(retiredRetention: 'forever'), 'SigningKeyConfig::$retiredRetention must be an ISO 8601 duration'];

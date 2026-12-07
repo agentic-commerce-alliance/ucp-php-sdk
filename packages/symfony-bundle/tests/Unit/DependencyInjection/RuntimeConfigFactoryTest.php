@@ -33,17 +33,19 @@ final class RuntimeConfigFactoryTest extends TestCase
     }
 
     #[Test]
-    public function embeddedFrameAncestorsAreKeptApartFromTheAllowedEmbeddedOrigins(): void
+    public function theEmbeddedOriginsFrameAncestorsAndDelegationsAreReadApart(): void
     {
         $config = $this->runtimeConfig([
             'transport' => [
                 'allowed_embedded_origins' => ['https://agent.shop.test'],
                 'embedded_frame_ancestors' => ['https://host.shop.test'],
+                'embedded_delegations' => ['window.open'],
             ],
         ]);
 
         self::assertSame(['https://agent.shop.test'], $config->transport->allowedEmbeddedOrigins);
         self::assertSame(['https://host.shop.test'], $config->transport->embeddedFrameAncestors);
+        self::assertSame(['window.open'], $config->transport->embeddedDelegations);
     }
 
     #[Test]

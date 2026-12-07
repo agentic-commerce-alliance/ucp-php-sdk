@@ -139,6 +139,11 @@ final class Configuration implements ConfigurationInterface
                         ->scalarPrototype()->end()
                         ->defaultValue([])
                     ->end()
+                    ->arrayNode('embedded_delegations')
+                        ->info('Delegations the embedded pages can hand to a host, for example "payment.credential", "fulfillment.address_change" or "window.open". Published as "config.delegate" of the embedded service in the discovery profile; each response confirms the delegations of its own session.')
+                        ->scalarPrototype()->end()
+                        ->defaultValue([])
+                    ->end()
                 ->end()
             ->end()
         ->end();
