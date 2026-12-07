@@ -155,6 +155,20 @@ final class DefaultProfileBuilderTest extends TestCase
     }
 
     #[Test]
+    public function theEmbeddedServicePublishesTheConfiguredDelegations(): void
+    {
+        $base = $this->config();
+        $config = $base->toBuilder()->withTransport($base->transport->withEmbeddedDelegations(['payment.credential', 'window.open']))->build();
+
+        $profile = $this->builder->build($config, $this->pack(UcpProtocolVersion::V20260825));
+
+        self::assertSame(
+            [null, null, ['delegate' => ['payment.credential', 'window.open']]],
+            array_map(static fn (ProfileEntity $service): ?array => $service->config?->members, $profile->services['dev.ucp.shopping']),
+        );
+    }
+
+    #[Test]
     public function paymentHandlersAreAskedWithAContextForTheProfileTheyArePublishedIn(): void
     {
         $config = $this->config();

@@ -209,13 +209,25 @@ final class DefaultProfileBuilder implements ProfileBuilderInterface
                 null,
                 $spec,
                 $schema,
-                $transport === Transport::Embedded ? JsonObject::empty() : null,
+                $transport === Transport::Embedded ? $this->embeddedConfig($config) : null,
                 [],
                 array_filter(['transport' => $transport->value, 'endpoint' => $endpoint], static fn (?string $value): bool => $value !== null),
             );
         }
 
         return $services;
+    }
+
+    /**
+     * The embedded service's `config` (`transports/embedded_config.json`). At service level,
+     * `delegate` declares the delegations the business can allow; each cart or checkout response
+     * confirms the ones of its own session.
+     */
+    private function embeddedConfig(RuntimeConfig $config): JsonObject
+    {
+        $delegations = $config->transport->embeddedDelegations;
+
+        return $delegations === [] ? JsonObject::empty() : new JsonObject(['delegate' => $delegations]);
     }
 
     private function defaultEndpoint(Transport $transport, string $base, RuntimeConfig $config, ProtocolPackInterface $pack): ?string

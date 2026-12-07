@@ -82,10 +82,11 @@ class Ucp\Sdk\Config\SecurityConfig
 class Ucp\Sdk\Config\SigningKeyConfig
   - __construct(string $defaultKid = 'default', Ucp\Sdk\Enum\SignatureAlgorithm $algorithm = Ucp\Sdk\Enum\SignatureAlgorithm::Es256, string $retireAfter = 'P30D', string $retiredRetention = 'P30D')
 class Ucp\Sdk\Config\TransportConfig
-  - __construct(array $enabled = [], array $endpoints = [], array $allowedEmbeddedOrigins = [], array $versionEndpoints = [], array $embeddedFrameAncestors = [])
+  - __construct(array $enabled = [], array $endpoints = [], array $allowedEmbeddedOrigins = [], array $versionEndpoints = [], array $embeddedFrameAncestors = [], array $embeddedDelegations = [])
   - endpointFor(Ucp\Sdk\Enum\Transport $transport, Ucp\Sdk\Enum\UcpProtocolVersion $version): ?string
   - isEnabled(Ucp\Sdk\Enum\Transport $transport): bool
   - withAllowedEmbeddedOrigins(array $allowedEmbeddedOrigins): self
+  - withEmbeddedDelegations(array $embeddedDelegations): self
   - withEmbeddedFrameAncestors(array $embeddedFrameAncestors): self
   - withEnabled(array $enabled, ?array $endpoints = null): self
   - withEndpoints(array $endpoints): self
