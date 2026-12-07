@@ -26,6 +26,7 @@ use Ucp\Sdk\Domain\Common\Buyer;
 use Ucp\Sdk\Domain\Common\BuyerConsent;
 use Ucp\Sdk\Domain\Common\ConsentPurpose;
 use Ucp\Sdk\Domain\Common\Description;
+use Ucp\Sdk\Domain\Common\EmbeddedSession;
 use Ucp\Sdk\Domain\Common\Item;
 use Ucp\Sdk\Domain\Common\LineItem;
 use Ucp\Sdk\Domain\Common\Link;
@@ -512,6 +513,8 @@ final class DemoCheckoutProvider implements CheckoutProviderInterface
             null,
             $extensions,
             $this->hydrateDiscounts($record),
+            // The demo page takes no delegations, but it is embeddable.
+            new EmbeddedSession(),
         );
     }
 

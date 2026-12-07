@@ -164,7 +164,7 @@ class Ucp\Sdk\Domain\Capability\RewardCurrency
 class Ucp\Sdk\Domain\Cart\AppliedDiscount
   - __construct(string $title, int $amount, ?string $code = null, bool $automatic = false, ?string $method = null, ?int $priority = null, bool $provisional = false, ?string $eligibility = null, array $allocations = [])
 class Ucp\Sdk\Domain\Cart\Cart
-  - __construct(string $id, array $lineItems, string $currency, array $totals, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Common\Attribution $attribution = null, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?Ucp\Sdk\Domain\Cart\Discounts $discounts = null, ?Ucp\Sdk\Domain\Common\Actions $actions = null, array $messages = [], array $links = [], array $policies = [], ?string $continueUrl = null, ?DateTimeImmutable $expiresAt = null)
+  - __construct(string $id, array $lineItems, string $currency, array $totals, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Common\Attribution $attribution = null, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?Ucp\Sdk\Domain\Cart\Discounts $discounts = null, ?Ucp\Sdk\Domain\Common\Actions $actions = null, array $messages = [], array $links = [], array $policies = [], ?string $continueUrl = null, ?DateTimeImmutable $expiresAt = null, ?Ucp\Sdk\Domain\Common\EmbeddedSession $embedded = null)
   - withDiscounts(Ucp\Sdk\Domain\Cart\Discounts $discounts): self
 class Ucp\Sdk\Domain\Cart\CartCreateCommand
   - __construct(array $lineItems, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Common\Attribution $attribution = null, ?array $discountCodes = null)
@@ -230,7 +230,7 @@ class Ucp\Sdk\Domain\Catalog\Seller
 class Ucp\Sdk\Domain\Checkout\Ap2Data
   - __construct(?string $merchantAuthorization = null, ?string $checkoutMandate = null)
 class Ucp\Sdk\Domain\Checkout\Checkout
-  - __construct(string $id, Ucp\Sdk\Domain\Checkout\CheckoutStatus $status, string $currency, array $lineItems, array $totals, array $links, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Common\Actions $actions = null, array $messages = [], array $policies = [], ?string $expiresAt = null, ?string $continueUrl = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, ?array $order = null, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, array $extensions = [], ?Ucp\Sdk\Domain\Cart\Discounts $discounts = null)
+  - __construct(string $id, Ucp\Sdk\Domain\Checkout\CheckoutStatus $status, string $currency, array $lineItems, array $totals, array $links, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Common\Actions $actions = null, array $messages = [], array $policies = [], ?string $expiresAt = null, ?string $continueUrl = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, ?array $order = null, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, array $extensions = [], ?Ucp\Sdk\Domain\Cart\Discounts $discounts = null, ?Ucp\Sdk\Domain\Common\EmbeddedSession $embedded = null)
 class Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand
   - __construct(string $id, Ucp\Sdk\Domain\Checkout\Payment $payment, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $signals = null, ?array $attribution = null, array $extensions = [])
   - withId(string $id): self
@@ -302,6 +302,8 @@ class Ucp\Sdk\Domain\Common\Context
 class Ucp\Sdk\Domain\Common\Description
   - __construct(?string $plain = null, ?string $html = null, ?string $markdown = null)
   - static plain(string $text): self
+class Ucp\Sdk\Domain\Common\EmbeddedSession
+  - __construct(array $delegate = [], array $colorScheme = [])
 class Ucp\Sdk\Domain\Common\Item
   - __construct(string $id, ?string $title = null, ?int $price = null, ?Ucp\Sdk\Domain\Common\QuantityUnit $quantityUnit = null, ?Ucp\Sdk\Domain\Common\UnitPrice $unitPrice = null, ?string $imageUrl = null)
 class Ucp\Sdk\Domain\Common\JsonObject

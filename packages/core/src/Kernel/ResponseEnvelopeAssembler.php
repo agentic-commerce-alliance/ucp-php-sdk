@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Kernel;
 
+use Ucp\Sdk\Domain\Common\EmbeddedSession;
 use Ucp\Sdk\Domain\Common\JsonObject;
+use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
 use Ucp\Sdk\Enum\UcpResponseStatus;
@@ -16,12 +18,14 @@ use Ucp\Sdk\Protocol\ProtocolPackInterface;
 /**
  * Wraps response bodies in the `ucp` envelope every non-discovery response carries.
  *
- * The top-level `ucp` key belongs to the protocol (version, capabilities, payment handlers,
- * status), never to business data. `status` appears only on errors: success is its default and the
+ * The top-level `ucp` key belongs to the protocol (version, services, capabilities, payment
+ * handlers, status), never to business data. `status` appears only on errors: success is its default and the
  * spec's own examples omit it.
  */
 final class ResponseEnvelopeAssembler
 {
+    private const SHOPPING_SERVICE = 'dev.ucp.shopping';
+
     /**
      * @param iterable<ResponseSealerInterface> $sealers run on success envelopes after `ucp` was added
      */
@@ -32,17 +36,24 @@ final class ResponseEnvelopeAssembler
     }
 
     /**
-     * @param array<array-key, mixed> $body the encoded response without its envelope
+     * @param array<array-key, mixed> $body     the encoded response without its envelope
+     * @param EmbeddedSession|null    $embedded the session's embedded binding; written to
+     *                                          `ucp.services` only while the embedded transport is
+     *                                          enabled, because the binding promises a page that
+     *                                          transport serves
      *
      * @return array<array-key, mixed>
      */
-    public function assemble(OperationDefinition $operation, array $body, RequestContext $context): array
+    public function assemble(OperationDefinition $operation, array $body, RequestContext $context, ?EmbeddedSession $embedded = null): array
     {
         $pack = $context->requirePack();
-        $ucp = [
-            'version' => $pack->version()->value,
-            'capabilities' => $context->attribute(RequestContext::ATTR_NEGOTIATED_CAPABILITIES) ?? $this->capabilities($pack, $operation->capability),
-        ];
+        $ucp = ['version' => $pack->version()->value];
+
+        if ($embedded !== null && $context->config->transport->isEnabled(Transport::Embedded)) {
+            $ucp['services'] = [self::SHOPPING_SERVICE => [$this->embeddedBinding($embedded, $pack->version()->value)]];
+        }
+
+        $ucp['capabilities'] = $context->attribute(RequestContext::ATTR_NEGOTIATED_CAPABILITIES) ?? $this->capabilities($pack, $operation->capability);
 
         if ($operation->carriesPaymentHandlers) {
             $ucp['payment_handlers'] = $context->attribute(RequestContext::ATTR_PAYMENT_HANDLERS)
@@ -101,6 +112,24 @@ final class ResponseEnvelopeAssembler
         }
 
         return $envelope;
+    }
+
+    /**
+     * `service.json#/$defs/response_schema` with `transport: "embedded"`. `delegate` is always
+     * written, empty or not: the spec requires an embedded binding in a response to carry
+     * `config.delegate`.
+     *
+     * @return array<string, mixed>
+     */
+    private function embeddedBinding(EmbeddedSession $embedded, string $version): array
+    {
+        $config = ['delegate' => $embedded->delegate];
+
+        if ($embedded->colorScheme !== []) {
+            $config['color_scheme'] = $embedded->colorScheme;
+        }
+
+        return ['version' => $version, 'transport' => Transport::Embedded->value, 'config' => $config];
     }
 
     /**

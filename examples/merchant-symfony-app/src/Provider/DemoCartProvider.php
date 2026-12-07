@@ -14,6 +14,7 @@ use Ucp\Sdk\Domain\Cart\Discounts;
 use Ucp\Sdk\Domain\Common\Attribution;
 use Ucp\Sdk\Domain\Common\Buyer;
 use Ucp\Sdk\Domain\Common\Context;
+use Ucp\Sdk\Domain\Common\EmbeddedSession;
 use Ucp\Sdk\Domain\Common\Item;
 use Ucp\Sdk\Domain\Common\LineItem;
 use Ucp\Sdk\Domain\Common\Link;
@@ -305,6 +306,8 @@ final class DemoCartProvider implements CartProviderInterface
             $this->catalog->defaultPolicies($baseUri),
             $base . '/ucp/embedded/cart/' . rawurlencode($id),
             $expiresAt,
+            // The demo page takes no delegations, but it is embeddable.
+            new EmbeddedSession(),
         );
     }
 }
