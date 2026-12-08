@@ -37,6 +37,12 @@ final class CoreComposerDependencySurfaceTest extends TestCase
         self::assertSame([], $packages, json_encode($packages, JSON_THROW_ON_ERROR));
     }
 
+    #[Test]
+    public function itRequiresPhp81OrNewer(): void
+    {
+        self::assertSame('^8.1', self::coreRequire()['php']);
+    }
+
     /**
      * @return array<string, string>
      */

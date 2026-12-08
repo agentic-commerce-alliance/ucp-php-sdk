@@ -1,11 +1,27 @@
+includes:
+    - vendor/phpat/phpat/extension.neon
+
 parameters:
-    level: 7
+    level: max
     paths:
         - packages/core/src
         - packages/core/tests
         - packages/symfony-bundle/src
         - packages/symfony-bundle/tests
-        - examples/bootstrap-symfony-app/src
         - examples/merchant-symfony-app/src
+        - examples/bootstrap-symfony-app/src
+        - tests/Architecture
     tmpDir: var/phpstan
     treatPhpDocTypesAsCertain: true
+    # Architecture rules (H14). PHP's own classes count as "PHP itself", which every rule allows.
+    phpat:
+        ignore_built_in_classes: true
+        show_rule_names: true
+
+services:
+    -
+        class: Ucp\Tests\Architecture\CoreArchitectureRules
+        tags: [phpat.test]
+    -
+        class: Ucp\Tests\Architecture\BundleArchitectureRules
+        tags: [phpat.test]

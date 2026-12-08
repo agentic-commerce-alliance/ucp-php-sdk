@@ -16,9 +16,14 @@ That means the hard dead-code gates focus on:
 
 - `packages/core/src/Internal`
 - `packages/symfony-bundle/src/Bridge`
-- `packages/symfony-bundle/src/EventListener`
-- Symfony runtime concrete classes such as commands and controllers
+- `packages/symfony-bundle/src/Command`
+- `packages/symfony-bundle/src/Controller`
 - the realistic merchant example app
+
+The 0.0.x `packages/symfony-bundle/src/EventListener` directory no longer exists: v1 moved that work
+into kernel pipeline stages in `packages/core/src/Kernel/Pipeline`. The scanner in
+`tools/InternalClassReferenceScanner.php` still lists the path and skips it because the directory
+is missing.
 
 ## Main Commands
 
@@ -76,13 +81,13 @@ Intentional exceptions live in `tools/internal-class-allowlist.php`. Every allow
 
 ## Coverage Targets
 
-The current hard coverage gate enforces these target bands:
+The hard coverage gate (`tools/report-internal-coverage.php`) enforces these target bands:
 
 - `packages/core/src/Internal`: `80%`
-- `packages/symfony-bundle/src` runtime code: `75%`
-- `examples/merchant-symfony-app/src`: `60%`
+- `packages/core/src` outside `Internal`: `95%`
+- `packages/symfony-bundle/src` runtime code, excluding `DependencyInjection` and `UcpSdkBundle.php`: `95%`
 
-The bootstrap example is measured for visibility only. It is intentionally thin and not used as a coverage gate.
+The example apps have no coverage target.
 
 ## Mutation Scope
 
@@ -123,15 +128,16 @@ Infection cleans its `tmpDir` itself after a successful run. After a run you int
 
 ## Mutation Gate
 
-Mutation testing is now part of the hard QA gate.
+Mutation testing is not part of `composer qa`. Pull requests run `composer mutation:changed` against their base branch in `ci.yml`; `.github/workflows/mutation.yml` runs the whole-tree gates below every Monday and opens (or comments on) a "Weekly mutation run failed" issue when one misses its floor.
 
 - `composer mutation` writes the fast scoped Infection reports and fails if the configured threshold is missed
 - `composer mutation:changed` is the preferred fast local developer command for branch work
-- `composer mutation:gate` is the explicit gate target used by `composer qa`
+- `composer mutation:gate` is the protocol gate the weekly run enforces; `composer mutation:protocol` is the same run under the name the v1 plan uses
+- the gate mutates `packages/core/src/Kernel` and `packages/core/src/Internal`; `composer mutation:security` mutates `packages/core/src/Security` against an `85%` floor
 - `composer mutation:full` is slower and meant for manual deeper inspection, not the default QA gate
 - current enforced floor:
-  - `MSI`: `79%`
-  - `Covered Code MSI`: `79%`
+  - `MSI`: `80%`
+  - `Covered Code MSI`: `80%`
 
 This threshold matches the fast scoped baseline and should only move upward after real test improvements.
 

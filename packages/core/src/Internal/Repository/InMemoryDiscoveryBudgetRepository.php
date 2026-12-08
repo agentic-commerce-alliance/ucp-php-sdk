@@ -14,55 +14,62 @@ use Ucp\Sdk\Repository\DiscoveryBudgetRepositoryInterface;
  */
 final class InMemoryDiscoveryBudgetRepository implements DiscoveryBudgetRepositoryInterface
 {
-    /** @var array<int, int> */
+    /** @var array<string, array<int, int>> window start => fetches, per tenant */
     private array $fetchesByWindow = [];
 
-    /** @var array<string, array{failures: int, retryAfter: int}> */
+    /** @var array<string, array<string, array{failures: int, retryAfter: int}>> per tenant, by URI */
     private array $failuresByUri = [];
 
-    public function countFetch(int $windowStart): int
+    public function countFetch(int $windowStart, ?string $tenantId = null): int
     {
-        $this->fetchesByWindow[$windowStart] = ($this->fetchesByWindow[$windowStart] ?? 0) + 1;
+        $tenant = $tenantId ?? '';
+        $this->fetchesByWindow[$tenant][$windowStart] = ($this->fetchesByWindow[$tenant][$windowStart] ?? 0) + 1;
 
-        return $this->fetchesByWindow[$windowStart];
+        return $this->fetchesByWindow[$tenant][$windowStart];
     }
 
-    public function retryAfter(string $uri): ?int
+    public function retryAfter(string $uri, ?string $tenantId = null): ?int
     {
-        return $this->failuresByUri[$uri]['retryAfter'] ?? null;
+        return $this->failuresByUri[$tenantId ?? ''][$uri]['retryAfter'] ?? null;
     }
 
-    public function recordFailure(string $uri, int $retryAfter): int
+    public function recordFailure(string $uri, int $retryAfter, ?string $tenantId = null): int
     {
-        $failures = ($this->failuresByUri[$uri]['failures'] ?? 0) + 1;
-        $this->failuresByUri[$uri] = ['failures' => $failures, 'retryAfter' => $retryAfter];
+        $tenant = $tenantId ?? '';
+        $failures = ($this->failuresByUri[$tenant][$uri]['failures'] ?? 0) + 1;
+        $this->failuresByUri[$tenant][$uri] = ['failures' => $failures, 'retryAfter' => $retryAfter];
 
         return $failures;
     }
 
-    public function extendBackoff(string $uri, int $retryAfter): void
+    public function extendBackoff(string $uri, int $retryAfter, ?string $tenantId = null): void
     {
-        if (isset($this->failuresByUri[$uri])) {
-            $this->failuresByUri[$uri]['retryAfter'] = $retryAfter;
+        $tenant = $tenantId ?? '';
+        if (isset($this->failuresByUri[$tenant][$uri])) {
+            $this->failuresByUri[$tenant][$uri]['retryAfter'] = $retryAfter;
         }
     }
 
-    public function clearFailures(string $uri): void
+    public function clearFailures(string $uri, ?string $tenantId = null): void
     {
-        unset($this->failuresByUri[$uri]);
+        unset($this->failuresByUri[$tenantId ?? ''][$uri]);
     }
 
     public function purgeExpired(int $olderThanUnixTimestamp): void
     {
-        foreach (array_keys($this->fetchesByWindow) as $windowStart) {
-            if ($windowStart < $olderThanUnixTimestamp) {
-                unset($this->fetchesByWindow[$windowStart]);
+        foreach ($this->fetchesByWindow as $tenant => $windows) {
+            foreach (array_keys($windows) as $windowStart) {
+                if ($windowStart < $olderThanUnixTimestamp) {
+                    unset($this->fetchesByWindow[$tenant][$windowStart]);
+                }
             }
         }
 
-        foreach ($this->failuresByUri as $uri => $entry) {
-            if ($entry['retryAfter'] < $olderThanUnixTimestamp) {
-                unset($this->failuresByUri[$uri]);
+        foreach ($this->failuresByUri as $tenant => $failures) {
+            foreach ($failures as $uri => $entry) {
+                if ($entry['retryAfter'] < $olderThanUnixTimestamp) {
+                    unset($this->failuresByUri[$tenant][$uri]);
+                }
             }
         }
     }

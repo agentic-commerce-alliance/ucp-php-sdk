@@ -1,75 +1,63 @@
 # Schema Layout
 
-This directory contains two schema views for the same pinned UCP version.
+`pinned/<version>` is the single source of truth for every UCP schema the SDK reads. There is one
+tree per servable version (`2026-08-25` and `2026-04-08`), and nothing else in the repository
+holds a copy, a projection or a hand-edited variant of it. The one derived set is `compiled/`,
+generated from it by upstream's own tool and checked in CI.
 
 ## `pinned/`
 
-`pinned/<version>` is the committed upstream schema snapshot with the original folder structure preserved. `pinned/2026-04-08` is kept alongside the active `pinned/2026-08-25` as a diffing reference for one release; only the active version has a `generated/` set.
+Each tree is a byte-for-byte copy of the `source/` subdirectories (`schemas`, `services`,
+`handlers`, and `discovery` where the release still has it) at the upstream release tag
+`v<version>` of [Universal-Commerce-Protocol/ucp](https://github.com/Universal-Commerce-Protocol/ucp).
+The folder structure is upstream's, so a file here can be compared with the specification directly.
 
-Use it when you need to inspect the source material as published by the protocol version itself.
+Each protocol pack names its own version's root, and its schema references are paths in this
+tree. The runtime validates against the compiled form of those files, below.
 
 Example:
 
 - `pinned/2026-08-25/schemas/ucp.json`
 - `pinned/2026-08-25/schemas/profile.json`
+- `pinned/2026-08-25/services/shopping/mcp.openrpc.json`
 
-## `generated/`
-
-`generated/2026-08-25` contains the flattened request and response validator files that the SDK runtime loads directly.
-
-Those files are intentionally arranged by operation name because `GeneratedSchemaValidator` resolves schema names such as:
-
-- `catalog.search.request`
-- `catalog.search.response`
-- `checkout.create.request`
-- `checkout.create.response`
-
-## Why The Folder Structures Differ
-
-They serve different jobs:
-
-- `pinned/` keeps the upstream snapshot recognizable and reviewable.
-- `generated/` keeps runtime validation lookup simple and fast.
-
-The SDK validates against `generated/` at runtime and keeps `pinned/` as the source snapshot that explains where those runtime files came from.
-
-## Sync Workflow
-
-Schema sync starts from a checked-out upstream UCP release tag. The upstream
-source files live under `source/`; this repo commits both the copied source
-snapshot and the flattened runtime schemas.
-
-Example:
+## Pinning a release
 
 ```bash
-git clone --depth 1 --branch v2026-08-25 https://github.com/Universal-Commerce-Protocol/ucp.git var/ucp-v2026-08-25
-docker compose run --rm php bash scripts/sync-ucp-schemas.sh 2026-08-25 var/ucp-v2026-08-25
+bash scripts/sync-ucp-schemas.sh 2026-08-25
 ```
 
-The version argument is required. It used to default, which meant omitting it regenerated
-a version nobody had asked for.
+The script clones tag `v<version>`, replaces `pinned/<version>` as a whole and copies the
+`source/` subdirectories in. Replacing the whole directory is deliberate: a directory upstream
+dropped between releases cannot survive as a stale copy. Pass a second argument to use an existing
+checkout at that tag instead of cloning.
 
-## Verifying the generated set
+Then recompile, below, and commit both. Never edit a file under `pinned/` by hand. A pinned file that differs from its tag is a defect,
+and `tools/check-spec-drift.php` (the weekly `spec-drift` workflow) re-clones every pinned tag to
+report it, together with upstream releases that are not pinned yet.
 
-`pinned/<version>` is the upstream `source/` tree, so `generated/<version>` is reproducible
-from it with no network access:
+## `compiled/` and `ucp-lock.json`
+
+`compiled/<version>/` is what `Ucp\Sdk\Symfony\Validation\OpisSchemaValidator` validates
+against. `scripts/compile-ucp-schemas.sh` writes it with `ucp-schema generate-types` at the
+version pinned in `.ucp-schema-version`:
+
+- `<capability>.json`, one per capability (for example `dev.ucp.shopping.checkout.json`), composed
+  without extensions. Its `$defs` hold a type per direction and operation: `Checkout` for
+  responses, `CheckoutCreateRequest`, `CheckoutUpdateRequest` and `CheckoutCompleteRequest` with
+  the `ucp_request` annotations applied, so a field an operation omits is not in that type at all.
+  Every `$ref` is local and no document carries an `$id`.
+- `full.json`, the run without `--capability`, from which only the discovery profile types are
+  taken.
+- `index.json`, mapping `"<direction> <op> <schema path>[#<def>]"` to a file and a type. A schema
+  reference with no entry makes the validator throw rather than skip validation.
+
+`ucp-lock.json` records the CLI repository and version, and per version the release tag with a
+sha256 over the pinned and over the compiled tree. Never edit either by hand:
 
 ```bash
-docker compose run --rm php composer sync:verify
+bash scripts/compile-ucp-schemas.sh   # regenerate
+composer sync:verify                  # regenerate and fail on any difference (host only)
 ```
 
-This runs as part of `composer qa` and covers every pinned version it finds. It fails when a
-generated file was edited by hand, when an operation's output is missing or orphaned, and when
-flattening cuts more recursive `$ref`s than `tools/sync-cycle-placeholder-budget.json` records
--- each of those cuts is a subtree that stops being validated, so the count is a gate rather
-than a note.
-
-The sync command:
-
-1. copies upstream `source/discovery`, `source/schemas`, `source/services`, and
-   `source/handlers` into `pinned/<version>`;
-2. derives operation-specific request schemas from upstream named `$defs` and
-   `ucp_request` annotations;
-3. derives response schemas from the corresponding upstream response objects;
-4. flattens relative `$ref` links so `GeneratedSchemaValidator` can validate
-   each operation file without loading external schema files.
+The `compiled-schemas` CI job runs the same check.

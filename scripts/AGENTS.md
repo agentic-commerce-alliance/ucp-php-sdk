@@ -4,7 +4,12 @@ This folder holds small helper shell scripts.
 
 ## Current Scripts
 
-- `sync-ucp-schemas.sh` is an instructional helper, not a full sync pipeline
+- `sync-ucp-schemas.sh` mirrors one upstream release tag into `pinned/<version>`
+- `compile-ucp-schemas.sh` generates `compiled/<version>/` and `ucp-lock.json` from the pinned tree
+- `verify-compiled-schemas.sh` fails when the committed compiled set is stale (`composer sync:verify`)
+- `resolve-ucp-schema.sh` downloads and checks the `ucp-schema` binary pinned in `.ucp-schema-version`
+- `validate-golden-fixtures.sh` validates the golden fixtures with that binary
+- `run-conformance-agent.sh` grades a business with the conformance agent, the one external oracle
 - `bc-check.sh` and `comment-bc-since-release.sh` run and report the backward-compatibility check
 - `require-check.sh` finds dependencies a published package uses but does not declare
 - `run-infection.sh` is the single funnel every mutation entry point execs into
@@ -15,9 +20,12 @@ See [README.md](README.md) for what each one does and why it exists.
 
 ## Important Decisions
 
-- The repo commits pinned schema snapshots and generated runtime artifacts
-- Runtime code must not depend on upstream schema tools
-- Schema sync work should run inside the repo Docker container
+- `packages/core/resources/schema/pinned/<version>` is the single schema source. The only thing
+  generated from it is `compiled/<version>/` plus `ucp-lock.json`, by upstream's
+  `ucp-schema generate-types` at the version pinned in `.ucp-schema-version`, never by our own
+  projection of the `ucp_request` annotations. CI regenerates it and fails on any difference.
+- Runtime code reads the committed compiled set and never runs upstream schema tools; only these
+  scripts and CI do
 - The container ships no `php.ini`, so per-tool ini settings belong on the `php -d` invocation in the
   script that runs that tool, not in a `conf.d/*.ini` in the image. A repo-wide ceiling would raise
   it for phpunit, cs-fixer and pdepend too, which all pass at the `128M` default today — masking the

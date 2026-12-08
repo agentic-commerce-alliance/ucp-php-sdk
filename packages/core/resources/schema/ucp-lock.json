@@ -1,0 +1,19 @@
+{
+  "generated_by": "scripts/compile-ucp-schemas.sh",
+  "ucp_schema": {
+    "repository": "https://github.com/Universal-Commerce-Protocol/ucp-schema",
+    "version": "v2.0.0"
+  },
+  "versions": {
+    "2026-04-08": {
+      "compiled_sha256": "51a3b71d138c34e93878a16819d034bb7c5ecf84ba16a92b28257bc6d8206b1b",
+      "pinned_sha256": "f6aacbb44aea3d6fb62e25486bd4de6736e227e420c9024a1ad4864c9de189d2",
+      "tag": "v2026-04-08"
+    },
+    "2026-08-25": {
+      "compiled_sha256": "36253a2312e0d9d83e484d7a50025213c5f57d57dab50a60692369a49a68c3eb",
+      "pinned_sha256": "7077dfb1197f26127c34e585b95674ce70d1b2bb5c6275c6002ca7b1b9f41b48",
+      "tag": "v2026-08-25"
+    }
+  }
+}

@@ -68,6 +68,11 @@ Ongoing:
 - A push to `main` keeps the mirrors in sync.
 - A pushed release tag (below) is propagated to both mirrors; Packagist
   publishes the matching version.
+- A prerelease tag (one with a `-`, such as `1.0.0-beta1`) is committed to the
+  mirrors' `v1` branch instead of `main`, so `dev-main` on Packagist keeps
+  serving the `0.0.x` line while `1.0.0` is prepared on the `v1` branch. A
+  consumer requires the prerelease by its exact version, which lifts Composer's
+  stability filter for that package.
 
 ## Before Tagging
 
@@ -91,27 +96,42 @@ docker compose run --rm php composer validate --strict -d packages/symfony-bundl
 docker compose run --rm php composer public-api:check
 ```
 
-   `composer qa` already runs `sync:verify`, which regenerates every pinned schema set and
-   fails if the committed output differs. If that is red, the generated schemas no longer
-   follow from the pinned upstream copy and the release would ship validators nobody can
-   reproduce.
+4. Confirm the constraints between the two packages admit the version being tagged. Core and the
+   bundle are tagged together with the same version, and three places must agree with it:
+   - the bundle's `require` on `ucp-php-sdk/core` in `packages/symfony-bundle/composer.json`. Its
+     floor is the oldest core release that has every core symbol the bundle uses, and its range
+     must admit the core being tagged: a caret range below 1.0 stops at the next minor
+     (`^0.1` excludes `0.2.0`), so a minor bump before 1.0, and every major bump, needs it raised;
+   - the `versions` labels on the two path repositories in the root `composer.json`, which stand
+     in for the tag until it exists;
+   - the root `require` on both packages.
 
-4. Check where the release stands against the upstream conformance suite:
+   Then refresh the lock and install the bundle on its own against the working tree's core,
+   which fails when its constraint does not admit the label:
 
 ```bash
-./scripts/run-conformance.sh
+composer update ucp-php-sdk/core ucp-php-sdk/symfony-bundle --no-install --no-scripts
+docker compose run --rm php composer require-check
 ```
 
-   Not a gate — see [conformance.md](conformance.md) for which modules are enforced — but the
-   release note should not claim conformance the suite does not show.
+   `scripts/bc-check.sh` reads the label from each ref it compares, so a baseline keeps its own.
 
-5. Update `CHANGELOG.md` with a short summary entry for the version being tagged.
+5. Confirm the conformance agent grades **A** on every supported release. CI's
+   `conformance-agent` job does this on every pull request; to run it locally see
+   [conformance.md](conformance.md). The release note should not claim conformance the agent
+   does not show.
 
-6. Confirm the release posture is accurate in the main docs:
-   - install commands in [README.md](../README.md)
+6. Update `CHANGELOG.md` with a short summary entry for the version being tagged.
+
+7. Confirm the release posture is accurate in the main docs:
+   - install commands in [README.md](../README.md), [docs/getting-started.md](getting-started.md) and both package READMEs
    - current scope and boundaries in [docs/extension-contract.md](extension-contract.md), [docs/security-model.md](security-model.md), and [docs/platform-adapters.md](platform-adapters.md)
    - production readiness items in [docs/production-operator-checklist.md](production-operator-checklist.md)
    - contributor workflow in [CONTRIBUTING.md](../CONTRIBUTING.md)
+
+8. In the commit you tag, delete the `.bc-allowed-breaks.txt` entries this release carries. Once
+   the tag exists it is the baseline, and an entry for a break it already contains only waits to
+   hide the next one with the same text.
 
 ## Tag And Release Flow
 
@@ -232,12 +252,12 @@ It checks three things, and they fail for different reasons:
 | Check | Means |
 | --- | --- |
 | A UCP release newer than `UcpProtocolVersion::current()` | Someone decides whether to adopt it. Not urgent, and not automatic -- the last adoption was a wave of work |
-| `.conformance-version` behind the suite's head | Informational. The suite moves constantly and pinning is deliberate; see `docs/conformance.md` before bumping |
+| A tool pin (`.ucp-schema-version`, `.conformance-agent-version`) behind upstream | Informational. Pinning is deliberate; see `docs/conformance.md` before bumping the agent |
 | A pinned tree no longer matching its upstream tag | **The quiet one.** A tag moved under us, nobody decided that, and the pinned copy is no longer the thing it claims to be |
 
-The third is the one no other check can make. `composer sync:verify` proves the generated
-schemas follow from the pinned copy, but it never looks upstream, so a retag leaves both green
-while the artifacts describe a specification that no longer exists.
+The third is the one no other check can make. `pinned/<version>` is the single schema source,
+and nothing else in CI looks upstream, so a retag would leave every gate green while the pinned
+copy describes a specification that no longer exists.
 
 It is **not** part of `composer qa`, and not a failing job. It makes network calls, which the
 gate should not; and drift is a fact about upstream rather than a defect in a commit, so a red

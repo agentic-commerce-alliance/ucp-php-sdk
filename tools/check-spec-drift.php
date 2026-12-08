@@ -6,8 +6,8 @@ declare(strict_types=1);
  * Notices that upstream moved, which nothing else in this repository does.
  *
  * The `2026-08-25` release sat unnoticed for weeks. Every gate here answers "is this repository
- * self-consistent", and the answer stayed yes the whole time -- the pinned schemas matched the
- * generated ones, the tests passed, and the protocol had moved on without us. This is the check
+ * self-consistent", and the answer stayed yes the whole time -- the tests passed against the pinned
+ * schemas, and the protocol had moved on without us. This is the check
  * whose question is about the outside world.
  *
  * Two independent things can drift, and they need different answers:
@@ -17,19 +17,40 @@ declare(strict_types=1);
  *      moved under us, and the pinned copy is no longer the thing it claims to be.
  *
  * The second is the quieter and worse one, which is why it is checked rather than assumed.
+ *
+ * Three upstreams are tracked: the specification itself, and the two tools this repository pins
+ * to judge itself against it -- the schema validator and the conformance agent. A tool that moved on is drift as much as a protocol release is, because a pinned oracle
+ * that upstream has since corrected keeps grading us by the old answer.
  */
 const REPO_UCP = 'Universal-Commerce-Protocol/ucp';
-const REPO_CONFORMANCE = 'Universal-Commerce-Protocol/conformance';
+const REPO_SCHEMA = 'Universal-Commerce-Protocol/ucp-schema';
+const REPO_AGENT = 'shopware/ucp-conformance-agent';
+
+/**
+ * Pin file => [repository, what it is, where to read before bumping]. A pin is either a commit
+ * SHA (as with the conformance agent) or a release tag.
+ */
+const PINS = [
+    '.ucp-schema-version' => [REPO_SCHEMA, 'The `ucp-schema` CLI', 'Bump it once `scripts/validate-golden-fixtures.sh` passes against the new release.'],
+    '.conformance-agent-version' => [REPO_AGENT, 'The conformance agent', 'See *External Validation* in `AGENTS.md` before bumping.'],
+];
 
 $root = dirname(__DIR__);
 $findings = [];
+// Facts worth printing that are not drift, such as an upstream nothing pins yet. They never
+// change the exit code: a check that is red for a missing pin file is red for a decision, not
+// for anything upstream did.
+$notes = [];
 
 $findings = array_merge($findings, checkProtocolReleases($root));
-$findings = array_merge($findings, checkConformancePin($root));
+foreach (PINS as $pinFile => [$repository, $label, $hint]) {
+    $findings = array_merge($findings, checkPin($root, $pinFile, $repository, $label, $hint, $notes));
+}
 $findings = array_merge($findings, checkPinnedTreesMatchTheirTags($root));
 
 if ($findings === []) {
     echo "No spec drift detected.\n";
+    printNotes($notes);
     exit(0);
 }
 
@@ -39,6 +60,7 @@ echo "## Spec drift detected\n\n";
 foreach ($findings as $finding) {
     echo '- ' . $finding . "\n";
 }
+printNotes($notes);
 echo "\nRaised by `tools/check-spec-drift.php`. Close this once the pins are updated or the\n";
 echo "difference is deliberate and recorded.\n";
 
@@ -81,7 +103,7 @@ function checkProtocolReleases(string $root): array
     sort($ahead);
 
     return [sprintf(
-        'UCP **%s** %s published upstream; this SDK serves %s. Adopting one is a decision, not a bump: see `docs/ucp-2026-08-25-upgrade.md` for what the last one involved.',
+        'UCP **%s** %s published upstream; this SDK serves %s. Adopting one is a decision, not a bump: see `docs/archive/ucp-2026-08-25-upgrade.md` for what the last one involved.',
         implode('**, **', $ahead),
         count($ahead) === 1 ? 'is' : 'are',
         $newest,
@@ -89,41 +111,117 @@ function checkProtocolReleases(string $root): array
 }
 
 /**
+ * @param list<string> $notes
+ *
  * @return list<string>
  */
-function checkConformancePin(string $root): array
+function checkPin(string $root, string $pinFile, string $repository, string $label, string $hint, array &$notes): array
 {
-    $pinFile = $root . '/.conformance-version';
-    if (! is_file($pinFile)) {
+    if (! is_file($root . '/' . $pinFile)) {
+        // Said out loud rather than skipped: silence here would read as "no drift" for an
+        // upstream that is simply not being watched.
+        $notes[] = sprintf('`%s` is not tracked: there is no `%s` pin file yet.', $repository, $pinFile);
+
         return [];
     }
 
-    $pinned = trim((string) file_get_contents($pinFile));
-    $head = githubDefaultBranchSha(REPO_CONFORMANCE);
+    $pinned = trim((string) file_get_contents($root . '/' . $pinFile));
+
+    if (preg_match('/^[0-9a-f]{40}$/', $pinned) === 1) {
+        return checkCommitPin($pinned, $repository, $label, $hint);
+    }
+
+    return checkReleasePin($pinned, $pinFile, $repository, $label, $hint);
+}
+
+/**
+ * @return list<string>
+ */
+function checkCommitPin(string $pinned, string $repository, string $label, string $hint): array
+{
+    $head = githubDefaultBranchSha($repository);
 
     if ($head === null) {
-        return ['Could not read the head commit of `' . REPO_CONFORMANCE . '`.'];
+        return ['Could not read the head commit of `' . $repository . '`.'];
     }
 
     if ($head === $pinned) {
         return [];
     }
 
-    // Not a failure in itself -- the suite moves constantly and pinning is deliberate. It is
+    // Not a failure in itself -- these move constantly and pinning is deliberate. It is
     // reported so the gap is a decision someone made rather than one that made itself.
     return [sprintf(
-        'The conformance suite has moved: pinned `%s`, upstream head `%s`. See `docs/conformance.md` before bumping.',
+        '%s has moved: pinned `%s`, upstream head `%s`. %s',
+        $label,
         substr($pinned, 0, 12),
         substr($head, 0, 12),
+        $hint,
     )];
+}
+
+/**
+ * Two questions, as for the protocol: is there a newer release, and does the pinned one still
+ * exist? A deleted release leaves every job that downloads it failing for a reason that looks
+ * like a network error.
+ *
+ * @return list<string>
+ */
+function checkReleasePin(string $pinned, string $pinFile, string $repository, string $label, string $hint): array
+{
+    $tags = githubTags($repository);
+
+    if ($tags === null) {
+        return ['Could not read releases for `' . $repository . '`; drift is unknown rather than absent.'];
+    }
+
+    if (! in_array($pinned, $tags, true)) {
+        return [sprintf('%s is pinned to `%s` in `%s`, but `%s` has no such release any more.', $label, $pinned, $pinFile, $repository)];
+    }
+
+    $newer = array_values(array_filter(
+        $tags,
+        static fn (string $tag): bool => preg_match('/^v?\d+(\.\d+)*$/', $tag) === 1
+            && version_compare(ltrim($tag, 'v'), ltrim($pinned, 'v'), '>'),
+    ));
+
+    if ($newer === []) {
+        return [];
+    }
+
+    usort($newer, static fn (string $a, string $b): int => version_compare(ltrim($a, 'v'), ltrim($b, 'v')));
+
+    return [sprintf(
+        '%s has newer releases than the pinned `%s`: `%s`. %s',
+        $label,
+        $pinned,
+        implode('`, `', $newer),
+        $hint,
+    )];
+}
+
+/**
+ * @param list<string> $notes
+ */
+function printNotes(array $notes): void
+{
+    if ($notes === []) {
+        return;
+    }
+
+    echo "\nNot drift, but worth knowing:\n\n";
+    foreach ($notes as $note) {
+        echo '- ' . $note . "\n";
+    }
 }
 
 /**
  * The check nothing else performs: is the pinned copy still what the tag serves?
  *
- * `composer sync:verify` proves the generated schemas follow from the pinned copy. It cannot
- * prove the pinned copy still follows from upstream, because it never looks upstream. A retag
- * would leave both green while the artifacts describe a specification that no longer exists.
+ * `pinned/<version>` is the single source of truth for every schema the SDK reads, and
+ * `scripts/sync-ucp-schemas.sh` writes it as a byte-for-byte copy of the tag's `source/` tree.
+ * Nothing in CI looks upstream except this check, so a retag would otherwise leave every gate
+ * green while the pinned copy describes a specification that no longer exists.
  *
  * @return list<string>
  */

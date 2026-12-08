@@ -65,3 +65,62 @@
 # Ed25519 is what the spec recommends and what web-bot-auth builds on, so the alternative is not
 # supporting it. See CHANGELOG.md, "Added" under Unreleased: Ed25519 signing keys.
 [BC] ADDED: Case Ucp\Sdk\Enum\SignatureAlgorithm::Ed25519 was added
+
+# DynamicVersionRouteLoader mounts every shipped protocol version (v1 decision E1, RB4 in
+# docs/v1-decisions-log.md). See CHANGELOG.md, "Changed (breaking)" under Unreleased.
+[BC] CHANGED: Ucp\Sdk\Symfony\Routing\DynamicVersionRouteLoader was marked "@internal"
+[BC] CHANGED: The parameter $config of Ucp\Sdk\Symfony\Routing\DynamicVersionRouteLoader#__construct() changed from Ucp\Sdk\Config\RuntimeConfig to a non-contravariant Ucp\Sdk\Protocol\ProtocolPackRegistry
+
+# The Symfony request to URI step is a replaceable service (v1 decision FR9 in
+# docs/v1-decisions-log.md): SymfonyHttpBridge becomes a service the bundle controllers take.
+# The bundle wires the controllers itself, so only code that constructed them by hand is
+# affected. See CHANGELOG.md, "Changed (breaking)" under Unreleased: SymfonyHttpBridge.
+[BC] CHANGED: Method toSdkRequest() of class Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge changed scope from static to instance
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Symfony\Controller\OAuthController#__construct() increased from 3 to 4
+[BC] CHANGED: The parameter $identityLinking of Ucp\Sdk\Symfony\Controller\OAuthController#__construct() changed from Ucp\Sdk\Module\IdentityLinkingModule|null to a non-contravariant Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge
+[BC] CHANGED: The parameter $flow of Ucp\Sdk\Symfony\Controller\OAuthController#__construct() changed from Ucp\Sdk\Symfony\Bridge\OAuthAuthorizationFlow|null to a non-contravariant Ucp\Sdk\Module\IdentityLinkingModule|null
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Symfony\Controller\RestFrontController#__construct() increased from 1 to 2
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Symfony\Controller\PermalinkController#__construct() increased from 3 to 4
+[BC] CHANGED: The parameter $permalinks of Ucp\Sdk\Symfony\Controller\PermalinkController#__construct() changed from Ucp\Sdk\Module\PermalinkModule|null to a non-contravariant Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Symfony\Controller\DiscoveryController#__construct() increased from 5 to 6
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Symfony\Controller\EmbeddedController#__construct() increased from 3 to 4
+[BC] CHANGED: The parameter $renderers of Ucp\Sdk\Symfony\Controller\EmbeddedController#__construct() changed from iterable to a non-contravariant Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Symfony\Controller\A2aController#__construct() increased from 4 to 5
+
+# The token endpoint authenticates the client (v1 decision IL1 and IL3 in
+# docs/v1-decisions-log.md). Client authentication is a MUST in UCP identity linking, so the hook
+# is part of the existing interface rather than an optional second one. See CHANGELOG.md,
+# "Changed (breaking)" under Unreleased: the token endpoint authenticates the client.
+[BC] ADDED: Method authenticateClient() was added to interface Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface
+
+# The token endpoint serves only the grants the metadata advertises and the bundle can redeem
+# (v1 decisions IL6 and IL7 in docs/v1-decisions-log.md). The old default advertised
+# refresh_token while the endpoint refused it; IdentityLinkingModule hands the controller the
+# whole metadata instead of the auth methods alone. See CHANGELOG.md, "Changed (breaking)".
+[BC] REMOVED: Method Ucp\Sdk\Module\IdentityLinkingModule#tokenEndpointAuthMethods() was removed
+[BC] CHANGED: Default parameter value for parameter $grantTypesSupported of Ucp\Sdk\Domain\Capability\OAuthServerMetadata#__construct() changed from array (
+
+# Token revocation (v1 decision IL8 in docs/v1-decisions-log.md). UCP identity linking requires
+# RFC 7009 revocation of every business, so the hook is part of the existing interface rather than
+# an optional second one. See CHANGELOG.md, "Changed (breaking)" under Unreleased.
+[BC] ADDED: Method revokeToken() was added to interface Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface
+
+# identity_required and insufficient_scope (v1 decisions IL11 to IL16 in docs/v1-decisions-log.md),
+# which UCP identity linking requires and both pinned error_code.json files define. A new case
+# breaks only an exhaustive match over ProtocolErrorCode. See CHANGELOG.md under Unreleased.
+[BC] ADDED: Case Ucp\Sdk\Error\ProtocolErrorCode::IdentityRequired was added
+[BC] ADDED: Case Ucp\Sdk\Error\ProtocolErrorCode::InsufficientScope was added
+
+# Lazy stored session for checkout guards (v1 decision AR-C1 in docs/v1-decisions-log.md).
+# guard() takes ?StoredCheckout instead of ?array, so a completion reads the stored session only
+# when a guard needs it. See CHANGELOG.md, "Changed (breaking)" under Unreleased.
+[BC] CHANGED: The parameter $current of Ucp\Sdk\Module\Ap2MandateModule#guard() changed from array|null to a non-contravariant Ucp\Sdk\Provider\Extension\StoredCheckout|null
+[BC] ADDED: Parameter stored was added to Method guard() of class Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface
+[BC] CHANGED: The parameter $current of Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface#guard() changed from array|null to a non-contravariant Ucp\Sdk\Provider\Extension\StoredCheckout|null
+[BC] CHANGED: The parameter $current of Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface#guard() changed from array|null to Ucp\Sdk\Provider\Extension\StoredCheckout|null
+[BC] CHANGED: Parameter 1 of Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface#guard() changed name from current to stored
+[BC] CHANGED: The parameter $current of Ucp\Sdk\Provider\Extension\CheckoutSplitPaymentsExtension#guard() changed from array|null to a non-contravariant Ucp\Sdk\Provider\Extension\StoredCheckout|null
+[BC] REMOVED: Constant Ucp\Sdk\Protocol\Version\V20260825\LocationCodec::OPERATION_SEARCH was removed
+[BC] REMOVED: Constant Ucp\Sdk\Protocol\Version\V20260825\LocationCodec::OPERATION_LOOKUP was removed
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Order\OrderExpectation#$destination changed from Ucp\Sdk\Domain\Common\JsonObject to Ucp\Sdk\Domain\Common\Address
+[BC] CHANGED: The parameter $destination of Ucp\Sdk\Domain\Order\OrderExpectation#__construct() changed from Ucp\Sdk\Domain\Common\JsonObject to a non-contravariant Ucp\Sdk\Domain\Common\Address

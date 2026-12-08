@@ -7,235 +7,240 @@ namespace Ucp\Sdk\Symfony\DependencyInjection;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
+use Ucp\Sdk\Enum\PlatformPolicy;
+use Ucp\Sdk\Enum\SignatureAlgorithm;
+use Ucp\Sdk\Enum\SignaturePolicy;
+use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
-use Ucp\Sdk\Internal\Security\AgentDomainAllowList;
-use Ucp\Sdk\Internal\Service\DefaultOrderWebhookDispatcher;
 
+/**
+ * Nested Symfony bundle configuration mirroring {@see \Ucp\Sdk\Config\RuntimeConfig} 1:1 (#192).
+ */
 final class Configuration implements ConfigurationInterface
 {
     public function getConfigTreeBuilder(): TreeBuilder
     {
         $treeBuilder = new TreeBuilder('ucp_sdk');
-        $rootNode = $treeBuilder->getRootNode();
+        $root = $treeBuilder->getRootNode();
 
-        $rootNode
+        $root
             ->children()
-                // Setting this at all is discouraged: a release serves exactly one protocol
-                // version, so the only value that can ever be right is the default. A
-                // deployment that had pinned the previous version and then took an SDK
-                // upgrade used to fail here at container build, which surfaced as
-                // `assets:install` returning 255 part-way through a Shopware core upgrade --
-                // one stale line in one bundle's config taking the whole shop offline, with
-                // nothing in the message to say which line. A version this release knows but
-                // no longer serves is now corrected to the served one with a deprecation
-                // (see UcpSdkExtension::resolveServedVersion); only a version the SDK cannot
-                // name at all is still refused, because nothing downstream could act on it.
-                ->scalarNode('version')
-                    ->defaultValue(UcpProtocolVersion::current()->value)
-                    ->info('UCP protocol version to serve. Leave unset: a release serves exactly one, and it is the default.')
-                    ->validate()
-                        ->ifTrue(static fn (mixed $version): bool => ! is_string($version) || ! UcpProtocolVersion::isKnown($version))
-                        ->thenInvalid(sprintf(
-                            'Unknown UCP protocol version %%s. This SDK release serves %s and can name %s.',
-                            implode(', ', UcpProtocolVersion::supportedVersions()),
-                            implode(', ', UcpProtocolVersion::knownVersions()),
-                        ))
-                    ->end()
-                ->end()
-                ->scalarNode('base_uri')->defaultNull()->end()
-                ->arrayNode('legacy_routes')
-                    ->addDefaultsIfNotSet()
-                    ->children()
-                        // On by default for one minor: the route is non-conformant, so no
-                        // conformant peer can depend on it, but adopters shipped against it.
-                        ->booleanNode('catalog_product_get')->defaultTrue()->end()
-                    ->end()
-                ->end()
-                ->arrayNode('allowed_profile_hosts')
-                    ->scalarPrototype()->end()
-                ->end()
-                ->append(self::originAllowList('allowed_agent_domains', 'agent.example'))
-                // For hosts whose embedding hosts are not their agent domains. Left empty, the
-                // embedded pages keep checking `allowed_agent_domains`.
-                ->append(self::originAllowList('allowed_embedded_origins', 'host.example'))
-                ->booleanNode('profile_fetching_development_mode')->defaultFalse()->end()
-                // `listed` is the gate this bundle always had. `all` is the specification's
-                // default: any platform with a discoverable profile may interact, and
-                // `allowed_profile_hosts` becomes the registry of pre-approved platforms.
-                ->enumNode('platform_policy')->values(['listed', 'all'])->defaultValue('listed')->end()
-                ->enumNode('signature_policy')->values(['log', 'strict', 'off'])->defaultValue('log')->end()
-                ->arrayNode('response_signing')
-                    ->info('Sign UCP responses per RFC 9421, bound to the request that produced them.')
-                    ->addDefaultsIfNotSet()
-                    ->children()
-                        // Off by default: a business with no signing key would otherwise start
-                        // logging a warning on every response the moment it upgrades, and
-                        // response signing is something an operator opts into once its peers
-                        // are ready to verify it.
-                        ->booleanNode('enabled')->defaultFalse()->end()
-                    ->end()
-                ->end()
-                ->booleanNode('idempotency_required')->defaultFalse()->end()
-                ->integerNode('idempotency_ttl')->defaultValue(86400)->min(1)->end()
-                ->integerNode('max_request_body_bytes')->defaultValue(262144)->min(1)->end()
-                // How long we cache *their* profile at most. The platform's own Cache-Control
-                // decides the actual freshness, floored at the spec's 60 seconds and capped here;
-                // a profile that sends no directive is cached for exactly this long.
-                ->integerNode('platform_profile_cache_ttl')->defaultValue(600)->min(60)->end()
-                // The fixed size of the platform-profile cache: how many platforms' profiles are
-                // kept at once. Over the limit, the entries that expire soonest are dropped.
-                ->integerNode('platform_profile_cache_max_entries')->defaultValue(1000)->min(1)->end()
-                // How long platforms may cache *our* profile, as opposed to how long we cache
-                // theirs. The floor is the spec's: below 60 the document is effectively
-                // uncacheable, which is the state this setting exists to leave behind.
-                ->integerNode('profile_cache_max_age')->defaultValue(300)->min(60)->end()
-                ->integerNode('negotiation_session_ttl')->defaultValue(604800)->min(1)->end()
-                // The fixed discovery footprint for platforms outside `allowed_profile_hosts`:
-                // how many of their profiles may be fetched per window across all origins, and
-                // how long a failing origin is left alone. Listed platforms are never counted.
-                ->arrayNode('discovery')
-                    ->info('Bounds for fetching the profiles of platforms outside allowed_profile_hosts. Only read under platform_policy "all".')
-                    ->addDefaultsIfNotSet()
-                    ->children()
-                        ->integerNode('max_fetches_per_window')->defaultValue(60)->min(1)->end()
-                        ->integerNode('window_seconds')->defaultValue(60)->min(1)->end()
-                        ->integerNode('backoff_base_seconds')->defaultValue(30)->min(1)->end()
-                        ->integerNode('backoff_max_seconds')->defaultValue(3600)->min(1)->end()
-                    ->end()
-                    ->validate()
-                        ->ifTrue(static fn (array $discovery): bool => $discovery['backoff_base_seconds'] > $discovery['backoff_max_seconds'])
-                        ->thenInvalid('ucp_sdk.discovery.backoff_base_seconds must not exceed backoff_max_seconds.')
-                    ->end()
-                ->end()
-                ->integerNode('signature_max_lifetime_seconds')->defaultValue(300)->min(1)->end()
-                ->arrayNode('oauth')
-                    ->addDefaultsIfNotSet()
-                    ->children()
-                        ->integerNode('authorization_code_ttl')->defaultValue(600)->min(1)->end()
-                    ->end()
-                ->end()
-                // Older protocol versions this *business* still serves, each at its own
-                // self-contained profile URI -- `supported_versions` in the profile document.
-                // Listing a version here does not make this instance answer it: this SDK
-                // release serves exactly `version`, and a request from a platform on any
-                // other version is refused with `version_unsupported` regardless of what is
-                // listed. The node exists for the operator who keeps an older SDK release
-                // deployed at another URL and wants the newest profile to point at it. See
-                // docs/ucp-version-support-policy.md.
-                ->arrayNode('supported_versions')
-                    ->info('Map of older UCP version (YYYY-MM-DD) to the profile URI of the deployment that serves it. Advertised only; this instance does not answer them.')
-                    // The keys are wire values. Symfony's default key normalisation rewrote
-                    // `2026-04-08` to `2026_04_08`, so the profile advertised a version no
-                    // platform could ever match -- silently, since nothing validated the map.
-                    ->normalizeKeys(false)
-                    ->scalarPrototype()->end()
-                    ->validate()
-                        ->ifTrue(static function (mixed $versions): bool {
-                            if (! is_array($versions)) {
-                                return true;
-                            }
-
-                            foreach ($versions as $version => $profileUri) {
-                                if (! is_string($version) || preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $version) !== 1) {
-                                    return true;
-                                }
-
-                                if (! is_string($profileUri) || trim($profileUri) === '') {
-                                    return true;
-                                }
-                            }
-
-                            return false;
-                        })
-                        ->thenInvalid('Invalid ucp_sdk.supported_versions %s. Keys must be UCP version dates (YYYY-MM-DD) and values the non-empty profile URI serving that version.')
-                    ->end()
-                ->end()
-                ->arrayNode('enabled_capabilities')
-                    ->defaultValue([])
-                    ->scalarPrototype()->end()
-                ->end()
-                ->arrayNode('transports')
-                    ->defaultValue(['rest'])
-                    ->scalarPrototype()
-                        ->validate()
-                            ->ifNotInArray(['rest', 'mcp', 'a2a', 'embedded'])
-                            ->thenInvalid('Unsupported UCP transport "%s". Supported transports are rest, mcp, a2a, and embedded.')
-                        ->end()
-                    ->end()
-                ->end()
-                ->arrayNode('transport_endpoints')
-                    ->scalarPrototype()->end()
-                ->end()
-                ->arrayNode('signing_keys')
-                    ->addDefaultsIfNotSet()
-                    ->children()
-                        ->booleanNode('auto_generate')->defaultFalse()->end()
-                        ->scalarNode('default_kid')->defaultValue('default')->end()
-                        ->scalarNode('algorithm')->defaultValue('ES256')->end()
-                        ->scalarNode('retire_after')->defaultValue('P30D')->end()
-                        ->scalarNode('retired_key_retention')->defaultValue('P30D')->end()
-                    ->end()
-                ->end()
-                ->arrayNode('idempotency')
-                    ->addDefaultsIfNotSet()
-                    ->children()
-                        ->integerNode('max_stored_response_bytes')->defaultValue(262144)->min(1)->end()
-                    ->end()
-                ->end()
-                ->arrayNode('webhooks')
-                    ->addDefaultsIfNotSet()
-                    ->children()
-                        ->integerNode('timeout')->defaultValue(10)->min(1)->end()
-                        ->integerNode('max_response_body_bytes')
-                            ->info('Maximum webhook response body size stored by the SDK in bytes. Defaults to 256 KiB; larger bodies are discarded.')
-                            ->defaultValue(DefaultOrderWebhookDispatcher::DEFAULT_MAX_RESPONSE_BODY_BYTES)
-                            ->min(1)
-                        ->end()
-                    ->end()
-                ->end()
-                ->arrayNode('ap2')
-                    ->addDefaultsIfNotSet()
-                    ->children()
-                        ->booleanNode('enabled')->defaultFalse()->end()
-                    ->end()
-                ->end()
-                ->arrayNode('storage')
-                    ->addDefaultsIfNotSet()
-                    ->children()
-                        ->scalarNode('dsn')->defaultValue('sqlite:///%kernel.project_dir%/var/ucp_sdk.sqlite')->end()
-                    ->end()
-                ->end()
-            ->end()
-            ->validate()
-                ->ifTrue(static fn (array $config): bool => in_array('mcp', $config['transports'] ?? [], true) && (($config['transport_endpoints']['mcp'] ?? '') === ''))
-                ->thenInvalid('MCP transport requires an explicit "mcp" transport endpoint.')
+                ->scalarNode('tenant_id')->defaultNull()->end()
             ->end();
+
+        $this->addProtocolSection($root);
+        $this->addSecuritySection($root);
+        $this->addTransportSection($root);
+        $this->addDiscoverySection($root);
+        $this->addIdempotencyAndWebhooksSection($root);
+        $this->addSigningKeysAndOAuthSection($root);
+        $this->addStorageAndAgentCardSection($root);
 
         return $treeBuilder;
     }
 
-    /**
-     * Refused at container build rather than skipped at request time. An unusable entry used
-     * to be dropped silently, which left an operator with an allow-list that refused everyone
-     * and no indication why.
-     */
-    private static function originAllowList(string $name, string $exampleDomain): ArrayNodeDefinition
+    private function addProtocolSection(ArrayNodeDefinition $root): void
     {
-        $node = new ArrayNodeDefinition($name);
-        $node
-            ->scalarPrototype()
-                ->validate()
-                    ->ifTrue(static fn (mixed $entry): bool => ! is_string($entry) || ! AgentDomainAllowList::isUsableEntry($entry))
-                    ->thenInvalid(sprintf(
-                        'Invalid ucp_sdk.%s entry %%s. Write a domain such as "%s", which also covers its subdomains, '
-                        . 'or a full origin such as "https://%s" to pin the scheme and port.',
-                        $name,
-                        $exampleDomain,
-                        $exampleDomain,
-                    ))
+        $root->children()
+            ->arrayNode('protocol')
+                ->addDefaultsIfNotSet()
+                ->children()
+                    ->scalarNode('base_uri')->defaultValue('')->end()
+                    ->enumNode('primary_version')
+                        ->values(array_map(static fn (UcpProtocolVersion $v): string => $v->value, UcpProtocolVersion::servableVersions()))
+                        ->defaultValue(UcpProtocolVersion::current()->value)
+                    ->end()
+                    ->arrayNode('enabled_versions')
+                        ->scalarPrototype()->end()
+                        ->defaultValue([])
+                    ->end()
+                    ->arrayNode('enabled_capabilities')
+                        ->scalarPrototype()->end()
+                        ->defaultValue([])
+                    ->end()
+                    ->arrayNode('external_supported_versions')
+                        ->useAttributeAsKey('version')
+                        // Versions are dates; Symfony would otherwise turn "2025-12-01" into "2025_12_01".
+                        ->normalizeKeys(false)
+                        ->scalarPrototype()->end()
+                        ->defaultValue([])
+                    ->end()
+                    ->booleanNode('fulfillment_on_catalog')->defaultFalse()->end()
                 ->end()
-            ->end();
+            ->end()
+        ->end();
+    }
 
-        return $node;
+    private function addSecuritySection(ArrayNodeDefinition $root): void
+    {
+        $root->children()
+            ->arrayNode('security')
+                ->addDefaultsIfNotSet()
+                ->children()
+                    ->enumNode('signature_policy')
+                        ->values(array_map(static fn (SignaturePolicy $p): string => $p->value, SignaturePolicy::cases()))
+                        ->defaultValue(SignaturePolicy::Log->value)
+                    ->end()
+                    ->booleanNode('response_signing_enabled')->defaultFalse()->end()
+                    ->integerNode('signature_max_lifetime_seconds')->min(1)->defaultValue(300)->end()
+                    ->enumNode('platform_policy')
+                        ->values(array_map(static fn (PlatformPolicy $p): string => $p->value, PlatformPolicy::cases()))
+                        ->defaultValue(PlatformPolicy::Listed->value)
+                    ->end()
+                    ->arrayNode('allowed_profile_hosts')
+                        ->scalarPrototype()->end()
+                        ->defaultValue([])
+                    ->end()
+                    ->arrayNode('allowed_agent_domains')
+                        ->scalarPrototype()->end()
+                        ->defaultValue([])
+                    ->end()
+                    ->integerNode('max_request_body_bytes')->min(1)->defaultValue(262144)->end()
+                    ->booleanNode('ap2_enabled')->defaultFalse()->end()
+                ->end()
+            ->end()
+        ->end();
+    }
+
+    private function addTransportSection(ArrayNodeDefinition $root): void
+    {
+        $root->children()
+            ->arrayNode('transport')
+                ->addDefaultsIfNotSet()
+                ->children()
+                    ->arrayNode('enabled')
+                        ->enumPrototype()
+                            ->values(array_map(static fn (Transport $t): string => $t->value, Transport::cases()))
+                        ->end()
+                        ->defaultValue([Transport::Rest->value])
+                    ->end()
+                    ->arrayNode('endpoints')
+                        ->useAttributeAsKey('transport')
+                        ->scalarPrototype()->end()
+                        ->defaultValue([])
+                    ->end()
+                    ->arrayNode('version_endpoints')
+                        ->info('Protocol version => transport => endpoint, for a version whose profile advertises another endpoint than "endpoints".')
+                        ->useAttributeAsKey('version')
+                        // Versions are dates; Symfony would otherwise turn "2026-04-08" into "2026_04_08".
+                        ->normalizeKeys(false)
+                        ->arrayPrototype()
+                            ->useAttributeAsKey('transport')
+                            ->scalarPrototype()->end()
+                        ->end()
+                        ->defaultValue([])
+                    ->end()
+                    ->arrayNode('allowed_embedded_origins')
+                        ->scalarPrototype()->end()
+                        ->defaultValue([])
+                    ->end()
+                    ->arrayNode('embedded_frame_ancestors')
+                        ->info('Origins allowed to frame the embedded pages ("frame-ancestors" CSP). Empty falls back to "allowed_embedded_origins", then to "security.allowed_agent_domains".')
+                        ->scalarPrototype()->end()
+                        ->defaultValue([])
+                    ->end()
+                    ->arrayNode('embedded_delegations')
+                        ->info('Delegations the embedded pages can hand to a host, for example "payment.credential", "fulfillment.address_change" or "window.open". Published as "config.delegate" of the embedded service in the discovery profile; each response confirms the delegations of its own session.')
+                        ->scalarPrototype()->end()
+                        ->defaultValue([])
+                    ->end()
+                ->end()
+            ->end()
+        ->end();
+    }
+
+    private function addDiscoverySection(ArrayNodeDefinition $root): void
+    {
+        $root->children()
+            ->arrayNode('discovery')
+                ->addDefaultsIfNotSet()
+                ->children()
+                    ->integerNode('profile_cache_max_age')->min(60)->defaultValue(300)->end()
+                    ->integerNode('platform_profile_cache_ttl')->min(60)->defaultValue(600)->end()
+                    ->integerNode('platform_profile_cache_max_entries')->min(1)->defaultValue(1000)->end()
+                    ->booleanNode('development_mode')->defaultFalse()->end()
+                    ->arrayNode('budget')
+                        ->addDefaultsIfNotSet()
+                        ->children()
+                            ->integerNode('max_fetches_per_window')->min(1)->defaultValue(60)->end()
+                            ->integerNode('window_seconds')->min(1)->defaultValue(60)->end()
+                            ->integerNode('backoff_base_seconds')->min(1)->defaultValue(30)->end()
+                            ->integerNode('backoff_max_seconds')->min(1)->defaultValue(3600)->end()
+                        ->end()
+                    ->end()
+                ->end()
+            ->end()
+        ->end();
+    }
+
+    private function addIdempotencyAndWebhooksSection(ArrayNodeDefinition $root): void
+    {
+        $root->children()
+            ->arrayNode('idempotency')
+                ->addDefaultsIfNotSet()
+                ->children()
+                    ->booleanNode('required')->defaultFalse()->end()
+                    ->integerNode('ttl_seconds')->min(1)->defaultValue(86400)->end()
+                    ->integerNode('max_stored_response_bytes')->min(1)->defaultValue(262144)->end()
+                ->end()
+            ->end()
+            ->arrayNode('webhooks')
+                ->addDefaultsIfNotSet()
+                ->children()
+                    ->integerNode('timeout_seconds')->min(1)->defaultValue(10)->end()
+                    ->integerNode('max_response_body_bytes')->min(1)->defaultValue(262144)->end()
+                    ->integerNode('max_retries')->min(0)->defaultValue(3)->end()
+                ->end()
+            ->end()
+        ->end();
+    }
+
+    private function addSigningKeysAndOAuthSection(ArrayNodeDefinition $root): void
+    {
+        $root->children()
+            ->arrayNode('signing_keys')
+                ->addDefaultsIfNotSet()
+                ->children()
+                    ->scalarNode('default_kid')->defaultValue('default')->end()
+                    ->enumNode('algorithm')
+                        ->values(array_map(static fn (SignatureAlgorithm $a): string => $a->value, SignatureAlgorithm::cases()))
+                        ->defaultValue(SignatureAlgorithm::Es256->value)
+                    ->end()
+                    ->scalarNode('retire_after')->defaultValue('P30D')->end()
+                    ->scalarNode('retired_retention')->defaultValue('P30D')->end()
+                ->end()
+            ->end()
+            ->arrayNode('oauth')
+                ->addDefaultsIfNotSet()
+                ->children()
+                    ->integerNode('authorization_code_ttl_seconds')->min(1)->defaultValue(600)->end()
+                    ->scalarNode('issuer')->defaultNull()->end()
+                ->end()
+            ->end()
+        ->end();
+    }
+
+    private function addStorageAndAgentCardSection(ArrayNodeDefinition $root): void
+    {
+        $root->children()
+            ->arrayNode('storage')
+                ->addDefaultsIfNotSet()
+                ->children()
+                    ->scalarNode('dsn')->defaultValue('sqlite:///:memory:')->end()
+                    ->scalarNode('connection_service')->defaultNull()->end()
+                    ->scalarNode('encryption_secret')
+                        ->info('Secret for encrypting SDK state at rest. Falls back to %kernel.secret% when unset.')
+                        ->defaultNull()
+                    ->end()
+                ->end()
+            ->end()
+            ->arrayNode('agent_card')
+                ->addDefaultsIfNotSet()
+                ->children()
+                    ->scalarNode('name')->defaultValue('Universal Commerce Protocol Merchant')->end()
+                    ->scalarNode('description')->defaultValue('Commerce agent supporting UCP capabilities.')->end()
+                ->end()
+            ->end()
+        ->end();
     }
 }
