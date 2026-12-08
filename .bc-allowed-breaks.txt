@@ -122,3 +122,5 @@
 [BC] CHANGED: The parameter $current of Ucp\Sdk\Provider\Extension\CheckoutSplitPaymentsExtension#guard() changed from array|null to a non-contravariant Ucp\Sdk\Provider\Extension\StoredCheckout|null
 [BC] REMOVED: Constant Ucp\Sdk\Protocol\Version\V20260825\LocationCodec::OPERATION_SEARCH was removed
 [BC] REMOVED: Constant Ucp\Sdk\Protocol\Version\V20260825\LocationCodec::OPERATION_LOOKUP was removed
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Order\OrderExpectation#$destination changed from Ucp\Sdk\Domain\Common\JsonObject to Ucp\Sdk\Domain\Common\Address
+[BC] CHANGED: The parameter $destination of Ucp\Sdk\Domain\Order\OrderExpectation#__construct() changed from Ucp\Sdk\Domain\Common\JsonObject to a non-contravariant Ucp\Sdk\Domain\Common\Address
