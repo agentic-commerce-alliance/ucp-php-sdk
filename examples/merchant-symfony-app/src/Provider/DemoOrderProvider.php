@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Ucp\Example\Merchant\Provider;
 
 use Ucp\Example\Merchant\State\MerchantStateStore;
+use Ucp\Sdk\Domain\Common\Address;
 use Ucp\Sdk\Domain\Common\Item;
-use Ucp\Sdk\Domain\Common\JsonObject;
 use Ucp\Sdk\Domain\Common\Total;
 use Ucp\Sdk\Domain\Order\Order;
 use Ucp\Sdk\Domain\Order\OrderExpectation;
@@ -179,7 +179,7 @@ final class DemoOrderProvider implements OrderProviderInterface
                     'exp_1',
                     $expectationLines,
                     'shipping',
-                    new JsonObject(['address_country' => 'US', 'address_locality' => 'Denver']),
+                    new Address(addressLocality: 'Denver', addressCountry: 'US'),
                 ),
             ]
             : [];

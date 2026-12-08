@@ -381,7 +381,7 @@ class Ucp\Sdk\Domain\Order\Order
 class Ucp\Sdk\Domain\Order\OrderAdjustment
   - __construct(string $id, string $type, string $occurredAt, Ucp\Sdk\Enum\OrderAdjustmentStatus $status, array $lineItems = [], array $totals = [], ?string $description = null)
 class Ucp\Sdk\Domain\Order\OrderExpectation
-  - __construct(string $id, array $lineItems, string $methodType, Ucp\Sdk\Domain\Common\JsonObject $destination, ?string $fulfillableOn = null, ?string $description = null)
+  - __construct(string $id, array $lineItems, string $methodType, Ucp\Sdk\Domain\Common\Address $destination, ?string $fulfillableOn = null, ?string $description = null)
 class Ucp\Sdk\Domain\Order\OrderFulfillmentEvent
   - __construct(string $id, string $occurredAt, string $type, array $lineItems, ?string $trackingNumber = null, ?string $trackingUrl = null, ?string $carrier = null, ?string $description = null)
 class Ucp\Sdk\Domain\Order\OrderLineItem

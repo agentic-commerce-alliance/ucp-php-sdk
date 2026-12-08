@@ -61,6 +61,18 @@ final class OrderCodecTest extends TestCase
 
     #[Test]
     #[DataProvider('codecs')]
+    public function theExpectationDestinationIsWrittenAsAPostalAddress(UcpProtocolVersion $version, WireEncoderInterface $codec): void
+    {
+        $wire = WireJson::object(Json::encode($this->envelope($version, $codec, OrderFixtures::order())));
+
+        self::assertSame(
+            ['street_address' => '1 Main St', 'address_locality' => 'Springfield', 'address_country' => 'US', 'postal_code' => '12345'],
+            WireJson::at($wire, 'fulfillment', 'expectations', 0, 'destination'),
+        );
+    }
+
+    #[Test]
+    #[DataProvider('codecs')]
     public function theLineStatusAndQuantityComeFromTheOrderNotFromConstants(UcpProtocolVersion $version, WireEncoderInterface $codec): void
     {
         $wire = WireJson::object(Json::encode($this->envelope($version, $codec, OrderFixtures::order())));

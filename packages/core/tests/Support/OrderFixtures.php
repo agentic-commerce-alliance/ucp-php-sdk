@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Tests\Support;
 
+use Ucp\Sdk\Domain\Common\Address;
 use Ucp\Sdk\Domain\Common\Item;
 use Ucp\Sdk\Domain\Common\JsonObject;
 use Ucp\Sdk\Domain\Common\Message;
@@ -28,7 +29,7 @@ final class OrderFixtures
 {
     public static function order(string $id = 'order_abc123'): Order
     {
-        $destination = new JsonObject(['street_address' => '1 Main St', 'address_locality' => 'Springfield', 'address_country' => 'US', 'postal_code' => '12345']);
+        $destination = new Address('1 Main St', null, 'Springfield', null, 'US', '12345');
 
         return new Order(
             $id,
