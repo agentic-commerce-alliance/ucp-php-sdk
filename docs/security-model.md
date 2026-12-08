@@ -99,6 +99,7 @@ Operators should create keys ahead of time and rotate them deliberately.
 - the token endpoint serves a grant type only when the metadata lists it in `grant_types_supported` and the bundle can redeem it; `refresh_token` needs an `IdentityLinkingRefreshInterface` service, which must refuse a token issued to another client, refuse a wider scope, and rotate refresh tokens with reuse detection (RFC 6749 section 6, RFC 9700 section 2.2.2). The default metadata lists `authorization_code` only
 - `/ucp/v1/oauth/revoke` (RFC 7009) authenticates the client like the token endpoint and asks the host to revoke the token, which must refuse another client's token and, for a refresh token, invalidate every access token issued from it. The metadata advertises `revocation_endpoint_auth_methods_supported` as the token endpoint's methods
 - every authorize redirect carries `iss` (RFC 9207)
+- the issuer and every OAuth endpoint in `OAuthServerMetadata` must be https (RFC 8414 section 2), with no development-mode escape: serve a local environment over https to test identity linking (decision IL18)
 
 ## User Identity Tokens
 
