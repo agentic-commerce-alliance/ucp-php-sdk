@@ -150,7 +150,7 @@ final class OrderDocumentEncoder
             'id' => $expectation->id,
             'line_items' => array_map($this->reference(...), $expectation->lineItems),
             'method_type' => $expectation->methodType,
-            'destination' => $expectation->destination,
+            'destination' => AddressWire::encode($expectation->destination),
         ];
 
         foreach (['description' => $expectation->description, 'fulfillable_on' => $expectation->fulfillableOn] as $key => $value) {
