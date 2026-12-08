@@ -417,7 +417,7 @@ abstract class AbstractCommonCodec
     /**
      * @return array<string, mixed>
      */
-    protected function encodeMeasure(Measure $measure): array
+    public function encodeMeasure(Measure $measure): array
     {
         return $this->encodeUnit($measure->unit) + ['value' => $measure->value];
     }
