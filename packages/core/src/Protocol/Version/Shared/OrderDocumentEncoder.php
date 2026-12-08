@@ -196,7 +196,7 @@ final class OrderDocumentEncoder
         ];
 
         if ($adjustment->lineItems !== []) {
-            $wire['line_items'] = array_map($this->reference(...), $adjustment->lineItems);
+            $wire['line_items'] = array_map($this->adjustedLine(...), $adjustment->lineItems);
         }
 
         if ($adjustment->totals !== []) {
@@ -216,5 +216,21 @@ final class OrderDocumentEncoder
     private function reference(OrderLineQuantity $reference): array
     {
         return ['id' => $reference->lineItemId, 'quantity' => $reference->quantity];
+    }
+
+    /**
+     * An adjustment's line reference, with the settled `measure` where the version defines one.
+     *
+     * @return array<string, mixed>
+     */
+    private function adjustedLine(OrderLineQuantity $reference): array
+    {
+        $wire = $this->reference($reference);
+
+        if ($reference->measure !== null && $this->common->carriesStructuredUnits()) {
+            $wire['measure'] = $this->common->encodeMeasure($reference->measure);
+        }
+
+        return $wire;
     }
 }

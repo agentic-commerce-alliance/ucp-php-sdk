@@ -13,12 +13,19 @@ use Ucp\Sdk\Config\RuntimeConfig;
 use Ucp\Sdk\Config\SecurityConfig;
 use Ucp\Sdk\Config\TransportConfig;
 use Ucp\Sdk\Domain\Common\Item;
+use Ucp\Sdk\Domain\Common\Measure;
+use Ucp\Sdk\Domain\Common\Money;
 use Ucp\Sdk\Domain\Common\Total;
 use Ucp\Sdk\Domain\Common\TotalLine;
+use Ucp\Sdk\Domain\Common\Unit;
+use Ucp\Sdk\Domain\Common\UnitPrice;
 use Ucp\Sdk\Domain\Http\HttpRequest;
 use Ucp\Sdk\Domain\Order\Order;
+use Ucp\Sdk\Domain\Order\OrderAdjustment;
 use Ucp\Sdk\Domain\Order\OrderLineItem;
+use Ucp\Sdk\Domain\Order\OrderLineQuantity;
 use Ucp\Sdk\Domain\Order\OrderQuantity;
+use Ucp\Sdk\Enum\OrderAdjustmentStatus;
 use Ucp\Sdk\Enum\Transport;
 use Ucp\Sdk\Enum\UcpCapability;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
@@ -57,6 +64,32 @@ final class OrderCodecTest extends TestCase
         $json = Json::encode($this->envelope($version, $codec, OrderFixtures::order()));
 
         self::assertSame([], PinnedSchema::violations($version->value, 'shopping/order.json', $json));
+    }
+
+    /**
+     * The order from `shopping/order/index.md` at v2026-08-25, "Example: count-sold, measure-priced
+     * settlement": three apples priced per pound, settled to the picked weight of 1.14 lb.
+     */
+    #[Test]
+    public function aPriceSettledAgainstAMeasurementCarriesTheSettledMeasureAsTheSpecificationExampleDoes(): void
+    {
+        $json = Json::encode($this->envelope(UcpProtocolVersion::V20260825, new OrderCodec20260825(), $this->settledApples()));
+
+        // Key order differs from the example, which JSON does not care about: assertEquals, not assertSame.
+        self::assertEquals(
+            ['id' => 'li_apples', 'quantity' => 0, 'measure' => ['value' => 114, 'scale' => 2, 'unit' => 'LBR', 'display_text' => 'lb']],
+            WireJson::at(WireJson::object($json), 'adjustments', 0, 'line_items', 0),
+        );
+        self::assertSame([], PinnedSchema::violations('2026-08-25', 'shopping/order.json', $json));
+    }
+
+    #[Test]
+    public function aSettledMeasureIsLeftOutOn20260408WhichHasNoSuchField(): void
+    {
+        $json = Json::encode($this->envelope(UcpProtocolVersion::V20260408, new OrderCodec20260408(), $this->settledApples()));
+
+        self::assertSame(['id' => 'li_apples', 'quantity' => 0], WireJson::at(WireJson::object($json), 'adjustments', 0, 'line_items', 0));
+        self::assertSame([], PinnedSchema::violations('2026-04-08', 'shopping/order.json', $json));
     }
 
     #[Test]
@@ -200,6 +233,34 @@ final class OrderCodecTest extends TestCase
         $wire['line_items'] = [$first];
 
         self::assertNotSame([], PinnedSchema::violations($version->value, 'shopping/order.json', Json::encode($wire)));
+    }
+
+    private function settledApples(): Order
+    {
+        $pound = new Unit('LBR', 'lb');
+
+        return new Order(
+            'order_apples_1',
+            'chk_apples_1',
+            'https://business.example.com/orders/apples1',
+            'USD',
+            [new OrderLineItem(
+                'li_apples',
+                new Item('var_apple', 'Honeycrisp Apple', 80, unitPrice: new UnitPrice(new Money(200, 'USD'), new Measure(new Unit('LBR', 'lb', 2), 40), new Measure($pound, 1))),
+                new OrderQuantity(3, 3, 3),
+                [new Total('subtotal', 240), new Total('total', 240)],
+            )],
+            [new Total('subtotal', 240), new Total('total', 240)],
+            adjustments: [new OrderAdjustment(
+                'adj_1',
+                'price_adjustment',
+                '2026-01-14T09:15:00Z',
+                OrderAdjustmentStatus::Completed,
+                [new OrderLineQuantity('li_apples', 0, new Measure(new Unit('LBR', 'lb', 2), 114))],
+                [new Total('total', -12)],
+                'Settled to actual picked weight of 1.14 lb',
+            )],
+        );
     }
 
     /**

@@ -388,7 +388,7 @@ class Ucp\Sdk\Domain\Order\OrderLineItem
   - __construct(string $id, Ucp\Sdk\Domain\Common\Item $item, Ucp\Sdk\Domain\Order\OrderQuantity $quantity, array $totals = [], ?string $parentId = null)
   - status(): Ucp\Sdk\Enum\OrderLineStatus
 class Ucp\Sdk\Domain\Order\OrderLineQuantity
-  - __construct(string $lineItemId, int $quantity)
+  - __construct(string $lineItemId, int $quantity, ?Ucp\Sdk\Domain\Common\Measure $measure = null)
 class Ucp\Sdk\Domain\Order\OrderQuantity
   - __construct(?int $original, int $total, int $fulfilled)
   - status(): Ucp\Sdk\Enum\OrderLineStatus
