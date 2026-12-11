@@ -261,9 +261,9 @@ It checks these things, and they fail for different reasons:
 | --- | --- |
 | A UCP release newer than `UcpProtocolVersion::current()` | Someone decides whether to adopt it. Not urgent, and not automatic -- the last adoption was a wave of work |
 | A tool pin (`.ucp-schema-version`, `.conformance-agent-version`) behind upstream | Informational. Pinning is deliberate; see `docs/conformance.md` before bumping the agent |
-| A revision tag (`v2026-08-25.1` and similar) of a version this SDK serves | Upstream revised a version we serve. Compare it with the pinned tree and decide whether to re-sync |
-| A pinned tree no longer matching its upstream tag, in either direction (changed, gone or added files, or a new `source/` directory the sync script does not mirror) | **The quiet one.** A tag moved under us, nobody decided that, and the pinned copy is no longer the thing it claims to be |
-| `release/<version>` ahead of `v<version>` under `source/` | **The other quiet one.** Upstream backports onto the release branch without tagging: the `ask` capability reached `release/2026-08-25` on 2026-11-02 and the tag never moved. The pinned tree is a copy of the tag, so adopting branch-only changes is a decision; usually ask upstream for a tag |
+| A revision tag (`v2026-08-25.1` and similar) of a version this SDK serves | Unusual, because upstream amends in place without tags. If the tag is on `release/<version>`, re-sync; if not, settle with upstream which line is the published version |
+| A pinned tree no longer matching the upstream commit recorded in `pinned-sources.json`, in either direction (changed, gone or added files, or a new `source/` directory the sync script does not mirror), or that commit no longer fetchable or no longer on its branch | **The quiet one.** The copy was edited by hand or upstream rewrote the branch; nobody decided that, and the pinned copy is no longer the thing it claims to be |
+| `release/<version>` ahead of the pinned commit under `source/` | **The other quiet one.** Upstream amends a published version in place: a backport lands on `release/<version>`, ucp.dev serves it as that version, and no tag moves -- the `ask` capability arrived that way on 2026-11-02. It is part of the version we claim to serve, so re-sync with `scripts/sync-ucp-schemas.sh <version>`, recompile, and run the golden fixtures, tests and conformance agent |
 
 Alongside, `--preview` writes what upstream `main` carries beyond the newest version we serve --
 changed files under `source/`, feature, fix and breaking commits, and the next upstream
@@ -271,9 +271,13 @@ milestone -- into a second issue, *Preview: what the next UCP release will bring
 is ahead nearly always; it is there so the next release is planned while it is being written,
 not discovered once it is tagged.
 
-The tag comparison is the one no other check can make. `pinned/<version>` is the single schema source,
-and nothing else in CI looks upstream, so a retag would leave every gate green while the pinned
-copy describes a specification that no longer exists.
+The pinned-commit comparison is the one no other check can make. `pinned/<version>` is the single
+schema source, and nothing else in CI looks upstream, so a hand edit or a rewritten branch would
+leave every gate green while the pinned copy describes a specification that exists nowhere else.
+
+The pin was a release tag until December 2026. That stopped the `ask` backport from reaching us:
+the tag never moved while ucp.dev already served `ask` as part of `2026-08-25`. Decision SP1 in
+`docs/v1-decisions-log.md` records the switch.
 
 It is **not** part of `composer qa`, and not a failing job. It makes network calls, which the
 gate should not; and drift is a fact about upstream rather than a defect in a commit, so a red

@@ -8,6 +8,7 @@
 #         packages/core/resources/schema/compiled/<version>/full.json
 #         packages/core/resources/schema/compiled/<version>/index.json
 #         packages/core/resources/schema/ucp-lock.json
+# The lock records, per version, the upstream branch and commit from pinned-sources.json.
 #
 # `generate-types --capability <name>` composes one capability without its extensions and emits a
 # self-contained Draft 2020-12 document whose `$defs` hold one type per direction and operation:
@@ -32,6 +33,7 @@ schema_root="packages/core/resources/schema"
 pinned="${schema_root}/pinned"
 compiled="${schema_root}/compiled"
 lock="${schema_root}/ucp-lock.json"
+sources="${schema_root}/pinned-sources.json"
 cli_version="$(tr -d '[:space:]' < .ucp-schema-version)"
 bin="$(bash scripts/resolve-ucp-schema.sh)"
 
@@ -135,11 +137,18 @@ for version_dir in "${pinned}"/*/; do
 
   jq -S . <<<"${index}" > "${out}/index.json"
 
+  # The upstream commit the pinned tree was copied from, as scripts/sync-ucp-schemas.sh recorded it.
+  if ! source_pin="$(jq -ce --arg version "${version}" '.versions[$version] | {branch, commit} | select(.commit != null)' "${sources}")"; then
+    echo "No upstream commit recorded for pinned/${version} in ${sources}; re-run scripts/sync-ucp-schemas.sh ${version}." >&2
+    exit 1
+  fi
+
   lock_versions="$(jq -S \
     --arg version "${version}" \
+    --argjson source "${source_pin}" \
     --arg pinned "$(tree_sha256 "${pinned}/${version}")" \
     --arg compiled "$(tree_sha256 "${out}")" \
-    '. + {($version): {tag: ("v" + $version), pinned_sha256: $pinned, compiled_sha256: $compiled}}' \
+    '. + {($version): ($source + {pinned_sha256: $pinned, compiled_sha256: $compiled})}' \
     <<<"${lock_versions}")"
 done
 

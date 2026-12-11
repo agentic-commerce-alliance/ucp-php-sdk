@@ -14,12 +14,14 @@ declare(strict_types=1);
  *
  *   1. Upstream published something we have not pinned: a new version, or a revision tag of one
  *      we serve. Someone decides whether to adopt it.
- *   2. What upstream serves at a tag we already pinned has changed. Nobody decided that; a tag
- *      moved under us, and the pinned copy is no longer the thing it claims to be.
- *   3. Upstream changed a version we serve without tagging it. Each version has a
- *      `release/<version>` branch, and backports land there: the `ask` capability reached
- *      `release/2026-08-25` on 2026-11-02 while `v2026-08-25` stayed where it was, and nothing
- *      here noticed, because the tag still matched the pinned copy.
+ *   2. Our pinned copy is no longer what upstream holds at the commit we recorded for it in
+ *      `pinned-sources.json`: the copy was edited by hand, or the commit is gone because the
+ *      branch was rewritten. Nobody decided that, and the copy no longer is what it claims to be.
+ *   3. Upstream amended a version we serve after we pinned it. Each version has a
+ *      `release/<version>` branch, upstream backports onto it and amends the published version in
+ *      place, without a new tag: the `ask` capability reached `release/2026-08-25` on 2026-11-02
+ *      while `v2026-08-25` stayed where it was. Nothing here noticed while we pinned tags, which
+ *      is why the pin is now a commit on that branch, and new commits on it are drift.
  *
  * The second and third are the quiet ones, which is why they are checked rather than assumed.
  *
@@ -85,7 +87,7 @@ $findings = array_merge($findings, checkProtocolReleases($root));
 foreach (PINS as $pinFile => [$repository, $name, $why, $todo]) {
     $findings = array_merge($findings, checkPin($root, $pinFile, $repository, $name, $why, $todo, $notes));
 }
-$findings = array_merge($findings, checkPinnedTreesMatchTheirTags($root));
+$findings = array_merge($findings, checkPinnedTreesMatchTheirCommits($root));
 $findings = array_merge($findings, checkReleaseBranches($root, $notes));
 
 if ($previewFile !== null) {
@@ -219,12 +221,16 @@ function checkProtocolReleases(string $root): array
                 $links,
             );
         } elseif ($isRevision && in_array($version, $known, true)) {
-            $links[] = sprintf('[What changed against %s](https://github.com/%s/compare/v%s...%s)', $version, REPO_UCP, $version, $tag);
+            // Upstream's documented model amends a version in place without a tag, so a revision
+            // tag would be a departure from it. Our pin is a commit on `release/<version>`, and
+            // the comparison below shows whether the tag is still on that line.
+            $pinnedCommit = pinnedSources($root)[$version]['commit'] ?? 'v' . $version;
+            $links[] = sprintf('[What changed against our copy](https://github.com/%s/compare/%s...%s)', REPO_UCP, $pinnedCommit, $tag);
             $findings[] = finding(
                 sprintf('UCP **%s** was revised as `%s`', $version, $tag),
-                sprintf('Upstream tagged `%s`, a revision of version `%s`, which this SDK serves. Our copy of that version still matches the original `v%s` tag.', $tag, $version, $version),
-                'Our copy of the schemas for this version is now out of date: the revision can add fields, fix schema bugs or change what is required.',
-                'Review the changes. To adopt them, decide how a revision is pinned first: `scripts/sync-ucp-schemas.sh` takes plain version tags only today.',
+                sprintf('Upstream tagged `%s`, a revision of version `%s`, which this SDK serves. Upstream usually amends a version in place on `release/%s` without a tag, so this is unusual.', $tag, $version, $version),
+                'Our copy of the schemas for this version may be out of date: the revision can add fields, fix schema bugs or change what is required.',
+                sprintf('Review the changes. If the tag is on `release/%1$s`, adopt it with `scripts/sync-ucp-schemas.sh %1$s` and recompile with `scripts/compile-ucp-schemas.sh`. If it is not, the sync script cannot follow it: decide with upstream which line is the published version first.', $version),
                 $links,
             );
         }
@@ -374,39 +380,57 @@ function printNotes(array $notes): void
 }
 
 /**
- * The check nothing else performs: is the pinned copy still what the tag serves?
+ * The check nothing else performs: is the pinned copy still what upstream holds at its commit?
  *
  * `pinned/<version>` is the single source of truth for every schema the SDK reads, and
- * `scripts/sync-ucp-schemas.sh` writes it as a byte-for-byte copy of the tag's `source/` tree.
- * Nothing in CI looks upstream except this check, so a retag would otherwise leave every gate
- * green while the pinned copy describes a specification that no longer exists.
+ * `scripts/sync-ucp-schemas.sh` writes it as a byte-for-byte copy of the `source/` tree at the
+ * commit it records in `pinned-sources.json`. Nothing in CI looks upstream except this check, so a
+ * hand edit, or a force-push that dropped the commit, would otherwise leave every gate green while
+ * the pinned copy describes a specification that exists nowhere else.
  *
  * @return list<array{title: string, body: string}>
  */
-function checkPinnedTreesMatchTheirTags(string $root): array
+function checkPinnedTreesMatchTheirCommits(string $root): array
 {
     $findings = [];
+    $sources = pinnedSources($root);
 
     foreach (pinnedVersions($root) as $version) {
         $directory = $root . '/packages/core/resources/schema/pinned/' . $version;
-        $checkout = sys_get_temp_dir() . '/ucp-spec-drift-' . $version;
+        $source = $sources[$version] ?? null;
 
-        run(sprintf('rm -rf %s', escapeshellarg($checkout)));
-        $cloned = run(sprintf(
-            'git clone --quiet --depth 1 --branch %s https://github.com/%s.git %s',
-            escapeshellarg('v' . $version),
-            REPO_UCP,
-            escapeshellarg($checkout),
-        ));
-
-        if (! $cloned) {
+        if ($source === null) {
             $findings[] = finding(
-                sprintf('The UCP **%s** release tag cannot be found', $version),
-                sprintf('Cloning tag `v%s` of `%s` failed; the tag may have been deleted or renamed.', $version, REPO_UCP),
-                'The SDK serves this version from a copy of that tag. Without the tag, nobody can tell whether the copy still describes the published spec.',
-                'Check the upstream tags. If the tag was renamed, follow it; if it is gone, ask upstream why.',
-                [sprintf('[Tags](https://github.com/%s/tags)', REPO_UCP)],
+                sprintf('Our copy of UCP **%s** has no recorded source', $version),
+                sprintf('`packages/core/resources/schema/pinned-sources.json` names no upstream commit for `pinned/%s`.', $version),
+                'Without the commit, nobody can tell which upstream state the copy is, or whether it is still that state.',
+                sprintf('Re-run `scripts/sync-ucp-schemas.sh %s` and recompile with `scripts/compile-ucp-schemas.sh`; the sync script records the commit.', $version),
             );
+
+            continue;
+        }
+
+        $checkout = sys_get_temp_dir() . '/ucp-spec-drift-' . $version;
+        run(sprintf('rm -rf %s', escapeshellarg($checkout)));
+        // GitHub serves any reachable commit by SHA, so a shallow fetch of exactly the pinned
+        // commit is enough; a clone of the branch would fetch its whole history for nothing.
+        $fetched = run(sprintf(
+            'git init --quiet %1$s && git -C %1$s fetch --quiet --depth 1 https://github.com/%2$s.git %3$s && git -c advice.detachedHead=false -C %1$s checkout --quiet FETCH_HEAD',
+            escapeshellarg($checkout),
+            REPO_UCP,
+            escapeshellarg($source['commit']),
+        ));
+        $commitLink = sprintf('[Commit %s](https://github.com/%s/tree/%s/source)', substr($source['commit'], 0, 10), REPO_UCP, $source['commit']);
+
+        if (! $fetched) {
+            $findings[] = finding(
+                sprintf('The upstream commit of our UCP **%s** copy cannot be fetched', $version),
+                sprintf('Fetching commit `%s` of `%s` failed; `%s` may have been rewritten so that the commit is no longer reachable.', $source['commit'], REPO_UCP, $source['branch']),
+                'The SDK serves this version from a copy of that commit. Without it, nobody can tell whether the copy still describes the published spec.',
+                sprintf('Check `%1$s` upstream. If it was rewritten, re-run `scripts/sync-ucp-schemas.sh %2$s`, recompile with `scripts/compile-ucp-schemas.sh` and review the schema diff.', $source['branch'], $version),
+                [sprintf('[%s](https://github.com/%s/commits/%s)', $source['branch'], REPO_UCP, $source['branch'])],
+            );
+            run(sprintf('rm -rf %s', escapeshellarg($checkout)));
 
             continue;
         }
@@ -414,11 +438,11 @@ function checkPinnedTreesMatchTheirTags(string $root): array
         $upstream = $checkout . '/source';
         if (! is_dir($upstream)) {
             $findings[] = finding(
-                sprintf('The UCP **%s** release no longer has a `source/` folder', $version),
-                sprintf('Tag `v%s` has no `source/` folder any more: upstream changed its repository layout.', $version),
-                'The sync script reads the schemas from that folder and cannot mirror this version any more.',
-                'Find where the schemas moved and update `scripts/sync-ucp-schemas.sh` and this check.',
-                [sprintf('[Tag v%s](https://github.com/%s/tree/v%s)', $version, REPO_UCP, $version)],
+                sprintf('The upstream commit of our UCP **%s** copy has no `source/` folder', $version),
+                sprintf('Commit `%s` has no `source/` folder.', $source['commit']),
+                'The sync script reads the schemas from that folder, so the recorded commit cannot be what the copy was made from.',
+                'Find where the schemas live and update `scripts/sync-ucp-schemas.sh`, `pinned-sources.json` and this check.',
+                [$commitLink],
             );
             run(sprintf('rm -rf %s', escapeshellarg($checkout)));
 
@@ -428,11 +452,11 @@ function checkPinnedTreesMatchTheirTags(string $root): array
         $differences = pinnedDifferences($directory, $upstream);
         if ($differences !== []) {
             $findings[] = finding(
-                sprintf('Our copy of UCP **%s** differs from its release', $version),
-                sprintf('%d file(s) in `packages/core/resources/schema/pinned/%s` differ from tag `v%s`: either upstream moved the tag after release, or the copy was edited by hand.', count($differences), $version, $version),
-                'The copy is supposed to be identical to the release. If it is not, the SDK validates against a spec that does not exist in that form anywhere else, and every other check still passes.',
-                sprintf('Look at the differences. If upstream re-tagged deliberately, re-run `scripts/sync-ucp-schemas.sh %s` and recompile with `scripts/compile-ucp-schemas.sh`; if the copy was edited, revert it.', $version),
-                [sprintf('[Tag v%s](https://github.com/%s/tree/v%s/source)', $version, REPO_UCP, $version)],
+                sprintf('Our copy of UCP **%s** differs from its upstream commit', $version),
+                sprintf('%d file(s) in `packages/core/resources/schema/pinned/%s` differ from commit `%s` on `%s`: the copy was edited by hand, or synced without recording the commit.', count($differences), $version, $source['commit'], $source['branch']),
+                'The copy is supposed to be identical to that commit. If it is not, the SDK validates against a spec that does not exist in that form anywhere else, and every other check still passes.',
+                sprintf('Look at the differences. Re-run `scripts/sync-ucp-schemas.sh %s %s` to restore the copy, or without the commit to move to the head of the branch, and recompile with `scripts/compile-ucp-schemas.sh`.', $version, $source['commit']),
+                [$commitLink],
                 details('Files that differ', '- ' . implode("\n- ", $differences)),
             );
         }
@@ -444,11 +468,12 @@ function checkPinnedTreesMatchTheirTags(string $root): array
 }
 
 /**
- * The quiet third kind of drift: a version we serve changed upstream without a new tag.
+ * The quiet third kind of drift: a version we serve was amended upstream after we pinned it.
  *
- * Upstream keeps `release/<version>` and backports onto it. Those changes reach nobody who
- * follows tags, and so they never reached us. Reported as drift when they touch `source/`, the
- * part this SDK mirrors; commits that only touch documentation or tooling are a note.
+ * Upstream keeps `release/<version>`, backports onto it and amends the published version in
+ * place, without a new tag. Commits after our pinned one are reported as drift when they touch
+ * `source/`, the part this SDK mirrors; commits that only touch documentation or tooling are a
+ * note.
  *
  * @param list<string> $notes
  *
@@ -457,25 +482,58 @@ function checkPinnedTreesMatchTheirTags(string $root): array
 function checkReleaseBranches(string $root, array &$notes): array
 {
     $findings = [];
+    $sources = pinnedSources($root);
 
     foreach (pinnedVersions($root) as $version) {
-        $branch = 'release/' . $version;
+        $source = $sources[$version] ?? null;
+        if ($source === null) {
+            // checkPinnedTreesMatchTheirCommits() reports the missing record.
+            continue;
+        }
+
+        $branch = $source['branch'];
         $comparison = githubApi(sprintf(
             'https://api.github.com/repos/%s/compare/%s...%s',
             REPO_UCP,
-            rawurlencode('v' . $version),
+            rawurlencode($source['commit']),
             rawurlencode($branch),
         ));
 
         if (! is_array($comparison) || ! is_int($comparison['ahead_by'] ?? null)) {
-            // A missing branch answers 404 with a message; anything else is unknown, not clean.
+            // A missing branch or commit answers 404 with a message; anything else is unknown, not
+            // clean. An unknown commit is reported by checkPinnedTreesMatchTheirCommits().
             if (is_array($comparison) && ($comparison['message'] ?? null) === 'Not Found') {
-                $notes[] = sprintf('UCP `%s` has no `%s` branch upstream, so changes made to it without a release cannot be watched.', $version, $branch);
+                $branchPayload = githubApi(sprintf('https://api.github.com/repos/%s/branches/%s', REPO_UCP, rawurlencode($branch)));
+                if (is_array($branchPayload) && ($branchPayload['message'] ?? null) === 'Not Found') {
+                    $findings[] = finding(
+                        sprintf('UCP **%s**: `%s` is gone upstream', $version, $branch),
+                        sprintf('Our copy of UCP `%s` follows `%s`, and upstream no longer has that branch.', $version, $branch),
+                        'Amendments to this version cannot be watched any more, and `scripts/sync-ucp-schemas.sh` cannot sync it.',
+                        'Find out from upstream where this version is maintained now, and update `scripts/sync-ucp-schemas.sh` and this check.',
+                        [sprintf('[Branches](https://github.com/%s/branches)', REPO_UCP)],
+                    );
+                }
 
                 continue;
             }
 
-            $findings[] = unknown(sprintf('Could not check UCP %s for unreleased changes', $version), sprintf('Comparing `v%s` with `%s` failed.', $version, $branch));
+            $findings[] = unknown(sprintf('Could not check UCP %s for amendments', $version), sprintf('Comparing commit `%s` with `%s` failed.', $source['commit'], $branch));
+
+            continue;
+        }
+
+        $compare = sprintf('https://github.com/%s/compare/%s...%s', REPO_UCP, $source['commit'], $branch);
+
+        // A pinned commit the branch no longer contains means upstream rewrote it. The sync
+        // script only accepts commits on the branch, so that pin cannot be reproduced any more.
+        if (is_int($comparison['behind_by'] ?? null) && $comparison['behind_by'] > 0) {
+            $findings[] = finding(
+                sprintf('UCP **%s**: our pinned commit is no longer on `%s`', $version, $branch),
+                sprintf('Commit `%s`, which our copy was made from, is not an ancestor of `%s` any more: upstream rewrote the branch.', $source['commit'], $branch),
+                'What upstream now publishes as this version may differ from our copy in ways no commit list shows.',
+                sprintf('Re-run `scripts/sync-ucp-schemas.sh %s`, recompile with `scripts/compile-ucp-schemas.sh` and review the schema diff before merging.', $version),
+                [sprintf('[Compare](%s)', $compare)],
+            );
 
             continue;
         }
@@ -485,11 +543,10 @@ function checkReleaseBranches(string $root, array &$notes): array
         }
 
         $files = sourceFileChanges($comparison);
-        $compare = sprintf('https://github.com/%s/compare/v%s...%s', REPO_UCP, $version, $branch);
 
         if ($files === []) {
             $notes[] = sprintf(
-                'UCP `%s` has %d unreleased commit(s) on `%s`, none of them in the schemas ([compare](%s)).',
+                'UCP `%s` has %d commit(s) on `%s` after our pinned one, none of them in the schemas ([compare](%s)).',
                 $version,
                 $comparison['ahead_by'],
                 $branch,
@@ -500,17 +557,17 @@ function checkReleaseBranches(string $root, array &$notes): array
         }
 
         $findings[] = finding(
-            sprintf('UCP **%s** changed without a new release', $version),
+            sprintf('UCP **%s** was amended upstream', $version),
             sprintf(
-                "Upstream added %d commit(s) to the `%s` branch after `v%s` was released, changing %d schema file(s). There is no new release or tag for it:\n\n%s",
+                "Upstream added %d commit(s) to `%s` after the commit our copy was made from, changing %d schema file(s). Upstream amends a published version in place, so these changes are now part of UCP `%s` as served on ucp.dev, without a new release or tag:\n\n%s",
                 $comparison['ahead_by'],
                 $branch,
-                $version,
                 count($files),
+                $version,
                 changeList($comparison, static fn (string $title): bool => true),
             ),
-            'The specification of a version this SDK serves has changed, and nothing announces it: there is no release, and our copy still matches the original tag, so every other check stays green.',
-            sprintf('Decide whether the SDK should support the change. Our copy of the schemas is defined as a copy of the release tag, so the usual path is to ask upstream to tag it (for example `v%s.1`) and then sync that tag.', $version),
+            'The specification of a version this SDK serves has changed, and nothing announces it: there is no release, and our copy still matches its pinned commit, so every other check stays green.',
+            sprintf('Review the changes, then sync them with `scripts/sync-ucp-schemas.sh %s`, recompile with `scripts/compile-ucp-schemas.sh`, and run the golden fixtures, the tests and the conformance agent. Note runtime-visible schema changes in `CHANGELOG.md`.', $version),
             [sprintf('[What changed on %s](%s)', $branch, $compare)],
             details('Schema files changed', '- ' . implode("\n- ", $files)),
         );
@@ -528,24 +585,26 @@ function upcomingChanges(string $root): string
     $newest = max(knownProtocolVersions($root));
     $repository = githubApi(sprintf('https://api.github.com/repos/%s', REPO_UCP));
     $branch = is_array($repository) && is_string($repository['default_branch'] ?? null) ? $repository['default_branch'] : 'main';
-    $compare = sprintf('https://github.com/%s/compare/v%s...%s', REPO_UCP, $newest, $branch);
+    // Our copy of the newest version: the pinned commit, or the release tag while none is recorded.
+    $base = pinnedSources($root)[$newest]['commit'] ?? 'v' . $newest;
+    $compare = sprintf('https://github.com/%s/compare/%s...%s', REPO_UCP, $base, $branch);
 
     $comparison = githubApi(sprintf(
         'https://api.github.com/repos/%s/compare/%s...%s',
         REPO_UCP,
-        rawurlencode('v' . $newest),
+        rawurlencode($base),
         rawurlencode($branch),
     ));
 
     if (! is_array($comparison) || ! is_int($comparison['ahead_by'] ?? null)) {
-        return sprintf("## What the next UCP release will bring\n\nComparing `v%s` with upstream `%s` failed, so what is coming is unknown rather than nothing. Re-run the `spec-drift` workflow.\n", $newest, $branch);
+        return sprintf("## What the next UCP release will bring\n\nComparing our copy of `%s` (`%s`) with upstream `%s` failed, so what is coming is unknown rather than nothing. Re-run the `spec-drift` workflow.\n", $newest, $base, $branch);
     }
 
-    // The tag sits on `release/<version>`, which diverged from `main` and took backports. A
-    // GitHub comparison counts from the common ancestor, so it would list every backport as
-    // upcoming although it already shipped: the media variants (#690, backported as #941) did.
-    // The files are therefore compared by content against our pinned copy, and commits whose
-    // pull request was backported into the tag are left out.
+    // The pinned commit sits on `release/<version>`, which diverged from `main` and took
+    // backports. A GitHub comparison counts from the common ancestor, so it would list every
+    // backport as upcoming although it already shipped: the media variants (#690, backported as
+    // #941) did. The files are therefore compared by content against our pinned copy, and commits
+    // whose pull request was backported up to the pinned commit are left out.
     $files = mainDifferences($root . '/packages/core/resources/schema/pinned/' . $newest, $branch);
     if ($files === null) {
         return sprintf("## What the next UCP release will bring\n\nCloning upstream `%s` failed, so what is coming is unknown rather than nothing. Re-run the `spec-drift` workflow.\n", $branch);
@@ -554,7 +613,7 @@ function upcomingChanges(string $root): string
         return '';
     }
 
-    $backported = backportedPullRequests($branch, 'v' . $newest);
+    $backported = backportedPullRequests($branch, $base);
     $notBackported = static fn (string $title): bool => ! in_array(pullRequestNumber($title), $backported, true);
     $skipped = count(array_filter(
         is_array($comparison['commits'] ?? null) ? $comparison['commits'] : [],
@@ -659,16 +718,16 @@ function mainDifferences(string $pinned, string $branch): ?array
 }
 
 /**
- * Pull request numbers the release tag carries as backports. Upstream names a cherry-pick after
+ * Pull request numbers `$pinned`, our pinned commit on a release branch, carries as backports. Upstream names a cherry-pick after
  * the original with the backport's number appended (`... (#690) (#941)`), and a whole-PR
  * backport `backport #823 to release/...`. A partial one (`backport ... from #780`) is not
  * counted, because the rest of that pull request is still unreleased.
  *
  * @return list<int>
  */
-function backportedPullRequests(string $branch, string $tag): array
+function backportedPullRequests(string $branch, string $pinned): array
 {
-    $comparison = githubApi(sprintf('https://api.github.com/repos/%s/compare/%s...%s', REPO_UCP, rawurlencode($branch), rawurlencode($tag)));
+    $comparison = githubApi(sprintf('https://api.github.com/repos/%s/compare/%s...%s', REPO_UCP, rawurlencode($branch), rawurlencode($pinned)));
     $numbers = [];
 
     foreach (is_array($comparison) && is_array($comparison['commits'] ?? null) ? $comparison['commits'] : [] as $commit) {
@@ -856,6 +915,29 @@ function pinnedVersions(string $root): array
     sort($versions);
 
     return $versions;
+}
+
+/**
+ * The upstream commit each pinned version was copied from, as recorded by
+ * `scripts/sync-ucp-schemas.sh`. A version without a valid record is left out, which the
+ * pinned-tree check reports.
+ *
+ * @return array<string, array{branch: string, commit: string}>
+ */
+function pinnedSources(string $root): array
+{
+    $file = $root . '/packages/core/resources/schema/pinned-sources.json';
+    $payload = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+    $sources = [];
+
+    foreach (is_array($payload) && is_array($payload['versions'] ?? null) ? $payload['versions'] : [] as $version => $source) {
+        if (is_string($version) && is_array($source) && is_string($source['branch'] ?? null)
+            && is_string($source['commit'] ?? null) && preg_match('/^[0-9a-f]{40}$/', $source['commit']) === 1) {
+            $sources[$version] = ['branch' => $source['branch'], 'commit' => $source['commit']];
+        }
+    }
+
+    return $sources;
 }
 
 /**
