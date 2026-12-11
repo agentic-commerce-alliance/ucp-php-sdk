@@ -33,6 +33,11 @@ enum UcpCapability: string
     case PaymentSplitPayments = 'dev.ucp.common.payment.split_payments';
     case PaymentTerms = 'dev.ucp.common.payment.terms';
     case PaymentAp2Mandate = 'dev.ucp.common.payment.ap2_mandate';
+    /**
+     * Defined only by 2026-08-25. The SDK ships no module for it, so no business serves it
+     * through this package unless the host registers its own module.
+     */
+    case Ask = 'dev.ucp.common.ask';
 
     /**
      * The 2026-04-08 id of the AP2 mandate capability; 2026-08-25 moved it under `common.payment`.
