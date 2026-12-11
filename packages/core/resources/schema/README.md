@@ -34,7 +34,8 @@ checkout at that tag instead of cloning.
 
 Then recompile, below, and commit both. Never edit a file under `pinned/` by hand. A pinned file that differs from its tag is a defect,
 and `tools/check-spec-drift.php` (the weekly `spec-drift` workflow) re-clones every pinned tag to
-report it, together with upstream releases that are not pinned yet.
+report it, together with upstream releases that are not pinned yet and untagged backports on each
+`release/<version>` branch.
 
 ## `compiled/` and `ucp-lock.json`
 

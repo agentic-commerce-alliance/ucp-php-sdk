@@ -158,7 +158,7 @@
     "minimum-stability": "stable",
     "prefer-stable": true,
     "scripts-descriptions": {
-        "spec-drift": "Check whether upstream published a version we do not know, or moved a tag we pinned.",
+        "spec-drift": "Check whether upstream published a version or revision we do not know, moved a tag we pinned, or changed a release branch we serve without tagging. --preview=<file> also writes what upstream main carries for the next release.",
         "sync:verify": "Recompile the schemas with the pinned ucp-schema CLI and fail when the committed compiled set or ucp-lock.json differs (host only: needs bash, curl, jq and git)."
     }
 }
