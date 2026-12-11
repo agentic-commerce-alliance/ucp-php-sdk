@@ -223,21 +223,37 @@ published and unadopted: the pinned schemas matched the generated ones, the test
 protocol had moved on without us.
 
 `composer spec-drift` asks it. The `spec-drift` workflow runs it weekly and keeps a single
-tracking issue in step with the answer -- opened when there is drift, edited when the drift
-changes, closed when it is gone. One issue rather than one a week, because a weekly duplicate is
-how a real finding ends up buried under notifications about itself.
+tracking issue, *Upstream spec drift*, in step with the answer -- opened when there is drift,
+updated when the drift changes, closed when it is gone. One issue rather than one a week, because
+a weekly duplicate is how a real finding ends up buried under notifications about itself. The
+description is the one place to read: the full report, headed by what changed since the previous
+one. Editing a description notifies nobody, though -- the drift issue once sat open for six weeks
+that way -- so when a report gains a *new* item, the workflow also posts one short notification
+comment, deletes the previous one and links the new one from the description. Items that only
+disappear, or details that change, update the description alone. Set the repository variable
+`SPEC_DRIFT_NOTIFY` (for example `@org/team`) to mention people in the notification. The report is written for people who have
+never read this script: it explains what spec drift is, and every item says what happened, why it
+matters and what to do, with links to the release notes, comparisons and upstream commits.
 
-It checks three things, and they fail for different reasons:
+It checks these things, and they fail for different reasons:
 
 | Check | Means |
 | --- | --- |
 | A UCP release newer than `UcpProtocolVersion::current()` | Someone decides whether to adopt it. Not urgent, and not automatic -- the last adoption was a wave of work |
-| `.conformance-version` behind the suite's head | Informational. The suite moves constantly and pinning is deliberate; see `docs/conformance.md` before bumping |
-| A pinned tree no longer matching its upstream tag | **The quiet one.** A tag moved under us, nobody decided that, and the pinned copy is no longer the thing it claims to be |
+| A tool pin (`.conformance-version` on this branch; `.ucp-schema-version` and `.conformance-agent-version` where present) behind upstream | Informational. Pinning is deliberate; see `docs/conformance.md` before bumping |
+| A revision tag (`v2026-08-25.1` and similar) of a version this SDK serves | Upstream revised a version we serve. Compare it with the pinned tree and decide whether to re-sync |
+| A pinned tree no longer matching its upstream tag, in either direction (changed, gone or added files, or a new `source/` directory the sync script does not mirror) | **The quiet one.** A tag moved under us, nobody decided that, and the pinned copy is no longer the thing it claims to be |
+| `release/<version>` ahead of `v<version>` under `source/` | **The other quiet one.** Upstream backports onto the release branch without tagging: the `ask` capability reached `release/2026-08-25` on 2026-11-02 and the tag never moved. The pinned tree is a copy of the tag, so adopting branch-only changes is a decision; usually ask upstream for a tag |
 
-The third is the one no other check can make. `composer sync:verify` proves the generated
-schemas follow from the pinned copy, but it never looks upstream, so a retag leaves both green
-while the artifacts describe a specification that no longer exists.
+Alongside, `--preview` writes what upstream `main` carries beyond the newest version we serve --
+changed files under `source/`, feature, fix and breaking commits, and the next upstream
+milestone -- into a second issue, *Preview: what the next UCP release will bring*. It never counts as drift, because `main`
+is ahead nearly always; it is there so the next release is planned while it is being written,
+not discovered once it is tagged.
+
+The tag comparison is the one no other check can make. `pinned/<version>` is the single schema source,
+and nothing else in CI looks upstream, so a retag would leave every gate green while the pinned
+copy describes a specification that no longer exists.
 
 It is **not** part of `composer qa`, and not a failing job. It makes network calls, which the
 gate should not; and drift is a fact about upstream rather than a defect in a commit, so a red

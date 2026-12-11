@@ -2,8 +2,14 @@ name: spec-drift
 
 # The only check here whose question is about the outside world. Everything else asks whether
 # this repository is self-consistent, and the answer stayed yes for the weeks that 2026-08-25 sat
-# published and unnoticed: pinned schemas matched generated ones, tests passed, and the protocol
-# had moved on without us.
+# published and unnoticed: tests passed against the pinned schemas, and the protocol had moved on
+# without us.
+#
+# Three upstreams, each against its pin: Universal-Commerce-Protocol/ucp (newer protocol releases
+# and revision tags, whether the pinned schema trees still match their tags, untagged backports on
+# each release/<version> branch, and a preview of what main carries for the next release), Universal-Commerce-Protocol/ucp-schema
+# (.ucp-schema-version) and shopware/ucp-conformance-agent (.conformance-agent-version). An upstream without a pin file is
+# listed as untracked in the report and does not open the issue on its own.
 on:
   schedule:
     # Weekly. A protocol release is not an emergency, and a daily run that finds nothing 51 times
@@ -21,7 +27,7 @@ concurrency:
 
 jobs:
   drift:
-    name: upstream release and pin drift
+    name: upstream release and pin drift (ucp, ucp-schema, conformance agent)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -37,44 +43,48 @@ jobs:
         env:
           # Raises the API rate limit from 60/hour to 5000; the check works without it.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # shopware/ucp-conformance-agent is private; the workflow token cannot read it.
+          UCP_AGENT_TOKEN: ${{ secrets.UCP_AGENT_TOKEN }}
         run: |
           set +e
-          php tools/check-spec-drift.php > drift-report.md
-          echo "status=$?" >> "$GITHUB_OUTPUT"
+          php tools/check-spec-drift.php --preview=upcoming-report.md > drift-report.md
+          status=$?
+          set -e
+          echo "status=${status}" >> "$GITHUB_OUTPUT"
           cat drift-report.md >> "$GITHUB_STEP_SUMMARY"
-
-      # One issue, updated in place, rather than a new one each week. A weekly duplicate is how a
-      # real finding ends up buried under notifications about itself.
-      - name: Open or update the tracking issue
-        if: steps.drift.outputs.status != '0'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TITLE: Upstream spec drift
-        run: |
-          existing="$(gh issue list --state open --search "$TITLE in:title" \
-            --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -1)"
-
-          if [ -n "$existing" ]; then
-            gh issue edit "$existing" --body-file drift-report.md
-            echo "Updated issue #$existing" >> "$GITHUB_STEP_SUMMARY"
-          else
-            gh issue create --title "$TITLE" --body-file drift-report.md
+          cat upcoming-report.md >> "$GITHUB_STEP_SUMMARY"
+          # 0 is clean and 1 is drift; anything else is the checker failing, which must not
+          # close the tracking issue as if the drift were gone.
+          if [ "${status}" -gt 1 ]; then
+            exit "${status}"
+          fi
+          if [ "${status}" -eq 0 ]; then
+            : > drift-report.md
           fi
 
-      # Closed automatically once the drift is gone, so the issue's existence is the signal
-      # rather than something someone has to remember to tidy up.
-      - name: Close the tracking issue when clean
-        if: steps.drift.outputs.status == '0'
+      # One issue per report, updated in place rather than a new one each week: a weekly duplicate
+      # is how a real finding ends up buried under notifications about itself. Every change to a
+      # report is also posted as a comment, because editing a body notifies nobody. Set the
+      # repository variable SPEC_DRIFT_NOTIFY (e.g. "@org/team") to mention people in it.
+      # The issue closes itself once the drift is gone, so its existence is the signal.
+      - name: Sync the drift issue
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TITLE: Upstream spec drift
-        run: |
-          existing="$(gh issue list --state open --search "$TITLE in:title" \
-            --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -1)"
+          SPEC_DRIFT_NOTIFY: ${{ vars.SPEC_DRIFT_NOTIFY }}
+        run: >-
+          sh scripts/sync-tracking-issue.sh 'Upstream spec drift' drift-report.md
+          'Pins match upstream again; closed by the spec-drift workflow.'
 
-          if [ -n "$existing" ]; then
-            gh issue close "$existing" --comment 'Pins match upstream again; closed by the spec-drift workflow.'
-          fi
+      # What upstream main carries beyond the newest version we serve: the next release while it
+      # is being written. Kept apart from the drift issue because main is ahead nearly always, and
+      # a drift issue that never closes is one nobody reads.
+      - name: Sync the upcoming-changes issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SPEC_DRIFT_NOTIFY: ${{ vars.SPEC_DRIFT_NOTIFY }}
+        run: >-
+          sh scripts/sync-tracking-issue.sh 'Preview: what the next UCP release will bring' upcoming-report.md
+          'Upstream main has nothing under source/ beyond the newest version this SDK serves; closed by the spec-drift workflow.'
 
       # Deliberately not a failing job. Drift is a fact about upstream rather than a defect in a
       # commit, and a red cross on a scheduled run teaches people to ignore red crosses.
