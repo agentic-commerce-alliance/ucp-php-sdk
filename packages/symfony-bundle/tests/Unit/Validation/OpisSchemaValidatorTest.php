@@ -236,6 +236,101 @@ final class OpisSchemaValidatorTest extends TestCase
         self::assertSame([], $violations);
     }
 
+    /**
+     * `fulfillment` is not a checkout field: the fulfillment extension adds it. The checkout is
+     * compiled with its extensions, so the field's shape is enforced; without them it was an
+     * unknown member that `additionalProperties: true` let through whatever it held.
+     */
+    #[Test]
+    #[DataProvider('versions')]
+    public function aMalformedExtensionFieldIsRejectedOnCheckoutCreate(UcpProtocolVersion $version): void
+    {
+        $violations = $this->validator->validate(
+            $version,
+            new SchemaReference('shopping/checkout.json', SchemaDirection::Request, 'create_checkout'),
+            ['line_items' => self::LINE_ITEMS, 'fulfillment' => 'garbage'],
+        );
+
+        self::assertSame(['$.fulfillment'], array_map(static fn ($violation): string => $violation->path, $violations));
+    }
+
+    #[Test]
+    #[DataProvider('versions')]
+    public function aMalformedDiscountsFieldIsRejectedOnCartCreate(UcpProtocolVersion $version): void
+    {
+        $violations = $this->validator->validate(
+            $version,
+            new SchemaReference('shopping/cart.json', SchemaDirection::Request, 'create_cart'),
+            ['line_items' => self::LINE_ITEMS, 'discounts' => 42],
+        );
+
+        self::assertSame(['$.discounts'], array_map(static fn ($violation): string => $violation->path, $violations));
+    }
+
+    /**
+     * `description` is required on a consent purpose but `ucp_request: omit`, so a buyer's consent
+     * carries only the decision and its source. ucp-schema v2.0.0 still required it once the
+     * extension was composed in.
+     */
+    #[Test]
+    public function aConsentDecisionWithoutDescriptionIsValidOnCheckoutCreate(): void
+    {
+        $violations = $this->validator->validate(
+            UcpProtocolVersion::V20260825,
+            new SchemaReference('shopping/checkout.json', SchemaDirection::Request, 'create_checkout'),
+            [
+                'line_items' => self::LINE_ITEMS,
+                'buyer' => ['consent' => ['dev.ucp.consent.marketing' => ['granted' => true, 'source' => 'platform']]],
+            ],
+        );
+
+        self::assertSame([], $violations);
+    }
+
+    #[Test]
+    public function aConsentDecisionThatIsNotABooleanIsRejectedOnCheckoutCreate(): void
+    {
+        $violations = $this->validator->validate(
+            UcpProtocolVersion::V20260825,
+            new SchemaReference('shopping/checkout.json', SchemaDirection::Request, 'create_checkout'),
+            [
+                'line_items' => self::LINE_ITEMS,
+                'buyer' => ['consent' => ['dev.ucp.consent.marketing' => ['granted' => 'yes', 'source' => 'platform']]],
+            ],
+        );
+
+        self::assertSame(["$.buyer.consent['dev.ucp.consent.marketing'].granted"], array_map(static fn ($violation): string => $violation->path, $violations));
+    }
+
+    /**
+     * Split payments would make `payment.instruments` required on complete. Base checkout leaves it
+     * optional, and the compiled set cannot tell whether split payments was negotiated, so the
+     * extension is not composed (CS2a): a complete without instruments is what base checkout accepts.
+     */
+    #[Test]
+    public function aCompleteWithoutInstrumentsIsValidBecauseSplitPaymentsIsNotComposed(): void
+    {
+        $violations = $this->validator->validate(
+            UcpProtocolVersion::V20260825,
+            new SchemaReference('shopping/checkout.json', SchemaDirection::Request, 'complete_checkout'),
+            json_decode('{"payment":{}}', false, 512, \JSON_THROW_ON_ERROR),
+        );
+
+        self::assertSame([], $violations);
+    }
+
+    #[Test]
+    public function aLegacyConsentFlagThatIsNotABooleanIsRejectedOnCheckoutCreate(): void
+    {
+        $violations = $this->validator->validate(
+            UcpProtocolVersion::V20260408,
+            new SchemaReference('shopping/checkout.json', SchemaDirection::Request, 'create_checkout'),
+            ['line_items' => self::LINE_ITEMS, 'buyer' => ['consent' => ['marketing' => 'yes']]],
+        );
+
+        self::assertSame(['$.buyer.consent.marketing'], array_map(static fn ($violation): string => $violation->path, $violations));
+    }
+
     #[Test]
     #[DataProvider('operationSchemas')]
     public function everyOperationSchemaAPackResolvesHasACompiledSchema(ProtocolPackInterface $pack, string $operation, SchemaDirection $direction): void

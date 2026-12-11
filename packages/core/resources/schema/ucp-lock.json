@@ -8,13 +8,19 @@
     "2026-04-08": {
       "branch": "release/2026-04-08",
       "commit": "9c9d6fce39ffa8bf7cb66309c378b79fb75b5382",
-      "compiled_sha256": "f5ddb7e9372c0e250c3df1614ddb615c7a7628448ffbfe7a3648d64d09c6566b",
+      "compiled_sha256": "729f69b5e96fea0664e29cdb49347019904494e62a3459ec35cc002ff64d85b3",
+      "excluded_extensions": {},
       "pinned_sha256": "f6aacbb44aea3d6fb62e25486bd4de6736e227e420c9024a1ad4864c9de189d2"
     },
     "2026-08-25": {
       "branch": "release/2026-08-25",
       "commit": "cfba1e743f3ef364657b9d4e414f973cadc76f9d",
-      "compiled_sha256": "49be78c5b1243cb2023ac03b749c71625b2b6d3f2da52d9c26c2016b85d01484",
+      "compiled_sha256": "d167c9ccbd0718588b112c4738a2ad74bed1b02525349c48170d0bb073d739e8",
+      "excluded_extensions": {
+        "dev.ucp.shopping.checkout": [
+          "dev.ucp.common.payment.split_payments"
+        ]
+      },
       "pinned_sha256": "1c43544ea7dcaa138ee99af349e1edc789061c9950da617dcdadb84d028395ff"
     }
   }

@@ -12,13 +12,15 @@ Current scripts:
   source. Run `compile-ucp-schemas.sh` afterwards.
 - `compile-ucp-schemas.sh` writes `packages/core/resources/schema/compiled/<version>/` and
   `ucp-lock.json` from the pinned tree with upstream's `ucp-schema generate-types`: one document per
-  capability with a type per direction and operation (the `ucp_request` annotations applied), the
+  capability, composed with that capability's extensions except the ones `excluded_extensions`
+  names because they tighten a base field (checked on every run with
+  `tools/check-composed-schemas.php`), with a type per direction and operation (the `ucp_request` annotations applied), the
   run without `--capability` for the discovery profiles, and an `index.json` from schema reference
   to file and type. The runtime validates against this set. A capability missing from the
   manifest at the top of the script makes the validator throw, so add it there with its pack.
 - `verify-compiled-schemas.sh` reruns `compile-ucp-schemas.sh` and fails on any modified, deleted or
   untracked file under `compiled/` or in `ucp-lock.json`. Runs on the host as `composer sync:verify`
-  (needs `bash`, `curl`, `jq` and `git`, which the php container lacks) and as the
+  (needs `bash`, `curl`, `jq`, `git` and `php`; the php container lacks the first four) and as the
   `compiled-schemas` CI job.
 - `resolve-ucp-schema.sh` prints the path of the `ucp-schema` binary pinned in
   `.ucp-schema-version`. It downloads the release asset into `var/ucp-schema/`, checks it against the
