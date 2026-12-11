@@ -46,12 +46,7 @@ abstract class AbstractCartCodec implements WireEncoderInterface, WireDecoderInt
             return new \stdClass();
         }
 
-        $lineItems = [];
-
-        foreach (WireInput::requiredList($payload, 'line_items', '') as $index => $row) {
-            $lineItems[] = $this->common->decodeLineItem(WireInput::object($row, '/line_items/' . $index), '/line_items/' . $index);
-        }
-
+        $lineItems = $this->decodeLineItems($payload);
         $buyer = WireInput::optionalObject($payload, 'buyer', '');
         $context = WireInput::optionalObject($payload, 'context', '');
         $signals = WireInput::optionalObject($payload, 'signals', '');
@@ -73,6 +68,25 @@ abstract class AbstractCartCodec implements WireEncoderInterface, WireDecoderInt
         }
 
         return new CartUpdateCommand(WireInput::optionalString($payload, 'id', ''), $lineItems, ...$common);
+    }
+
+    /**
+     * The cart schema accepts an empty `line_items`, the cart commands do not. Refused here, the
+     * caller learns why; thrown by the command, it would be an internal error.
+     *
+     * @param array<array-key, mixed> $payload
+     *
+     * @return non-empty-list<LineItem>
+     */
+    private function decodeLineItems(array $payload): array
+    {
+        $lineItems = [];
+
+        foreach (WireInput::requiredList($payload, 'line_items', '') as $index => $row) {
+            $lineItems[] = $this->common->decodeLineItem(WireInput::object($row, '/line_items/' . $index), '/line_items/' . $index);
+        }
+
+        return $lineItems !== [] ? $lineItems : throw WireInput::fail('/line_items', '"/line_items" must hold at least one item.');
     }
 
     public function encode(OperationDefinition $operation, object $result): array

@@ -527,6 +527,64 @@ final class ReferenceMerchantAppTest extends TestCase
         }
     }
 
+    /**
+     * The cart schema lets an empty `line_items` through, so the codec is what refuses it. A
+     * caller's mistake must come back as `invalid_request` naming the member on every transport,
+     * not as an `internal_error` that tells the agent nothing.
+     */
+    #[Test]
+    public function anEmptyCartIsRefusedAsAnInvalidRequestOnEveryTransport(): void
+    {
+        $kernel = $this->bootMcpMerchant('log');
+        // The merchant signs every response, refusals included.
+        $this->runCommand(new Application($kernel), 'ucp:signing-keys:generate', ['--alg' => 'ES256']);
+        $message = '"/line_items" must hold at least one item.';
+        $refusal = [
+            'code' => 'invalid_request',
+            'content' => $message,
+            'messages' => [['type' => 'error', 'code' => 'invalid_request', 'content' => $message, 'severity' => 'unrecoverable', 'path' => '/line_items']],
+        ];
+
+        try {
+            foreach ([['POST', '/ucp/v1/carts'], ['PUT', '/ucp/v1/carts/cart-1']] as [$method, $path]) {
+                self::assertSame($refusal, $this->jsonRequest($kernel, $method, 'https://merchant.ucp.test' . $path, 422, ['line_items' => []]), $method);
+            }
+
+            foreach (['create_cart' => [], 'update_cart' => ['id' => 'cart-1']] as $tool => $arguments) {
+                $mcp = $this->jsonRequest($kernel, 'POST', 'https://merchant.ucp.test/ucp/mcp', 422, [
+                    'jsonrpc' => '2.0',
+                    'id' => $tool,
+                    'method' => 'tools/call',
+                    'params' => ['name' => $tool, 'arguments' => [
+                        'meta' => ['ucp-agent' => ['profile' => self::AGENT_PROFILE_URI]],
+                        'cart' => ['line_items' => []],
+                    ] + $arguments],
+                ]);
+                self::assertSame($tool, WireJson::at($mcp, 'id'));
+                self::assertSame(-32602, WireJson::at($mcp, 'error', 'code'), $tool);
+                self::assertSame($refusal, WireJson::at($mcp, 'error', 'data'), $tool);
+            }
+
+            $a2a = $this->jsonRequest($kernel, 'POST', 'https://merchant.ucp.test/ucp/a2a', 422, [
+                'jsonrpc' => '2.0',
+                'id' => 'a2a-1',
+                'method' => 'message/send',
+                'params' => ['message' => [
+                    'role' => 'user',
+                    'kind' => 'message',
+                    'messageId' => 'm-empty-cart',
+                    'contextId' => 'c-empty-cart',
+                    'parts' => [['kind' => 'data', 'data' => ['a2a.ucp.action' => 'create_cart', 'a2a.ucp.payload' => ['line_items' => []]]]],
+                ]],
+            ]);
+            self::assertSame('a2a-1', WireJson::at($a2a, 'id'));
+            self::assertSame(-32602, WireJson::at($a2a, 'error', 'code'));
+            self::assertSame($refusal, WireJson::at($a2a, 'error', 'data'));
+        } finally {
+            $kernel->shutdown();
+        }
+    }
+
     private function bootMcpMerchant(string $signaturePolicy): MerchantKernel
     {
         putenv('UCP_MERCHANT_STATE_DIR=' . $this->tmpDir . '/state');

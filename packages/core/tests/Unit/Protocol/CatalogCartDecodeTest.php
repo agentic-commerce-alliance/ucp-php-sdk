@@ -265,6 +265,8 @@ final class CatalogCartDecodeTest extends TestCase
     public static function invalidRequests(): iterable
     {
         yield 'line items missing' => ['create_cart', [], '/line_items'];
+        yield 'line items empty on create' => ['create_cart', ['line_items' => []], '/line_items'];
+        yield 'line items empty on update' => ['update_cart', ['line_items' => []], '/line_items'];
         yield 'line items not a list' => ['create_cart', ['line_items' => ['a' => 1]], '/line_items'];
         yield 'line item not an object' => ['create_cart', ['line_items' => ['x']], '/line_items/0'];
         yield 'item missing' => ['create_cart', ['line_items' => [['quantity' => 1]]], '/line_items/0/item'];
