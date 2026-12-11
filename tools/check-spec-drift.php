@@ -541,15 +541,31 @@ function upcomingChanges(string $root): string
         return sprintf("## What the next UCP release will bring\n\nComparing `v%s` with upstream `%s` failed, so what is coming is unknown rather than nothing. Re-run the `spec-drift` workflow.\n", $newest, $branch);
     }
 
-    $files = sourceFileChanges($comparison);
+    // The tag sits on `release/<version>`, which diverged from `main` and took backports. A
+    // GitHub comparison counts from the common ancestor, so it would list every backport as
+    // upcoming although it already shipped: the media variants (#690, backported as #941) did.
+    // The files are therefore compared by content against our pinned copy, and commits whose
+    // pull request was backported into the tag are left out.
+    $files = mainDifferences($root . '/packages/core/resources/schema/pinned/' . $newest, $branch);
+    if ($files === null) {
+        return sprintf("## What the next UCP release will bring\n\nCloning upstream `%s` failed, so what is coming is unknown rather than nothing. Re-run the `spec-drift` workflow.\n", $branch);
+    }
     if ($files === []) {
         return '';
     }
 
+    $backported = backportedPullRequests($branch, 'v' . $newest);
+    $notBackported = static fn (string $title): bool => ! in_array(pullRequestNumber($title), $backported, true);
+    $skipped = count(array_filter(
+        is_array($comparison['commits'] ?? null) ? $comparison['commits'] : [],
+        static fn (mixed $commit): bool => is_array($commit) && is_string($commit['commit']['message'] ?? null)
+            && ! $notBackported((string) strtok($commit['commit']['message'], "\n")),
+    ));
+
     $groups = [
-        'Breaking changes' => static fn (string $title): bool => commitKind($title) === 'breaking',
-        'New features' => static fn (string $title): bool => commitKind($title) === 'feat',
-        'Fixes' => static fn (string $title): bool => commitKind($title) === 'fix',
+        'Breaking changes' => static fn (string $title): bool => $notBackported($title) && commitKind($title) === 'breaking',
+        'New features' => static fn (string $title): bool => $notBackported($title) && commitKind($title) === 'feat',
+        'Fixes' => static fn (string $title): bool => $notBackported($title) && commitKind($title) === 'fix',
     ];
 
     $out = "## What the next UCP release will bring\n\n";
@@ -560,9 +576,11 @@ function upcomingChanges(string $root): string
 
     $milestone = nextMilestone();
     $out .= sprintf(
-        "**Status:** %d commit(s) merged upstream, %d schema file(s) changed.%s\n\n",
+        "**Status:** %d commit(s) merged upstream, %d schema file(s) differ from our copy of `%s`.%s%s\n\n",
         $comparison['ahead_by'],
         count($files),
+        $newest,
+        $skipped > 0 ? sprintf(' %d of the commits are left out below because they were backported into `%s` and are already released.', $skipped, $newest) : '',
         $milestone !== null ? ' ' . $milestone : '',
     );
 
@@ -617,6 +635,58 @@ function nextMilestone(): ?string
     }
 
     return null;
+}
+
+/**
+ * How upstream `$branch` differs from our pinned copy, by content, or null when it cannot be
+ * cloned.
+ *
+ * @return list<string>|null
+ */
+function mainDifferences(string $pinned, string $branch): ?array
+{
+    $checkout = sys_get_temp_dir() . '/ucp-spec-drift-' . preg_replace('/[^A-Za-z0-9.-]/', '-', $branch);
+    run(sprintf('rm -rf %s', escapeshellarg($checkout)));
+
+    if (! run(sprintf('git clone --quiet --depth 1 --branch %s https://github.com/%s.git %s', escapeshellarg($branch), REPO_UCP, escapeshellarg($checkout)))) {
+        return null;
+    }
+
+    $differences = is_dir($checkout . '/source') ? pinnedDifferences($pinned, $checkout . '/source') : ['`source/`: gone upstream'];
+    run(sprintf('rm -rf %s', escapeshellarg($checkout)));
+
+    return $differences;
+}
+
+/**
+ * Pull request numbers the release tag carries as backports. Upstream names a cherry-pick after
+ * the original with the backport's number appended (`... (#690) (#941)`), and a whole-PR
+ * backport `backport #823 to release/...`. A partial one (`backport ... from #780`) is not
+ * counted, because the rest of that pull request is still unreleased.
+ *
+ * @return list<int>
+ */
+function backportedPullRequests(string $branch, string $tag): array
+{
+    $comparison = githubApi(sprintf('https://api.github.com/repos/%s/compare/%s...%s', REPO_UCP, rawurlencode($branch), rawurlencode($tag)));
+    $numbers = [];
+
+    foreach (is_array($comparison) && is_array($comparison['commits'] ?? null) ? $comparison['commits'] : [] as $commit) {
+        $title = is_array($commit) && is_string($commit['commit']['message'] ?? null) ? (string) strtok($commit['commit']['message'], "\n") : '';
+        if (preg_match('/\(#(\d+)\)\s*\(#\d+\)\s*$/', $title, $matches) === 1 || preg_match('/backport #(\d+)\b/i', $title, $matches) === 1) {
+            $numbers[] = (int) $matches[1];
+        }
+    }
+
+    return $numbers;
+}
+
+/**
+ * The pull request a `main` commit title names, `... (#1234)`, or null.
+ */
+function pullRequestNumber(string $title): ?int
+{
+    return preg_match('/\(#(\d+)\)/', $title, $matches) === 1 ? (int) $matches[1] : null;
 }
 
 /**
