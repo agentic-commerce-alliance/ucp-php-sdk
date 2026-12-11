@@ -11,6 +11,7 @@ This folder holds small helper shell scripts.
 - `validate-golden-fixtures.sh` validates the golden fixtures with that binary
 - `run-conformance-agent.sh` grades a business with the conformance agent, the one external oracle
 - `bc-check.sh` and `comment-bc-since-release.sh` run and report the backward-compatibility check
+- `sync-tracking-issue.sh` keeps the `spec-drift` workflow's tracking issues in step with its reports
 - `require-check.sh` finds dependencies a published package uses but does not declare
 - `run-infection.sh` is the single funnel every mutation entry point execs into
 - `run-mutation-changed.sh` layers git-diff filtering onto `run-infection.sh`
