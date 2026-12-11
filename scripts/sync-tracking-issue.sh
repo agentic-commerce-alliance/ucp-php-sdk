@@ -2,7 +2,7 @@
 # Keeps one open issue per title in step with a Markdown report, for the spec-drift workflow.
 #
 #   - report non-empty, no open issue:  open one
-#   - report differs from the issue:    replace the body AND comment with the new report
+#   - report differs from the issue:    replace the body AND comment with what changed
 #   - report unchanged:                 do nothing
 #   - report empty or missing:          close the open issue, if any
 #
@@ -61,13 +61,38 @@ if [ "${current}" = "$(cat "${report}")" ]; then
   exit 0
 fi
 
+# The comment says what changed, not the whole report again: two near-identical copies of a long
+# report are hard to tell apart, and the description already holds the full text. Items are the
+# summary lines (`1. ...`) and bullet entries (`- **...`), without numbering, so a renumbered list
+# is not a change.
+items() {
+  sed -n -e 's/^[0-9][0-9]*\. //p' -e 's/^- \(\*\*.*\)$/\1/p' | sort -u
+}
+old_items="$(mktemp)"
+new_items="$(mktemp)"
+trap 'rm -f "${comment_file}" "${old_items}" "${new_items}"' EXIT
+printf '%s\n' "${current}" | items > "${old_items}"
+items < "${report}" > "${new_items}"
+added="$(comm -13 "${old_items}" "${new_items}")"
+removed="$(comm -23 "${old_items}" "${new_items}")"
+
 gh issue edit "${existing}" --body-file "${report}"
 {
   if [ -n "${mention}" ]; then
     printf '%s ' "${mention}"
   fi
-  printf '**Upstream changed again since the last report.** The updated report follows; the issue description above shows the same.\n\n---\n\n'
-  cat "${report}"
+  printf '**The report changed.** The description above has the full, current report.\n'
+  if [ -n "${added}" ]; then
+    printf '\n**New:**\n\n'
+    printf '%s\n' "${added}" | sed 's/^/- /'
+  fi
+  if [ -n "${removed}" ]; then
+    printf '\n**No longer reported:**\n\n'
+    printf '%s\n' "${removed}" | sed 's/^/- /'
+  fi
+  if [ -z "${added}" ] && [ -z "${removed}" ]; then
+    printf '\nThe items are the same; only their details changed (for example counts, dates or links).\n'
+  fi
 } > "${comment_file}"
 gh issue comment "${existing}" --body-file "${comment_file}"
 summary "Updated issue #${existing} (${title}) and commented."
