@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Domain\Checkout;
 
+use Ucp\Sdk\Domain\Common\Attribution;
 use Ucp\Sdk\Domain\Common\Buyer;
+use Ucp\Sdk\Domain\Common\Signals;
 
 /**
  * `complete_checkout`. `payment` is required; `ap2` carries the checkout mandate when AP2 was
@@ -13,8 +15,6 @@ use Ucp\Sdk\Domain\Common\Buyer;
 final class CheckoutCompleteCommand
 {
     /**
-     * @param array<string, mixed>|null $signals
-     * @param array<string, mixed>|null $attribution
      * @param array<string, mixed>      $extensions
      */
     public function __construct(
@@ -22,8 +22,8 @@ final class CheckoutCompleteCommand
         public readonly Payment $payment,
         public readonly ?Ap2Data $ap2 = null,
         public readonly ?Buyer $buyer = null,
-        public readonly ?array $signals = null,
-        public readonly ?array $attribution = null,
+        public readonly ?Signals $signals = null,
+        public readonly ?Attribution $attribution = null,
         public readonly array $extensions = [],
     ) {
     }

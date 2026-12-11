@@ -107,7 +107,7 @@ class Ucp\Sdk\Domain\Capability\Location
 class Ucp\Sdk\Domain\Capability\LocationDistance
   - __construct(Ucp\Sdk\Domain\Capability\GeoPoint $center, float $maxMeters)
 class Ucp\Sdk\Domain\Capability\LocationLookupRequest
-  - __construct(array $ids, array $context = [], array $signals = [], ?Ucp\Sdk\Domain\Capability\LocationDistance $distance = null, ?array $serves = null, array $filters = [])
+  - __construct(array $ids, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Capability\LocationDistance $distance = null, ?array $serves = null, array $filters = [])
 class Ucp\Sdk\Domain\Capability\LocationLookupResult
   - __construct(array $matches, array $messages = [])
 class Ucp\Sdk\Domain\Capability\LocationMatch
@@ -115,7 +115,7 @@ class Ucp\Sdk\Domain\Capability\LocationMatch
 class Ucp\Sdk\Domain\Capability\LocationPage
   - __construct(bool $hasNextPage, ?string $cursor = null, ?int $totalCount = null)
 class Ucp\Sdk\Domain\Capability\LocationSearchRequest
-  - __construct(?string $query = null, array $context = [], array $signals = [], ?Ucp\Sdk\Domain\Capability\LocationDistance $distance = null, ?array $serves = null, array $filters = [], ?string $cursor = null, ?int $limit = null)
+  - __construct(?string $query = null, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Capability\LocationDistance $distance = null, ?array $serves = null, array $filters = [], ?string $cursor = null, ?int $limit = null)
 class Ucp\Sdk\Domain\Capability\LocationSearchResult
   - __construct(array $locations, ?Ucp\Sdk\Domain\Capability\LocationPage $pagination = null, array $messages = [])
 class Ucp\Sdk\Domain\Capability\LoyaltyEnrichmentRequest
@@ -231,18 +231,18 @@ class Ucp\Sdk\Domain\Catalog\Seller
 class Ucp\Sdk\Domain\Checkout\Ap2Data
   - __construct(?string $merchantAuthorization = null, ?string $checkoutMandate = null)
 class Ucp\Sdk\Domain\Checkout\Checkout
-  - __construct(string $id, Ucp\Sdk\Domain\Checkout\CheckoutStatus $status, string $currency, array $lineItems, array $totals, array $links, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Common\Actions $actions = null, array $messages = [], array $policies = [], ?string $expiresAt = null, ?string $continueUrl = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, ?array $order = null, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, array $extensions = [], ?Ucp\Sdk\Domain\Cart\Discounts $discounts = null, ?Ucp\Sdk\Domain\Common\EmbeddedSession $embedded = null)
+  - __construct(string $id, Ucp\Sdk\Domain\Checkout\CheckoutStatus $status, string $currency, array $lineItems, array $totals, array $links, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Common\Attribution $attribution = null, ?Ucp\Sdk\Domain\Common\Actions $actions = null, array $messages = [], array $policies = [], ?string $expiresAt = null, ?string $continueUrl = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, ?array $order = null, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, array $extensions = [], ?Ucp\Sdk\Domain\Cart\Discounts $discounts = null, ?Ucp\Sdk\Domain\Common\EmbeddedSession $embedded = null)
 class Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand
-  - __construct(string $id, Ucp\Sdk\Domain\Checkout\Payment $payment, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $signals = null, ?array $attribution = null, array $extensions = [])
+  - __construct(string $id, Ucp\Sdk\Domain\Checkout\Payment $payment, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Common\Attribution $attribution = null, array $extensions = [])
   - withId(string $id): self
 class Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand
-  - __construct(array $lineItems = [], ?string $cartId = null, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, array $extensions = [], ?array $discountCodes = null)
+  - __construct(array $lineItems = [], ?string $cartId = null, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Common\Attribution $attribution = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, array $extensions = [], ?array $discountCodes = null)
 enum Ucp\Sdk\Domain\Checkout\CheckoutStatus
   - static cases(): array
   - static from(string|int $value): static
   - static tryFrom(string|int $value): ?static
 class Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand
-  - __construct(string $id, array $lineItems, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?array $context = null, ?array $signals = null, ?array $attribution = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, array $extensions = [], ?array $discountCodes = null)
+  - __construct(string $id, array $lineItems, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Common\Attribution $attribution = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, array $extensions = [], ?array $discountCodes = null)
   - withId(string $id): self
 class Ucp\Sdk\Domain\Checkout\DetokenizeCommand
   - __construct(string $token, Ucp\Sdk\Domain\Checkout\TokenBinding $binding, ?string $accessToken = null)

@@ -9,8 +9,9 @@ use Ucp\Sdk\Domain\Common\Actions;
 use Ucp\Sdk\Protocol\Version\Shared\AbstractCommonCodec;
 
 /**
- * Encodes a `Checkout` as the response body without its `ucp` envelope. Line items, totals, links
- * and messages are the common types and go through the version's common codec, as they do on a cart.
+ * Encodes a `Checkout` as the response body without its `ucp` envelope. Line items, totals, links,
+ * messages, context, signals and attribution are the common types and go through the version's
+ * common codec, as they do on a cart.
  */
 final class CheckoutResponseWriter
 {
@@ -40,9 +41,9 @@ final class CheckoutResponseWriter
 
         $optional = [
             'buyer' => $checkout->buyer === null ? null : $this->buyers->write($checkout->buyer),
-            'context' => $checkout->context,
-            'signals' => $checkout->signals,
-            'attribution' => $checkout->attribution,
+            'context' => $checkout->context === null ? null : $this->common->encodeContext($checkout->context),
+            'signals' => $checkout->signals === null ? null : $this->common->encodeSignals($checkout->signals),
+            'attribution' => $checkout->attribution === null ? null : $this->common->encodeAttribution($checkout->attribution),
             'actions' => $this->actions($checkout->actions),
             'messages' => $checkout->messages === [] ? null : array_map($this->common->encodeMessage(...), $checkout->messages),
             'policies' => $this->style->actions && $checkout->policies !== [] ? $checkout->policies : null,

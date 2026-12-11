@@ -26,7 +26,7 @@ abstract class AbstractCheckoutCodec implements WireDecoderInterface, WireEncode
 
     public function __construct(CheckoutWireStyle $style, AbstractCommonCodec $common)
     {
-        $this->reader = new CheckoutRequestReader($style);
+        $this->reader = new CheckoutRequestReader($style, $common);
         $this->writer = new CheckoutResponseWriter($style, $common);
     }
 

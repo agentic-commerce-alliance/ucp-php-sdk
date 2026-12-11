@@ -8,14 +8,21 @@ use Ucp\Sdk\Domain\Checkout\Ap2Data;
 use Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand;
 use Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand;
 use Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand;
+use Ucp\Sdk\Domain\Checkout\Payment;
+use Ucp\Sdk\Domain\Common\Attribution;
+use Ucp\Sdk\Domain\Common\Buyer;
+use Ucp\Sdk\Domain\Common\Context;
 use Ucp\Sdk\Domain\Common\Item;
 use Ucp\Sdk\Domain\Common\LineItem;
+use Ucp\Sdk\Domain\Common\Signals;
+use Ucp\Sdk\Protocol\Version\Shared\AbstractCommonCodec;
 use Ucp\Sdk\Protocol\Version\Shared\WireInput;
 
 /**
- * Decodes the three checkout request bodies into commands. `discounts.codes` becomes the commands'
- * `discountCodes`; members this reader does not model (`fulfillment`, ...) go to `extensions`
- * untouched.
+ * Decodes the three checkout request bodies into commands. `context`, `signals` and `attribution`
+ * go through the version's common codec, as they do on a cart. `discounts.codes` becomes the
+ * commands' `discountCodes`; members this reader does not model (`fulfillment`, ...) go to
+ * `extensions` untouched.
  */
 final class CheckoutRequestReader
 {
@@ -25,7 +32,7 @@ final class CheckoutRequestReader
 
     private readonly CheckoutPaymentReader $payments;
 
-    public function __construct(CheckoutWireStyle $style)
+    public function __construct(CheckoutWireStyle $style, private readonly AbstractCommonCodec $common)
     {
         $this->buyers = new CheckoutBuyerReader($style);
         $this->payments = new CheckoutPaymentReader($style);
@@ -94,15 +101,15 @@ final class CheckoutRequestReader
     /**
      * @param array<string, mixed> $body
      *
-     * @return array{?\Ucp\Sdk\Domain\Common\Buyer, ?array<string, mixed>, ?array<string, mixed>, ?array<string, mixed>, ?\Ucp\Sdk\Domain\Checkout\Payment, array<string, mixed>}
+     * @return array{?Buyer, ?Context, ?Signals, ?Attribution, ?Payment, array<string, mixed>}
      */
     private function envelopeFields(array $body): array
     {
         return [
             $this->buyers->read($body, ''),
-            WireInput::optionalObject($body, 'context', ''),
-            WireInput::optionalObject($body, 'signals', ''),
-            WireInput::optionalObject($body, 'attribution', ''),
+            $this->context($body),
+            $this->signals($body),
+            $this->attribution($body),
             $this->payments->read($body, false),
             $this->extensions($body, ['cart_id', 'ap2']),
         ];
@@ -125,10 +132,40 @@ final class CheckoutRequestReader
             $payment,
             $this->ap2($body),
             null,
-            WireInput::optionalObject($body, 'signals', ''),
-            WireInput::optionalObject($body, 'attribution', ''),
+            $this->signals($body),
+            $this->attribution($body),
             $this->extensions($body, ['cart_id', 'ap2']),
         );
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    private function context(array $body): ?Context
+    {
+        $context = WireInput::optionalObject($body, 'context', '');
+
+        return $context === null ? null : $this->common->decodeContext($context, '/context');
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    private function signals(array $body): ?Signals
+    {
+        $signals = WireInput::optionalObject($body, 'signals', '');
+
+        return $signals === null ? null : $this->common->decodeSignals($signals);
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    private function attribution(array $body): ?Attribution
+    {
+        $attribution = WireInput::optionalObject($body, 'attribution', '');
+
+        return $attribution === null ? null : $this->common->decodeAttribution($attribution, '/attribution');
     }
 
     /**

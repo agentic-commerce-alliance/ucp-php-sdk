@@ -6,11 +6,14 @@ namespace Ucp\Sdk\Domain\Checkout;
 
 use Ucp\Sdk\Domain\Cart\Discounts;
 use Ucp\Sdk\Domain\Common\Actions;
+use Ucp\Sdk\Domain\Common\Attribution;
 use Ucp\Sdk\Domain\Common\Buyer;
+use Ucp\Sdk\Domain\Common\Context;
 use Ucp\Sdk\Domain\Common\EmbeddedSession;
 use Ucp\Sdk\Domain\Common\LineItem;
 use Ucp\Sdk\Domain\Common\Link;
 use Ucp\Sdk\Domain\Common\Message;
+use Ucp\Sdk\Domain\Common\Signals;
 use Ucp\Sdk\Domain\Common\Total;
 
 /**
@@ -29,9 +32,6 @@ final class Checkout
      * @param list<Link>                $links
      * @param list<Message>     $messages
      * @param list<array<string, mixed>> $policies
-     * @param array<string, mixed>|null $context
-     * @param array<string, mixed>|null $signals
-     * @param array<string, mixed>|null $attribution
      * @param array<string, mixed>|null $order      `order_confirmation` once an order exists
      * @param array<string, mixed>      $extensions other capabilities' members, by wire name
      * @param Discounts|null            $discounts  `discounts` (codes and applied discounts), when the
@@ -48,9 +48,9 @@ final class Checkout
         public readonly array $totals,
         public readonly array $links,
         public readonly ?Buyer $buyer = null,
-        public readonly ?array $context = null,
-        public readonly ?array $signals = null,
-        public readonly ?array $attribution = null,
+        public readonly ?Context $context = null,
+        public readonly ?Signals $signals = null,
+        public readonly ?Attribution $attribution = null,
         public readonly ?Actions $actions = null,
         public readonly array $messages = [],
         public readonly array $policies = [],
