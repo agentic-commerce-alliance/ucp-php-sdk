@@ -43,6 +43,8 @@ jobs:
         env:
           # Raises the API rate limit from 60/hour to 5000; the check works without it.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # shopware/ucp-conformance-agent is private; the workflow token cannot read it.
+          UCP_AGENT_TOKEN: ${{ secrets.UCP_AGENT_TOKEN }}
         run: |
           set +e
           php tools/check-spec-drift.php --preview=upcoming-report.md > drift-report.md

@@ -866,8 +866,14 @@ function githubApi(string $url): ?array
     $headers = ['User-Agent: ucp-php-sdk-spec-drift', 'Accept: application/vnd.github+json'];
 
     // Authenticated when a token is present, which in CI raises the rate limit from 60 requests
-    // an hour to 5000. Unauthenticated still works, so this runs locally without setup.
+    // an hour to 5000. Unauthenticated still works, so this runs locally without setup. The
+    // conformance agent's repository is private, and the workflow's own token cannot read it:
+    // calls to it use UCP_AGENT_TOKEN, the secret the conformance job clones it with.
     $token = getenv('GITHUB_TOKEN');
+    $agentToken = getenv('UCP_AGENT_TOKEN');
+    if (str_contains($url, '/repos/' . REPO_AGENT . '/') && is_string($agentToken) && $agentToken !== '') {
+        $token = $agentToken;
+    }
     if (is_string($token) && $token !== '') {
         $headers[] = 'Authorization: Bearer ' . $token;
     }
