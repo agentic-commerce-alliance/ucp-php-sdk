@@ -28,20 +28,36 @@ declare(strict_types=1);
  * tagged. That is never drift and never changes the exit code: `main` is ahead nearly always.
  *
  * Three upstreams are tracked: the specification itself, and the two tools this repository pins
- * to judge itself against it -- the schema validator and the conformance agent. A tool that moved on is drift as much as a protocol release is, because a pinned oracle
- * that upstream has since corrected keeps grading us by the old answer.
+ * to judge itself against it -- the schema validator and the conformance agent. A tool that moved
+ * on is drift as much as a protocol release is, because a pinned oracle that upstream has since
+ * corrected keeps grading us by the old answer.
+ *
+ * The report is written for whoever opens the issue, not for whoever wrote this script: every
+ * item says what happened, why it matters and what to do, and links to the release notes or
+ * commits behind it. Upstream pull requests are not linked, only commits: this repository is
+ * public, and a link to a pull request would add a timeline entry to it on every report change.
  */
 const REPO_UCP = 'Universal-Commerce-Protocol/ucp';
 const REPO_SCHEMA = 'Universal-Commerce-Protocol/ucp-schema';
 const REPO_AGENT = 'shopware/ucp-conformance-agent';
 
 /**
- * Pin file => [repository, what it is, where to read before bumping]. A pin is either a commit
- * SHA (as with the conformance agent) or a release tag.
+ * Pin file => [repository, name, why it matters, what to do]. A pin is either a commit SHA (as
+ * with the conformance agent) or a release tag.
  */
 const PINS = [
-    '.ucp-schema-version' => [REPO_SCHEMA, 'The `ucp-schema` CLI', 'Bump it once `scripts/validate-golden-fixtures.sh` passes against the new release.'],
-    '.conformance-agent-version' => [REPO_AGENT, 'The conformance agent', 'See *External Validation* in `AGENTS.md` before bumping.'],
+    '.ucp-schema-version' => [
+        REPO_SCHEMA,
+        'the `ucp-schema` tool',
+        'It compiles the UCP schemas that the SDK validates every request and response against. A newer release can fix validation bugs or understand spec features the pinned one does not.',
+        'Bump `.ucp-schema-version`, recompile with `scripts/compile-ucp-schemas.sh`, and merge once `scripts/validate-golden-fixtures.sh` passes.',
+    ],
+    '.conformance-agent-version' => [
+        REPO_AGENT,
+        'the conformance agent',
+        'It is the external test that grades this SDK against the published spec in CI. A fix there can change our grade, or catch a defect the pinned version lets through.',
+        'Read *External Validation* in `AGENTS.md` and `docs/conformance.md`, bump `.conformance-agent-version`, and re-run the agent before merging.',
+    ],
 ];
 
 /**
@@ -58,6 +74,7 @@ foreach (array_slice($argv, 1) as $argument) {
     }
 }
 
+/** @var list<array{title: string, body: string}> $findings */
 $findings = [];
 // Facts worth printing that are not drift, such as an upstream nothing pins yet. They never
 // change the exit code: a check that is red for a missing pin file is red for a decision, not
@@ -65,8 +82,8 @@ $findings = [];
 $notes = [];
 
 $findings = array_merge($findings, checkProtocolReleases($root));
-foreach (PINS as $pinFile => [$repository, $label, $hint]) {
-    $findings = array_merge($findings, checkPin($root, $pinFile, $repository, $label, $hint, $notes));
+foreach (PINS as $pinFile => [$repository, $name, $why, $todo]) {
+    $findings = array_merge($findings, checkPin($root, $pinFile, $repository, $name, $why, $todo, $notes));
 }
 $findings = array_merge($findings, checkPinnedTreesMatchTheirTags($root));
 $findings = array_merge($findings, checkReleaseBranches($root, $notes));
@@ -83,39 +100,90 @@ if ($findings === []) {
 
 // Written to stdout as Markdown so the workflow can put it straight into an issue body. The
 // exit code is what makes it visible; the text is what makes it actionable.
-echo "## Spec drift detected\n\n";
-foreach ($findings as $finding) {
-    echo '- ' . $finding . "\n";
+echo "## Upstream UCP changed and this SDK has not caught up yet\n\n";
+echo sprintf(
+    "**What is this issue?** Every Monday the `spec-drift` workflow compares what this SDK is built against with what upstream has published: the [UCP specification](https://github.com/%s), the [`ucp-schema` tool](https://github.com/%s) and the [conformance agent](https://github.com/%s). *Spec drift* means upstream has moved on and we have not followed yet. Each item says what changed, why it matters and what to do. The workflow comments here whenever the list changes and closes the issue once nothing differs.\n\n",
+    REPO_UCP,
+    REPO_SCHEMA,
+    REPO_AGENT,
+);
+echo "**In short:**\n\n";
+foreach ($findings as $index => $finding) {
+    echo sprintf("%d. %s\n", $index + 1, $finding['title']);
+}
+foreach ($findings as $index => $finding) {
+    echo sprintf("\n### %d. %s\n\n%s\n", $index + 1, $finding['title'], rtrim($finding['body']));
 }
 printNotes($notes);
-echo "\nRaised by `tools/check-spec-drift.php`. Close this once the pins are updated or the\n";
-echo "difference is deliberate and recorded.\n";
+echo "\n---\n\nGenerated by `tools/check-spec-drift.php` (`composer spec-drift` runs it locally). How each check works: *Noticing That Upstream Moved* in `docs/release-process.md`.\n";
 
 exit(1);
 
 /**
- * @return list<string>
+ * One report item. Every item answers the same three questions, so a reader never has to know
+ * the script to know what to do.
+ *
+ * @param list<string> $links Markdown links
+ *
+ * @return array{title: string, body: string}
+ */
+function finding(string $title, string $what, string $why, string $todo, array $links = [], string $details = ''): array
+{
+    $body = sprintf("**What happened:** %s\n\n**Why it matters:** %s\n\n**What to do:** %s\n", $what, $why, $todo);
+    if ($links !== []) {
+        $body .= "\n**Links:** " . implode(' · ', $links) . "\n";
+    }
+    if ($details !== '') {
+        $body .= "\n" . $details . "\n";
+    }
+
+    return ['title' => $title, 'body' => $body];
+}
+
+/**
+ * For a lookup that failed: say so, because silence would read as "no drift".
+ *
+ * @return array{title: string, body: string}
+ */
+function unknown(string $title, string $what): array
+{
+    return finding(
+        $title,
+        $what,
+        'This part of the check could not run, so drift there is unknown rather than absent.',
+        'Re-run the workflow. If it keeps failing, check the GitHub API rate limit and whether the repository or branch was renamed.',
+    );
+}
+
+/**
+ * @return list<array{title: string, body: string}>
  */
 function checkProtocolReleases(string $root): array
 {
     $known = knownProtocolVersions($root);
-    $releases = githubTags(REPO_UCP);
+    $releases = githubReleases(REPO_UCP);
     // Plain tags as well as releases: a backport can be tagged without a release page, and a
     // revision nobody wrote release notes for is still a revision.
     $tags = githubPlainTags(REPO_UCP);
 
     if ($releases === null || $tags === null) {
-        return ['Could not read releases and tags for `' . REPO_UCP . '`; drift is unknown rather than absent.'];
+        return [unknown('Could not read UCP releases', sprintf('Reading the releases and tags of `%s` failed.', REPO_UCP))];
     }
 
     // Only versions *newer* than the newest we know are drift. A superseded release we never
     // pinned is not something anyone needs to act on, and reporting it would make this check
     // permanently red -- which is the state in which a check stops being read.
     $newest = max($known);
-    $ahead = [];
-    $revisions = [];
+    $releasesByTag = [];
+    foreach ($releases as $release) {
+        $releasesByTag[$release['tag']] = $release;
+    }
 
-    foreach (array_unique(array_merge($releases, $tags)) as $tag) {
+    $findings = [];
+    $candidates = array_unique(array_merge(array_keys($releasesByTag), $tags));
+    sort($candidates);
+
+    foreach ($candidates as $tag) {
         // Release tags are `vYYYY-MM-DD`; anything else is not a protocol version. The format
         // sorts correctly as a string, which is why no date parsing is needed here. A suffix
         // (`v2026-08-25.1`, `v2026-08-25-patch1`) is a revision of that version: none exists
@@ -126,32 +194,250 @@ function checkProtocolReleases(string $root): array
 
         $version = $matches[1];
         $isRevision = ($matches[2] ?? '') !== '';
+        $release = $releasesByTag[$tag] ?? null;
+        $links = [];
+        if ($release !== null) {
+            $links[] = sprintf('[Release notes](%s)', $release['url']);
+        }
 
         if ($version > $newest) {
-            $ahead[] = $tag;
+            $links[] = sprintf('[Everything that changed since %s](https://github.com/%s/compare/v%s...%s)', $newest, REPO_UCP, $newest, $tag);
+            $findings[] = finding(
+                sprintf('New UCP version **%s** released', $version),
+                sprintf(
+                    'Upstream released UCP `%s`%s. This SDK serves up to `%s`.%s',
+                    $version,
+                    $release !== null && $release['date'] !== '' ? ' on ' . $release['date'] : '',
+                    $newest,
+                    $release !== null ? releaseSummary($release['body']) : '',
+                ),
+                'Agents and platforms will start to speak the new version. Until the SDK has a protocol pack for it, businesses using the SDK can only offer the older versions, and new capabilities in it are unavailable to them.',
+                sprintf(
+                    'Plan the upgrade: read the release notes, mirror the schemas with `scripts/sync-ucp-schemas.sh %s`, and add a protocol pack. The last upgrade is written up in `docs/archive/ucp-2026-08-25-upgrade.md`; `docs/ucp-version-support-policy.md` says how versions are served side by side.',
+                    $version,
+                ),
+                $links,
+            );
         } elseif ($isRevision && in_array($version, $known, true)) {
-            $revisions[] = $tag;
+            $links[] = sprintf('[What changed against %s](https://github.com/%s/compare/v%s...%s)', $version, REPO_UCP, $version, $tag);
+            $findings[] = finding(
+                sprintf('UCP **%s** was revised as `%s`', $version, $tag),
+                sprintf('Upstream tagged `%s`, a revision of version `%s`, which this SDK serves. Our copy of that version still matches the original `v%s` tag.', $tag, $version, $version),
+                'Our copy of the schemas for this version is now out of date: the revision can add fields, fix schema bugs or change what is required.',
+                'Review the changes. To adopt them, decide how a revision is pinned first: `scripts/sync-ucp-schemas.sh` takes plain version tags only today.',
+                $links,
+            );
         }
     }
 
-    $findings = [];
+    return $findings;
+}
 
-    if ($ahead !== []) {
-        sort($ahead);
-        $findings[] = sprintf(
-            'UCP **%s** %s published upstream; this SDK serves %s. Adopting one is a decision, not a bump: see `docs/archive/ucp-2026-08-25-upgrade.md` for what the last one involved.',
-            implode('**, **', $ahead),
-            count($ahead) === 1 ? 'is' : 'are',
-            $newest,
-        );
+/**
+ * The first paragraph of upstream's release notes, quoted, so the report says what a release is
+ * about without anyone opening it.
+ */
+function releaseSummary(string $body): string
+{
+    $paragraph = trim((string) preg_split('/\R\s*\R/', trim($body), 2)[0]);
+    if ($paragraph === '' || str_starts_with($paragraph, '#')) {
+        return '';
     }
 
-    if ($revisions !== []) {
-        sort($revisions);
-        $findings[] = sprintf(
-            'Upstream tagged %s, a revision of a version this SDK serves. Compare it with the pinned tree and decide whether to re-sync: `scripts/sync-ucp-schemas.sh` takes the plain version tag only, so adopting a revision needs a deliberate decision first.',
-            '`' . implode('`, `', $revisions) . '`',
-        );
+    return "\n\n> " . str_replace("\n", "\n> ", $paragraph);
+}
+
+/**
+ * @param list<string> $notes
+ *
+ * @return list<array{title: string, body: string}>
+ */
+function checkPin(string $root, string $pinFile, string $repository, string $name, string $why, string $todo, array &$notes): array
+{
+    if (! is_file($root . '/' . $pinFile)) {
+        // Said out loud rather than skipped: silence here would read as "no drift" for an
+        // upstream that is simply not being watched.
+        $notes[] = sprintf('`%s` is not watched: there is no `%s` pin file yet.', $repository, $pinFile);
+
+        return [];
+    }
+
+    $pinned = trim((string) file_get_contents($root . '/' . $pinFile));
+
+    if (preg_match('/^[0-9a-f]{40}$/', $pinned) === 1) {
+        return checkCommitPin($pinned, $pinFile, $repository, $name, $why, $todo);
+    }
+
+    return checkReleasePin($pinned, $pinFile, $repository, $name, $why, $todo);
+}
+
+/**
+ * @return list<array{title: string, body: string}>
+ */
+function checkCommitPin(string $pinned, string $pinFile, string $repository, string $name, string $why, string $todo): array
+{
+    $head = githubDefaultBranchSha($repository);
+
+    if ($head === null) {
+        return [unknown(sprintf('Could not read %s', $name), sprintf('Reading the head commit of `%s` failed.', $repository))];
+    }
+
+    if ($head === $pinned) {
+        return [];
+    }
+
+    // Not a failure in itself -- these move constantly and pinning is deliberate. It is
+    // reported so the gap is a decision someone made rather than one that made itself.
+    $comparison = githubApi(sprintf('https://api.github.com/repos/%s/compare/%s...%s', $repository, $pinned, $head));
+    $count = is_array($comparison) && is_int($comparison['ahead_by'] ?? null) ? $comparison['ahead_by'] : null;
+    $changes = is_array($comparison) ? changeList($comparison, static fn (string $title): bool => true) : '';
+
+    return [finding(
+        sprintf('Newer version of %s available', $name),
+        sprintf(
+            'We pin commit `%s` in `%s`; upstream is at `%s`%s.',
+            substr($pinned, 0, 12),
+            $pinFile,
+            substr($head, 0, 12),
+            $count !== null ? sprintf(', %d commit(s) ahead', $count) : '',
+        ),
+        $why,
+        $todo,
+        [sprintf('[Changes since our pin](https://github.com/%s/compare/%s...%s)', $repository, substr($pinned, 0, 12), substr($head, 0, 12))],
+        $changes === '' ? '' : details('Commits since our pin', $changes),
+    )];
+}
+
+/**
+ * Two questions, as for the protocol: is there a newer release, and does the pinned one still
+ * exist? A deleted release leaves every job that downloads it failing for a reason that looks
+ * like a network error.
+ *
+ * @return list<array{title: string, body: string}>
+ */
+function checkReleasePin(string $pinned, string $pinFile, string $repository, string $name, string $why, string $todo): array
+{
+    $releases = githubReleases($repository);
+
+    if ($releases === null) {
+        return [unknown(sprintf('Could not read releases of %s', $name), sprintf('Reading the releases of `%s` failed.', $repository))];
+    }
+
+    $tags = array_column($releases, 'tag');
+    if (! in_array($pinned, $tags, true)) {
+        return [finding(
+            sprintf('The pinned release of %s no longer exists', $name),
+            sprintf('`%s` pins `%s`, but `%s` has no such release any more.', $pinFile, $pinned, $repository),
+            'Every CI job that downloads the pinned release will fail, with an error that looks like a network problem.',
+            $todo,
+            [sprintf('[Releases](https://github.com/%s/releases)', $repository)],
+        )];
+    }
+
+    $newer = array_values(array_filter(
+        $releases,
+        static fn (array $release): bool => preg_match('/^v?\d+(\.\d+)*$/', $release['tag']) === 1
+            && version_compare(ltrim($release['tag'], 'v'), ltrim($pinned, 'v'), '>'),
+    ));
+
+    if ($newer === []) {
+        return [];
+    }
+
+    usort($newer, static fn (array $a, array $b): int => version_compare(ltrim($a['tag'], 'v'), ltrim($b['tag'], 'v')));
+
+    return [finding(
+        sprintf('New release of %s: %s', $name, implode(', ', array_map(static fn (array $r): string => '`' . $r['tag'] . '`', $newer))),
+        sprintf('We pin `%s` in `%s`. Upstream has released %s since.', $pinned, $pinFile, implode(', ', array_map(
+            static fn (array $r): string => sprintf('`%s`%s', $r['tag'], $r['date'] !== '' ? ' (' . $r['date'] . ')' : ''),
+            $newer,
+        ))),
+        $why,
+        $todo,
+        array_map(static fn (array $r): string => sprintf('[Release notes %s](%s)', $r['tag'], $r['url']), $newer),
+    )];
+}
+
+/**
+ * @param list<string> $notes
+ */
+function printNotes(array $notes): void
+{
+    if ($notes === []) {
+        return;
+    }
+
+    echo "\n### Good to know (no action needed)\n\n";
+    foreach ($notes as $note) {
+        echo '- ' . $note . "\n";
+    }
+}
+
+/**
+ * The check nothing else performs: is the pinned copy still what the tag serves?
+ *
+ * `pinned/<version>` is the single source of truth for every schema the SDK reads, and
+ * `scripts/sync-ucp-schemas.sh` writes it as a byte-for-byte copy of the tag's `source/` tree.
+ * Nothing in CI looks upstream except this check, so a retag would otherwise leave every gate
+ * green while the pinned copy describes a specification that no longer exists.
+ *
+ * @return list<array{title: string, body: string}>
+ */
+function checkPinnedTreesMatchTheirTags(string $root): array
+{
+    $findings = [];
+
+    foreach (pinnedVersions($root) as $version) {
+        $directory = $root . '/packages/core/resources/schema/pinned/' . $version;
+        $checkout = sys_get_temp_dir() . '/ucp-spec-drift-' . $version;
+
+        run(sprintf('rm -rf %s', escapeshellarg($checkout)));
+        $cloned = run(sprintf(
+            'git clone --quiet --depth 1 --branch %s https://github.com/%s.git %s',
+            escapeshellarg('v' . $version),
+            REPO_UCP,
+            escapeshellarg($checkout),
+        ));
+
+        if (! $cloned) {
+            $findings[] = finding(
+                sprintf('The UCP **%s** release tag cannot be found', $version),
+                sprintf('Cloning tag `v%s` of `%s` failed; the tag may have been deleted or renamed.', $version, REPO_UCP),
+                'The SDK serves this version from a copy of that tag. Without the tag, nobody can tell whether the copy still describes the published spec.',
+                'Check the upstream tags. If the tag was renamed, follow it; if it is gone, ask upstream why.',
+                [sprintf('[Tags](https://github.com/%s/tags)', REPO_UCP)],
+            );
+
+            continue;
+        }
+
+        $upstream = $checkout . '/source';
+        if (! is_dir($upstream)) {
+            $findings[] = finding(
+                sprintf('The UCP **%s** release no longer has a `source/` folder', $version),
+                sprintf('Tag `v%s` has no `source/` folder any more: upstream changed its repository layout.', $version),
+                'The sync script reads the schemas from that folder and cannot mirror this version any more.',
+                'Find where the schemas moved and update `scripts/sync-ucp-schemas.sh` and this check.',
+                [sprintf('[Tag v%s](https://github.com/%s/tree/v%s)', $version, REPO_UCP, $version)],
+            );
+            run(sprintf('rm -rf %s', escapeshellarg($checkout)));
+
+            continue;
+        }
+
+        $differences = pinnedDifferences($directory, $upstream);
+        if ($differences !== []) {
+            $findings[] = finding(
+                sprintf('Our copy of UCP **%s** differs from its release', $version),
+                sprintf('%d file(s) in `packages/core/resources/schema/pinned/%s` differ from tag `v%s`: either upstream moved the tag after release, or the copy was edited by hand.', count($differences), $version, $version),
+                'The copy is supposed to be identical to the release. If it is not, the SDK validates against a spec that does not exist in that form anywhere else, and every other check still passes.',
+                sprintf('Look at the differences. If upstream re-tagged deliberately, re-run `scripts/sync-ucp-schemas.sh %s` and recompile with `scripts/compile-ucp-schemas.sh`; if the copy was edited, revert it.', $version),
+                [sprintf('[Tag v%s](https://github.com/%s/tree/v%s/source)', $version, REPO_UCP, $version)],
+                details('Files that differ', '- ' . implode("\n- ", $differences)),
+            );
+        }
+
+        run(sprintf('rm -rf %s', escapeshellarg($checkout)));
     }
 
     return $findings;
@@ -164,12 +450,9 @@ function checkProtocolReleases(string $root): array
  * follows tags, and so they never reached us. Reported as drift when they touch `source/`, the
  * part this SDK mirrors; commits that only touch documentation or tooling are a note.
  *
- * Adopting branch-only changes is a decision, not a sync: the pinned tree is defined as a copy of
- * the tag, so the usual answer is to ask upstream for a tag and track that.
- *
  * @param list<string> $notes
  *
- * @return list<string>
+ * @return list<array{title: string, body: string}>
  */
 function checkReleaseBranches(string $root, array &$notes): array
 {
@@ -187,12 +470,12 @@ function checkReleaseBranches(string $root, array &$notes): array
         if (! is_array($comparison) || ! is_int($comparison['ahead_by'] ?? null)) {
             // A missing branch answers 404 with a message; anything else is unknown, not clean.
             if (is_array($comparison) && ($comparison['message'] ?? null) === 'Not Found') {
-                $notes[] = sprintf('`%s` has no `%s` branch, so untagged backports to it cannot be watched.', REPO_UCP, $branch);
+                $notes[] = sprintf('UCP `%s` has no `%s` branch upstream, so changes made to it without a release cannot be watched.', $version, $branch);
 
                 continue;
             }
 
-            $findings[] = sprintf('Could not compare `v%s` with `%s`; backports to it are unknown rather than absent.', $version, $branch);
+            $findings[] = unknown(sprintf('Could not check UCP %s for unreleased changes', $version), sprintf('Comparing `v%s` with `%s` failed.', $version, $branch));
 
             continue;
         }
@@ -202,30 +485,34 @@ function checkReleaseBranches(string $root, array &$notes): array
         }
 
         $files = sourceFileChanges($comparison);
-        $commits = commitLines($comparison, static fn (string $title): bool => true);
+        $compare = sprintf('https://github.com/%s/compare/v%s...%s', REPO_UCP, $version, $branch);
 
         if ($files === []) {
             $notes[] = sprintf(
-                '`%s` is %d commit(s) past `v%s`, none of them under `source/`.',
-                $branch,
-                $comparison['ahead_by'],
+                'UCP `%s` has %d unreleased commit(s) on `%s`, none of them in the schemas ([compare](%s)).',
                 $version,
+                $comparison['ahead_by'],
+                $branch,
+                $compare,
             );
 
             continue;
         }
 
-        $findings[] = sprintf(
-            "`%s` changed after `v%s` without a new tag: %d commit(s), %d file(s) under `source/`. The pinned tree still matches the tag, so every other gate stays green. [Compare](https://github.com/%s/compare/%s...%s)\n  - %s\n\n  Commits:\n  - %s",
-            $branch,
-            $version,
-            $comparison['ahead_by'],
-            count($files),
-            REPO_UCP,
-            'v' . $version,
-            $branch,
-            implode("\n  - ", $files),
-            implode("\n  - ", $commits),
+        $findings[] = finding(
+            sprintf('UCP **%s** changed without a new release', $version),
+            sprintf(
+                "Upstream added %d commit(s) to the `%s` branch after `v%s` was released, changing %d schema file(s). There is no new release or tag for it:\n\n%s",
+                $comparison['ahead_by'],
+                $branch,
+                $version,
+                count($files),
+                changeList($comparison, static fn (string $title): bool => true),
+            ),
+            'The specification of a version this SDK serves has changed, and nothing announces it: there is no release, and our copy still matches the original tag, so every other check stays green.',
+            sprintf('Decide whether the SDK should support the change. Our copy of the schemas is defined as a copy of the release tag, so the usual path is to ask upstream to tag it (for example `v%s.1`) and then sync that tag.', $version),
+            [sprintf('[What changed on %s](%s)', $branch, $compare)],
+            details('Schema files changed', '- ' . implode("\n- ", $files)),
         );
     }
 
@@ -241,6 +528,7 @@ function upcomingChanges(string $root): string
     $newest = max(knownProtocolVersions($root));
     $repository = githubApi(sprintf('https://api.github.com/repos/%s', REPO_UCP));
     $branch = is_array($repository) && is_string($repository['default_branch'] ?? null) ? $repository['default_branch'] : 'main';
+    $compare = sprintf('https://github.com/%s/compare/v%s...%s', REPO_UCP, $newest, $branch);
 
     $comparison = githubApi(sprintf(
         'https://api.github.com/repos/%s/compare/%s...%s',
@@ -250,7 +538,7 @@ function upcomingChanges(string $root): string
     ));
 
     if (! is_array($comparison) || ! is_int($comparison['ahead_by'] ?? null)) {
-        return sprintf("## Upcoming UCP changes\n\nCould not compare `v%s` with `%s`; what is coming is unknown rather than nothing.\n", $newest, $branch);
+        return sprintf("## What the next UCP release will bring\n\nComparing `v%s` with upstream `%s` failed, so what is coming is unknown rather than nothing. Re-run the `spec-drift` workflow.\n", $newest, $branch);
     }
 
     $files = sourceFileChanges($comparison);
@@ -258,37 +546,46 @@ function upcomingChanges(string $root): string
         return '';
     }
 
-    $notable = commitLines(
-        $comparison,
-        // Conventional-commit types that change what a business or a platform sees.
-        static fn (string $title): bool => preg_match('/^(feat|fix)(\([^)]*\))?!?:|^[a-z]+(\([^)]*\))?!:|BREAKING/i', $title) === 1,
-    );
+    $groups = [
+        'Breaking changes' => static fn (string $title): bool => commitKind($title) === 'breaking',
+        'New features' => static fn (string $title): bool => commitKind($title) === 'feat',
+        'Fixes' => static fn (string $title): bool => commitKind($title) === 'fix',
+    ];
 
-    $out = "## Upcoming UCP changes\n\n";
+    $out = "## What the next UCP release will bring\n\n";
     $out .= sprintf(
-        "Upstream `%s` is %d commit(s) ahead of `v%s`, the newest version this SDK serves. None of it is released; it is what the next release will likely carry. [Compare](https://github.com/%s/compare/v%s...%s)\n\n",
-        $branch,
-        $comparison['ahead_by'],
+        "**What is this issue?** A preview, refreshed every Monday by the `spec-drift` workflow. It lists what upstream has merged into the UCP specification since `%s`, the newest version this SDK serves. **None of it is released yet**, so nothing here needs a fix now. It is meant for planning: what the SDK will need once the next release is out. When it is, the *Upstream spec drift* issue reports it.\n\n",
         $newest,
-        REPO_UCP,
-        $newest,
-        $branch,
     );
 
     $milestone = nextMilestone();
-    if ($milestone !== null) {
-        $out .= $milestone . "\n\n";
+    $out .= sprintf(
+        "**Status:** %d commit(s) merged upstream, %d schema file(s) changed.%s\n\n",
+        $comparison['ahead_by'],
+        count($files),
+        $milestone !== null ? ' ' . $milestone : '',
+    );
+
+    foreach ($groups as $heading => $keep) {
+        $list = changeList($comparison, $keep);
+        if ($list === '') {
+            continue;
+        }
+
+        // Fixes are many and rarely change what the SDK has to do; open on demand.
+        $out .= $heading === 'Fixes'
+            ? sprintf("### %s\n\n%s\n\n", $heading, details(sprintf('%d fix(es)', substr_count($list, "\n") + 1), $list))
+            : sprintf("### %s\n\n%s\n\n", $heading, $list);
     }
 
-    $out .= sprintf("### Files under `source/` (%d)\n\n- %s\n\n", count($files), implode("\n- ", $files));
-    $out .= sprintf("### Feature, fix and breaking commits (%d)\n\n", count($notable));
-    $out .= $notable === [] ? "None.\n" : '- ' . implode("\n- ", $notable) . "\n";
+    $out .= sprintf("**Links:** [Everything that changed since %s](%s) · [Upstream releases](https://github.com/%s/releases)\n\n", $newest, $compare, REPO_UCP);
+    $out .= details('Schema files changed', '- ' . implode("\n- ", $files)) . "\n";
 
     if (count($comparison['commits'] ?? []) < $comparison['ahead_by']) {
-        $out .= "\nThe comparison is truncated by the GitHub API; follow the compare link for the rest.\n";
+        $out .= "\nGitHub returns a limited number of commits per comparison, so these lists are incomplete; the comparison link has the rest.\n";
     }
 
-    $out .= "\nRaised by `tools/check-spec-drift.php --preview`. Updated weekly; closed when `main` has nothing\nunder `source/` beyond the newest version this SDK serves.\n";
+    $out .= "\n---\n\nGenerated by `tools/check-spec-drift.php --preview`. Closes itself when upstream has nothing new in the schemas beyond the newest version this SDK serves.\n";
 
     return $out;
 }
@@ -305,15 +602,17 @@ function nextMilestone(): ?string
             continue;
         }
 
-        $due = is_string($milestone['due_on'] ?? null) ? substr($milestone['due_on'], 0, 10) : 'no date';
+        $due = is_string($milestone['due_on'] ?? null) ? 'due ' . substr($milestone['due_on'], 0, 10) : 'no due date';
+        $open = (int) ($milestone['open_issues'] ?? 0);
+        $closed = (int) ($milestone['closed_issues'] ?? 0);
 
         return sprintf(
-            'Next upstream milestone: [%s](%s), due %s, %d open and %d closed issue(s).',
+            'Next upstream milestone: [%s](%s), %s, %d of %d issue(s) done.',
             $milestone['title'],
             $milestone['html_url'],
             $due,
-            (int) ($milestone['open_issues'] ?? 0),
-            (int) ($milestone['closed_issues'] ?? 0),
+            $closed,
+            $open + $closed,
         );
     }
 
@@ -321,7 +620,7 @@ function nextMilestone(): ?string
 }
 
 /**
- * Changed files under `source/` in a GitHub compare payload, as Markdown list items.
+ * Changed files under `source/` in a GitHub compare payload, as Markdown list item text.
  *
  * @param array<mixed> $comparison
  *
@@ -350,19 +649,34 @@ function sourceFileChanges(array $comparison): array
 }
 
 /**
- * Commit titles in a GitHub compare payload as Markdown list items linking to the commit.
+ * `breaking`, `feat`, `fix` or `other`, from a conventional-commit title.
+ */
+function commitKind(string $title): string
+{
+    if (preg_match('/^[a-z]+(\([^)]*\))?!:/i', $title) === 1 || str_contains($title, 'BREAKING')) {
+        return 'breaking';
+    }
+
+    if (preg_match('/^(feat|fix)(\([^)]*\))?:/i', $title, $matches) === 1) {
+        return strtolower($matches[1]);
+    }
+
+    return 'other';
+}
+
+/**
+ * Commit titles in a GitHub compare payload as a readable Markdown list, each linking to its
+ * commit, where GitHub shows the pull request and the full change.
  *
- * Upstream titles end in `(#1234)`. Those are put in backticks: a bare `#1234` here would link to
- * this repository's issue 1234, and a link to the upstream pull request would add a timeline
- * entry to it every week.
+ * The conventional-commit prefix becomes a plain label and the trailing `(#1234)` references are
+ * dropped: a bare `#1234` here would link to this repository's issue 1234.
  *
  * @param array<mixed> $comparison
  * @param callable(string): bool $keep
- *
- * @return list<string>
  */
-function commitLines(array $comparison, callable $keep): array
+function changeList(array $comparison, callable $keep): string
 {
+    $labels = ['breaking' => 'Breaking', 'feat' => 'Feature', 'fix' => 'Fix', 'other' => 'Change'];
     $lines = [];
 
     foreach ($comparison['commits'] ?? [] as $commit) {
@@ -375,175 +689,30 @@ function commitLines(array $comparison, callable $keep): array
             continue;
         }
 
+        $kind = commitKind($title);
+        $area = preg_match('/^[a-z]+\(([^)]*)\)/i', $title, $matches) === 1 ? $matches[1] : '';
+        $text = trim((string) preg_replace(['/^[a-z]+(\([^)]*\))?!?:\s*/i', '/\s*\(#\d+\)/'], '', $title));
+        $date = is_string($commit['commit']['committer']['date'] ?? null) ? substr($commit['commit']['committer']['date'], 0, 10) : '';
+
         $lines[] = sprintf(
-            '%s ([commit](%s))',
-            preg_replace('/(?<!`)#(\d+)/', '`#$1`', $title),
+            '- **%s**%s: %s ([details](%s)%s)',
+            $labels[$kind],
+            $area !== '' ? ' (' . $area . ')' : '',
+            ucfirst($text),
             $commit['html_url'],
+            $date !== '' ? ', ' . $date : '',
         );
     }
 
-    return $lines;
+    return implode("\n", $lines);
 }
 
 /**
- * @param list<string> $notes
- *
- * @return list<string>
+ * A collapsed block, for lists most readers do not need open.
  */
-function checkPin(string $root, string $pinFile, string $repository, string $label, string $hint, array &$notes): array
+function details(string $summary, string $content): string
 {
-    if (! is_file($root . '/' . $pinFile)) {
-        // Said out loud rather than skipped: silence here would read as "no drift" for an
-        // upstream that is simply not being watched.
-        $notes[] = sprintf('`%s` is not tracked: there is no `%s` pin file yet.', $repository, $pinFile);
-
-        return [];
-    }
-
-    $pinned = trim((string) file_get_contents($root . '/' . $pinFile));
-
-    if (preg_match('/^[0-9a-f]{40}$/', $pinned) === 1) {
-        return checkCommitPin($pinned, $repository, $label, $hint);
-    }
-
-    return checkReleasePin($pinned, $pinFile, $repository, $label, $hint);
-}
-
-/**
- * @return list<string>
- */
-function checkCommitPin(string $pinned, string $repository, string $label, string $hint): array
-{
-    $head = githubDefaultBranchSha($repository);
-
-    if ($head === null) {
-        return ['Could not read the head commit of `' . $repository . '`.'];
-    }
-
-    if ($head === $pinned) {
-        return [];
-    }
-
-    // Not a failure in itself -- these move constantly and pinning is deliberate. It is
-    // reported so the gap is a decision someone made rather than one that made itself.
-    return [sprintf(
-        '%s has moved: pinned `%s`, upstream head `%s`. %s',
-        $label,
-        substr($pinned, 0, 12),
-        substr($head, 0, 12),
-        $hint,
-    )];
-}
-
-/**
- * Two questions, as for the protocol: is there a newer release, and does the pinned one still
- * exist? A deleted release leaves every job that downloads it failing for a reason that looks
- * like a network error.
- *
- * @return list<string>
- */
-function checkReleasePin(string $pinned, string $pinFile, string $repository, string $label, string $hint): array
-{
-    $tags = githubTags($repository);
-
-    if ($tags === null) {
-        return ['Could not read releases for `' . $repository . '`; drift is unknown rather than absent.'];
-    }
-
-    if (! in_array($pinned, $tags, true)) {
-        return [sprintf('%s is pinned to `%s` in `%s`, but `%s` has no such release any more.', $label, $pinned, $pinFile, $repository)];
-    }
-
-    $newer = array_values(array_filter(
-        $tags,
-        static fn (string $tag): bool => preg_match('/^v?\d+(\.\d+)*$/', $tag) === 1
-            && version_compare(ltrim($tag, 'v'), ltrim($pinned, 'v'), '>'),
-    ));
-
-    if ($newer === []) {
-        return [];
-    }
-
-    usort($newer, static fn (string $a, string $b): int => version_compare(ltrim($a, 'v'), ltrim($b, 'v')));
-
-    return [sprintf(
-        '%s has newer releases than the pinned `%s`: `%s`. %s',
-        $label,
-        $pinned,
-        implode('`, `', $newer),
-        $hint,
-    )];
-}
-
-/**
- * @param list<string> $notes
- */
-function printNotes(array $notes): void
-{
-    if ($notes === []) {
-        return;
-    }
-
-    echo "\nNot drift, but worth knowing:\n\n";
-    foreach ($notes as $note) {
-        echo '- ' . $note . "\n";
-    }
-}
-
-/**
- * The check nothing else performs: is the pinned copy still what the tag serves?
- *
- * `pinned/<version>` is the single source of truth for every schema the SDK reads, and
- * `scripts/sync-ucp-schemas.sh` writes it as a byte-for-byte copy of the tag's `source/` tree.
- * Nothing in CI looks upstream except this check, so a retag would otherwise leave every gate
- * green while the pinned copy describes a specification that no longer exists.
- *
- * @return list<string>
- */
-function checkPinnedTreesMatchTheirTags(string $root): array
-{
-    $findings = [];
-
-    foreach (pinnedVersions($root) as $version) {
-        $directory = $root . '/packages/core/resources/schema/pinned/' . $version;
-        $checkout = sys_get_temp_dir() . '/ucp-spec-drift-' . $version;
-
-        run(sprintf('rm -rf %s', escapeshellarg($checkout)));
-        $cloned = run(sprintf(
-            'git clone --quiet --depth 1 --branch %s https://github.com/%s.git %s',
-            escapeshellarg('v' . $version),
-            REPO_UCP,
-            escapeshellarg($checkout),
-        ));
-
-        if (! $cloned) {
-            $findings[] = sprintf('Could not clone `v%s`; the tag may have been deleted or renamed.', $version);
-
-            continue;
-        }
-
-        $upstream = $checkout . '/source';
-        if (! is_dir($upstream)) {
-            $findings[] = sprintf('`v%s` no longer has a `source/` tree; the upstream layout changed.', $version);
-            run(sprintf('rm -rf %s', escapeshellarg($checkout)));
-
-            continue;
-        }
-
-        $differences = pinnedDifferences($directory, $upstream);
-        if ($differences !== []) {
-            $findings[] = sprintf(
-                "`v%s` no longer matches what is pinned: the tag moved, or the pinned copy was edited by hand. %d file(s) differ, first few:\n  - %s",
-                $version,
-                count($differences),
-                implode("\n  - ", array_slice($differences, 0, 5)),
-            );
-        }
-
-        run(sprintf('rm -rf %s', escapeshellarg($checkout)));
-    }
-
-    return $findings;
+    return sprintf("<details><summary>%s</summary>\n\n%s\n\n</details>", $summary, $content);
 }
 
 /**
@@ -561,20 +730,20 @@ function pinnedDifferences(string $pinned, string $upstream): array
 
     foreach ($ours as $relative => $hash) {
         if (! isset($theirs[$relative])) {
-            $differences[] = $relative . ' (gone upstream)';
+            $differences[] = sprintf('`%s`: removed upstream', $relative);
         } elseif ($theirs[$relative] !== $hash) {
-            $differences[] = $relative . ' (content changed)';
+            $differences[] = sprintf('`%s`: content changed', $relative);
         }
     }
 
     foreach (array_keys(array_diff_key($theirs, $ours)) as $relative) {
-        $differences[] = $relative . ' (added upstream)';
+        $differences[] = sprintf('`%s`: added upstream', $relative);
     }
 
     // A new top-level directory would be dropped by the sync script without a word.
     foreach (glob($upstream . '/*', GLOB_ONLYDIR) ?: [] as $directory) {
         if (! in_array(basename($directory), MIRRORED_SOURCE_DIRECTORIES, true)) {
-            $differences[] = basename($directory) . '/ (upstream directory `scripts/sync-ucp-schemas.sh` does not mirror)';
+            $differences[] = sprintf('`%s/`: new upstream folder that `scripts/sync-ucp-schemas.sh` does not copy', basename($directory));
         }
     }
 
@@ -630,23 +799,30 @@ function knownProtocolVersions(string $root): array
 }
 
 /**
- * @return list<string>|null
+ * @return list<array{tag: string, url: string, date: string, body: string}>|null
  */
-function githubTags(string $repository): ?array
+function githubReleases(string $repository): ?array
 {
     $payload = githubApi(sprintf('https://api.github.com/repos/%s/releases?per_page=100', $repository));
     if (! is_array($payload) || ! array_is_list($payload)) {
         return null;
     }
 
-    $tags = [];
+    $releases = [];
     foreach ($payload as $release) {
-        if (is_array($release) && is_string($release['tag_name'] ?? null)) {
-            $tags[] = $release['tag_name'];
+        if (! is_array($release) || ! is_string($release['tag_name'] ?? null)) {
+            continue;
         }
+
+        $releases[] = [
+            'tag' => $release['tag_name'],
+            'url' => is_string($release['html_url'] ?? null) ? $release['html_url'] : sprintf('https://github.com/%s/releases/tag/%s', $repository, $release['tag_name']),
+            'date' => is_string($release['published_at'] ?? null) ? substr($release['published_at'], 0, 10) : '',
+            'body' => is_string($release['body'] ?? null) ? $release['body'] : '',
+        ];
     }
 
-    return $tags;
+    return $releases;
 }
 
 /**

@@ -248,7 +248,9 @@ updated and commented on when the drift changes, closed when it is gone. One iss
 a week, because a weekly duplicate is how a real finding ends up buried under notifications about
 itself. The comment matters as much as the issue: editing a body notifies nobody, and the drift
 issue once sat open for six weeks that way. Set the repository variable `SPEC_DRIFT_NOTIFY` (for
-example `@org/team`) to mention people in every comment.
+example `@org/team`) to mention people in every comment. The report is written for people who have
+never read this script: it explains what spec drift is, and every item says what happened, why it
+matters and what to do, with links to the release notes, comparisons and upstream commits.
 
 It checks these things, and they fail for different reasons:
 
@@ -262,7 +264,7 @@ It checks these things, and they fail for different reasons:
 
 Alongside, `--preview` writes what upstream `main` carries beyond the newest version we serve --
 changed files under `source/`, feature, fix and breaking commits, and the next upstream
-milestone -- into a second issue, *Upcoming UCP changes*. It never counts as drift, because `main`
+milestone -- into a second issue, *Preview: what the next UCP release will bring*. It never counts as drift, because `main`
 is ahead nearly always; it is there so the next release is planned while it is being written,
 not discovered once it is tagged.
 

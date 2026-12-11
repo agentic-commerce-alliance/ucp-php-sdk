@@ -49,7 +49,7 @@ if [ -z "${existing}" ]; then
   url="$(gh issue create --title "${title}" --body-file "${report}")"
   summary "Opened ${url} (${title})."
   if [ -n "${mention}" ]; then
-    gh issue comment "${url}" --body "${mention} new upstream report, see above."
+    gh issue comment "${url}" --body "${mention} this issue was just opened, see the description above."
   fi
   exit 0
 fi
@@ -66,7 +66,7 @@ gh issue edit "${existing}" --body-file "${report}"
   if [ -n "${mention}" ]; then
     printf '%s ' "${mention}"
   fi
-  printf 'The report changed. The issue body now reads:\n\n'
+  printf '**Upstream changed again since the last report.** The updated report follows; the issue description above shows the same.\n\n---\n\n'
   cat "${report}"
 } > "${comment_file}"
 gh issue comment "${existing}" --body-file "${comment_file}"

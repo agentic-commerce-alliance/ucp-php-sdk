@@ -81,7 +81,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SPEC_DRIFT_NOTIFY: ${{ vars.SPEC_DRIFT_NOTIFY }}
         run: >-
-          sh scripts/sync-tracking-issue.sh 'Upcoming UCP changes' upcoming-report.md
+          sh scripts/sync-tracking-issue.sh 'Preview: what the next UCP release will bring' upcoming-report.md
           'Upstream main has nothing under source/ beyond the newest version this SDK serves; closed by the spec-drift workflow.'
 
       # Deliberately not a failing job. Drift is a fact about upstream rather than a defect in a
