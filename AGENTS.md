@@ -389,6 +389,14 @@ checked out on the host is what the lane runs, and the SDK is never edited insid
 - Architecture rules: phpat rules in `tests/Architecture/` (registered as `phpat.test` services in
   `phpstan.neon.dist`) run inside `composer phpstan`; their exceptions are recorded as AR entries in
   [docs/v1-decisions-log.md](docs/v1-decisions-log.md).
+- Untyped JSON bags: `composer phpstan` also fails on a property, parameter or return type in a
+  stable namespace whose array values are `mixed` (`array<string, mixed>`, a native `array` without
+  a value type), unless `tools/PHPStan/untyped-json-bag-allowlist.php` lists it. Each entry says
+  why: `spec-open:` with the pinned schema file that leaves it open, `external-open:` with the RFC
+  or PSR, `wire:` for a whole wire document, or `TODO: type before 1.0` for a closed schema that
+  still lacks a domain type. An entry that no longer matches fails too, so delete it in the change
+  that types the member. Rule and collector live in `tools/PHPStan/`, their test in `tests/PHPStan/`
+  (`composer test:tools`); decisions AR12 to AR14 in [docs/v1-decisions-log.md](docs/v1-decisions-log.md).
 - Style: `docker compose run --rm php composer cs:check`
 - Metrics: `docker compose run --rm php composer metrics:pdepend`
 - Public API snapshot: `docker compose run --rm php composer public-api:check`

@@ -54,7 +54,9 @@
             "Ucp\\Sdk\\Symfony\\Tests\\": "packages/symfony-bundle/tests/",
             "Ucp\\Example\\Merchant\\": "examples/merchant-symfony-app/src/",
             "Ucp\\Example\\Bootstrap\\": "examples/bootstrap-symfony-app/src/",
-            "Ucp\\Tests\\Architecture\\": "tests/Architecture/"
+            "Ucp\\Tests\\Architecture\\": "tests/Architecture/",
+            "Ucp\\Tests\\PHPStan\\": "tests/PHPStan/",
+            "Ucp\\Tools\\PHPStan\\": "tools/PHPStan/"
         },
         "files": [
             "tools/InternalClassReferenceScanner.php",
@@ -119,10 +121,12 @@
         ],
         "test": [
             "@test:core",
-            "@test:symfony"
+            "@test:symfony",
+            "@test:tools"
         ],
         "test:core": "vendor/bin/phpunit --testsuite core",
         "test:symfony": "vendor/bin/phpunit --testsuite symfony",
+        "test:tools": "vendor/bin/phpunit --testsuite tools",
         "test:storage-platforms": "vendor/bin/phpunit packages/symfony-bundle/tests/Integration/Storage/DoctrineDbalSchemaPortabilityTest.php",
         "qa": [
             "@cs:check",

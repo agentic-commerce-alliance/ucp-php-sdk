@@ -11,6 +11,11 @@ parameters:
         - examples/merchant-symfony-app/src
         - examples/bootstrap-symfony-app/src
         - tests/Architecture
+        - tests/PHPStan
+        - tools/PHPStan
+    excludePaths:
+        # Deliberately untyped members the rule test analyses.
+        - tests/PHPStan/Fixture
     tmpDir: var/phpstan
     treatPhpDocTypesAsCertain: true
     # Architecture rules (H14). PHP's own classes count as "PHP itself", which every rule allows.
@@ -25,3 +30,22 @@ services:
     -
         class: Ucp\Tests\Architecture\BundleArchitectureRules
         tags: [phpat.test]
+    -
+        class: Ucp\Tools\PHPStan\UntypedJsonBagCollector
+        arguments:
+            namespaces:
+                - Ucp\Sdk\Domain
+                - Ucp\Sdk\Config
+                - Ucp\Sdk\Enum
+                - Ucp\Sdk\Error
+                - Ucp\Sdk\Event
+                - Ucp\Sdk\Provider
+                - Ucp\Sdk\Repository
+                - Ucp\Sdk\Service
+        tags: [phpstan.collector]
+    -
+        class: Ucp\Tools\PHPStan\UntypedJsonBagRule
+        arguments:
+            allowlistFile: %currentWorkingDirectory%/tools/PHPStan/untyped-json-bag-allowlist.php
+            pinnedSchemaDirectory: %currentWorkingDirectory%/packages/core/resources/schema/pinned
+        tags: [phpstan.rules.rule]

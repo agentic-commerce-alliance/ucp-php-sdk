@@ -7,6 +7,9 @@
         <testsuite name="symfony">
             <directory>packages/symfony-bundle/tests</directory>
         </testsuite>
+        <testsuite name="tools">
+            <directory>tests/PHPStan</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>
