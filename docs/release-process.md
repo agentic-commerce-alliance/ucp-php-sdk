@@ -244,11 +244,14 @@ protocol had moved on without us.
 
 `composer spec-drift` asks it. The `spec-drift` workflow runs it weekly and keeps a single
 tracking issue, *Upstream spec drift*, in step with the answer -- opened when there is drift,
-updated and commented on when the drift changes, closed when it is gone. One issue rather than one
-a week, because a weekly duplicate is how a real finding ends up buried under notifications about
-itself. The comment matters as much as the issue: editing a body notifies nobody, and the drift
-issue once sat open for six weeks that way. Set the repository variable `SPEC_DRIFT_NOTIFY` (for
-example `@org/team`) to mention people in every comment. The report is written for people who have
+updated when the drift changes, closed when it is gone. One issue rather than one a week, because
+a weekly duplicate is how a real finding ends up buried under notifications about itself. The
+description is the one place to read: the full report, headed by what changed since the previous
+one. Editing a description notifies nobody, though -- the drift issue once sat open for six weeks
+that way -- so when a report gains a *new* item, the workflow also posts one short notification
+comment, deletes the previous one and links the new one from the description. Items that only
+disappear, or details that change, update the description alone. Set the repository variable
+`SPEC_DRIFT_NOTIFY` (for example `@org/team`) to mention people in the notification. The report is written for people who have
 never read this script: it explains what spec drift is, and every item says what happened, why it
 matters and what to do, with links to the release notes, comparisons and upstream commits.
 

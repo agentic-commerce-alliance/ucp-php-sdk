@@ -25,8 +25,9 @@ Current scripts:
   installing each package on its own. The mirror of `composer unused-deps`, which only sees the
   opposite direction (#117).
 - `sync-tracking-issue.sh <title> <report-file> <close-comment>` keeps one open issue per title in
-  step with a report for the `spec-drift` workflow: opens it, comments on every change (a body
-  edit notifies nobody), closes it once the report is empty.
+  step with a report for the `spec-drift` workflow. The description holds the full report and what
+  changed since the previous one; a new item also gets one short notification comment, replacing
+  the previous one (a description edit notifies nobody). Closes the issue once the report is empty.
 - `comment-bc-since-release.sh` posts, and on re-runs edits, the single pull-request comment
   listing what has broken since the last release. A notice: pre-1.0 breaks are permitted, so
   they belong in the changelog rather than in a failed check.
