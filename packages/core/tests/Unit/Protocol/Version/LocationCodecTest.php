@@ -16,6 +16,7 @@ use Ucp\Sdk\Domain\Capability\LocationMatch;
 use Ucp\Sdk\Domain\Capability\LocationPage;
 use Ucp\Sdk\Domain\Capability\LocationSearchRequest;
 use Ucp\Sdk\Domain\Capability\LocationSearchResult;
+use Ucp\Sdk\Domain\Common\Context;
 use Ucp\Sdk\Domain\Common\Message;
 use Ucp\Sdk\Domain\Common\MessageType;
 use Ucp\Sdk\Error\ProtocolErrorCode;
@@ -68,7 +69,8 @@ final class LocationCodecTest extends TestCase
 
         self::assertInstanceOf(LocationSearchRequest::class, $request);
         self::assertSame('pickup near me', $request->query);
-        self::assertSame(['address_country' => 'DE'], $request->context);
+        self::assertEquals(new Context(addressCountry: 'DE'), $request->context);
+        self::assertSame('x', $request->signals?->userAgent());
         self::assertNotNull($request->distance);
         self::assertSame(52.5, $request->distance->center->latitude);
         self::assertSame(5000.0, $request->distance->maxMeters);

@@ -124,3 +124,43 @@
 [BC] REMOVED: Constant Ucp\Sdk\Protocol\Version\V20260825\LocationCodec::OPERATION_LOOKUP was removed
 [BC] CHANGED: Type of property Ucp\Sdk\Domain\Order\OrderExpectation#$destination changed from Ucp\Sdk\Domain\Common\JsonObject to Ucp\Sdk\Domain\Common\Address
 [BC] CHANGED: The parameter $destination of Ucp\Sdk\Domain\Order\OrderExpectation#__construct() changed from Ucp\Sdk\Domain\Common\JsonObject to a non-contravariant Ucp\Sdk\Domain\Common\Address
+
+# Typed context, signals and attribution on checkout and location, as on the cart and the
+# catalog. The raw arrays let an empty member leave as a JSON array, which the pinned checkout
+# schema rejects, and bypassed the version rules for context.location. CheckoutRequestReader
+# needs the common codec to decode them. See CHANGELOG.md, "Changed (breaking)" under Unreleased.
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Protocol\Version\Checkout\CheckoutRequestReader#__construct() increased from 1 to 2
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Capability\LocationLookupRequest#$context changed from array to Ucp\Sdk\Domain\Common\Context|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Capability\LocationLookupRequest#$signals changed from array to Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: Default parameter value for parameter $context of Ucp\Sdk\Domain\Capability\LocationLookupRequest#__construct() changed from array (
+[BC] CHANGED: Default parameter value for parameter $signals of Ucp\Sdk\Domain\Capability\LocationLookupRequest#__construct() changed from array (
+[BC] CHANGED: The parameter $context of Ucp\Sdk\Domain\Capability\LocationLookupRequest#__construct() changed from array to a non-contravariant Ucp\Sdk\Domain\Common\Context|null
+[BC] CHANGED: The parameter $signals of Ucp\Sdk\Domain\Capability\LocationLookupRequest#__construct() changed from array to a non-contravariant Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Capability\LocationSearchRequest#$context changed from array to Ucp\Sdk\Domain\Common\Context|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Capability\LocationSearchRequest#$signals changed from array to Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: Default parameter value for parameter $context of Ucp\Sdk\Domain\Capability\LocationSearchRequest#__construct() changed from array (
+[BC] CHANGED: Default parameter value for parameter $signals of Ucp\Sdk\Domain\Capability\LocationSearchRequest#__construct() changed from array (
+[BC] CHANGED: The parameter $context of Ucp\Sdk\Domain\Capability\LocationSearchRequest#__construct() changed from array to a non-contravariant Ucp\Sdk\Domain\Common\Context|null
+[BC] CHANGED: The parameter $signals of Ucp\Sdk\Domain\Capability\LocationSearchRequest#__construct() changed from array to a non-contravariant Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Checkout\Checkout#$context changed from array|null to Ucp\Sdk\Domain\Common\Context|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Checkout\Checkout#$signals changed from array|null to Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Checkout\Checkout#$attribution changed from array|null to Ucp\Sdk\Domain\Common\Attribution|null
+[BC] CHANGED: The parameter $context of Ucp\Sdk\Domain\Checkout\Checkout#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Context|null
+[BC] CHANGED: The parameter $signals of Ucp\Sdk\Domain\Checkout\Checkout#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: The parameter $attribution of Ucp\Sdk\Domain\Checkout\Checkout#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Attribution|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand#$context changed from array|null to Ucp\Sdk\Domain\Common\Context|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand#$signals changed from array|null to Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand#$attribution changed from array|null to Ucp\Sdk\Domain\Common\Attribution|null
+[BC] CHANGED: The parameter $context of Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Context|null
+[BC] CHANGED: The parameter $signals of Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: The parameter $attribution of Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Attribution|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand#$context changed from array|null to Ucp\Sdk\Domain\Common\Context|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand#$signals changed from array|null to Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand#$attribution changed from array|null to Ucp\Sdk\Domain\Common\Attribution|null
+[BC] CHANGED: The parameter $context of Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Context|null
+[BC] CHANGED: The parameter $signals of Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: The parameter $attribution of Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Attribution|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand#$signals changed from array|null to Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand#$attribution changed from array|null to Ucp\Sdk\Domain\Common\Attribution|null
+[BC] CHANGED: The parameter $signals of Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: The parameter $attribution of Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Attribution|null

@@ -25,12 +25,14 @@ use Ucp\Sdk\Domain\Common\Actions;
 use Ucp\Sdk\Domain\Common\Buyer;
 use Ucp\Sdk\Domain\Common\BuyerConsent;
 use Ucp\Sdk\Domain\Common\ConsentPurpose;
+use Ucp\Sdk\Domain\Common\Context;
 use Ucp\Sdk\Domain\Common\Description;
 use Ucp\Sdk\Domain\Common\Item;
 use Ucp\Sdk\Domain\Common\LineItem;
 use Ucp\Sdk\Domain\Common\Link;
 use Ucp\Sdk\Domain\Common\Message;
 use Ucp\Sdk\Domain\Common\MessageType;
+use Ucp\Sdk\Domain\Common\Signals;
 use Ucp\Sdk\Domain\Common\Total;
 use Ucp\Sdk\Domain\Common\TotalLine;
 use Ucp\Sdk\Error\MessageSeverity;
@@ -246,13 +248,74 @@ final class CheckoutCodecTest extends TestCase
     #[DataProvider('versions')]
     public function itDecodesACartOnlyCreateWithoutLineItems(string $version): void
     {
-        $command = $this->decode($version, CheckoutModule::CREATE, ['cart_id' => 'cart_1', 'context' => ['country' => 'DE'], 'signals' => ['s' => 1]]);
+        $command = $this->decode($version, CheckoutModule::CREATE, ['cart_id' => 'cart_1', 'context' => ['address_country' => 'DE'], 'signals' => ['dev.ucp.buyer_ip' => '203.0.113.7']]);
 
         self::assertInstanceOf(CheckoutCreateCommand::class, $command);
         self::assertSame('cart_1', $command->cartId);
         self::assertSame([], $command->lineItems);
-        self::assertSame(['country' => 'DE'], $command->context);
-        self::assertSame(['s' => 1], $command->signals);
+        self::assertEquals(new Context(addressCountry: 'DE'), $command->context);
+        self::assertEquals(new Signals(['dev.ucp.buyer_ip' => '203.0.113.7']), $command->signals);
+    }
+
+    /**
+     * A host that keeps what the platform sent and returns it on the session. `json_decode(..., true)`
+     * turns the request's `{}` into `[]`, so the round trip must still produce JSON objects.
+     */
+    #[Test]
+    #[DataProvider('versions')]
+    public function itEchoesAnEmptyContextSignalsAndAttributionAsJsonObjects(string $version): void
+    {
+        $request = json_decode('{"line_items":[{"item":{"id":"sku-1"},"quantity":1}],"context":{},"signals":{},"attribution":{}}', true, flags: JSON_THROW_ON_ERROR);
+        $command = $this->decode($version, CheckoutModule::CREATE, $request);
+        self::assertInstanceOf(CheckoutCreateCommand::class, $command);
+
+        $checkout = new Checkout(
+            'chk_1',
+            CheckoutStatus::Incomplete,
+            'EUR',
+            [new LineItem('li_1', new Item('sku-1', 'Shoe', 1250), 1, [new Total('subtotal', 1250)])],
+            [new Total('subtotal', 1250), new Total('total', 1250)],
+            [new Link('terms_of_service', 'https://shop.example/tos')],
+            context: $command->context,
+            signals: $command->signals,
+            attribution: $command->attribution,
+        );
+
+        $wire = $this->encoder($version)->encode($this->get, $checkout);
+
+        $envelope = ['ucp' => ['version' => $version, 'capabilities' => ['dev.ucp.shopping.checkout' => [['version' => $version]]], 'payment_handlers' => new \stdClass()]] + $wire;
+        self::assertSame([], PinnedSchema::violations($version, 'shopping/checkout.json', json_encode($envelope, JSON_THROW_ON_ERROR)));
+    }
+
+    /**
+     * `context.location` is modelled from 2026-08-25 on (`shopping/types/context.json` of 2026-04-08
+     * has no such member), so the older release reads it as an extension key and never writes the
+     * modelled field.
+     */
+    #[Test]
+    public function itReadsAndWritesContextLocationOnlyInTheNewVersion(): void
+    {
+        $request = ['cart_id' => 'cart_1', 'context' => ['address_country' => 'DE', 'location' => 'store_1']];
+
+        $new = $this->decode('2026-08-25', CheckoutModule::CREATE, $request);
+        $old = $this->decode('2026-04-08', CheckoutModule::CREATE, $request);
+        self::assertInstanceOf(CheckoutCreateCommand::class, $new);
+        self::assertInstanceOf(CheckoutCreateCommand::class, $old);
+        self::assertEquals(new Context(addressCountry: 'DE', location: 'store_1'), $new->context);
+        self::assertEquals(new Context(addressCountry: 'DE', extensions: ['location' => 'store_1']), $old->context);
+
+        $checkout = new Checkout(
+            'chk_1',
+            CheckoutStatus::Incomplete,
+            'EUR',
+            [new LineItem('li_1', new Item('sku-1', 'Shoe', 1250), 1, [new Total('subtotal', 1250)])],
+            [new Total('subtotal', 1250), new Total('total', 1250)],
+            [new Link('terms_of_service', 'https://shop.example/tos')],
+            context: new Context(addressCountry: 'DE', location: 'store_1'),
+        );
+
+        self::assertSame(['address_country' => 'DE', 'location' => 'store_1'], $this->encoder('2026-08-25')->encode($this->get, $checkout)['context'] ?? null);
+        self::assertSame(['address_country' => 'DE'], $this->encoder('2026-04-08')->encode($this->get, $checkout)['context'] ?? null);
     }
 
     #[Test]

@@ -22,9 +22,11 @@ use Ucp\Sdk\Domain\Checkout\PaymentTerm;
 use Ucp\Sdk\Domain\Common\ActionInstance;
 use Ucp\Sdk\Domain\Common\Actions;
 use Ucp\Sdk\Domain\Common\Address;
+use Ucp\Sdk\Domain\Common\Attribution;
 use Ucp\Sdk\Domain\Common\Buyer;
 use Ucp\Sdk\Domain\Common\BuyerConsent;
 use Ucp\Sdk\Domain\Common\ConsentPurpose;
+use Ucp\Sdk\Domain\Common\Context;
 use Ucp\Sdk\Domain\Common\Description;
 use Ucp\Sdk\Domain\Common\EmbeddedSession;
 use Ucp\Sdk\Domain\Common\Item;
@@ -32,6 +34,8 @@ use Ucp\Sdk\Domain\Common\LineItem;
 use Ucp\Sdk\Domain\Common\Link;
 use Ucp\Sdk\Domain\Common\Message;
 use Ucp\Sdk\Domain\Common\MessageType;
+use Ucp\Sdk\Domain\Common\PaymentContext;
+use Ucp\Sdk\Domain\Common\Signals;
 use Ucp\Sdk\Domain\Common\Total;
 use Ucp\Sdk\Domain\Profile\PlatformProfile;
 use Ucp\Sdk\Error\BusinessOutcomeException;
@@ -267,9 +271,6 @@ final class DemoCheckoutProvider implements CheckoutProviderInterface
 
     /**
      * @param list<LineItem>            $inputs
-     * @param array<string, mixed>|null $reqContext
-     * @param array<string, mixed>|null $signals
-     * @param array<string, mixed>|null $attribution
      * @param array<string, mixed>      $extensions
      * @param list<string>              $discountCodes
      *
@@ -279,9 +280,9 @@ final class DemoCheckoutProvider implements CheckoutProviderInterface
         string $id,
         array $inputs,
         ?Buyer $buyer,
-        ?array $reqContext,
-        ?array $signals,
-        ?array $attribution,
+        ?Context $reqContext,
+        ?Signals $signals,
+        ?Attribution $attribution,
         ?Payment $payment,
         array $extensions,
         array $discountCodes,
@@ -378,9 +379,9 @@ final class DemoCheckoutProvider implements CheckoutProviderInterface
             'tax' => $tax,
             'total' => $grandTotal,
             'buyer' => $buyer !== null ? $this->serializeBuyer($buyer) : null,
-            'context' => $reqContext,
-            'signals' => $signals,
-            'attribution' => $attribution,
+            'context' => $reqContext !== null ? $this->serializeContext($reqContext) : null,
+            'signals' => $signals?->values,
+            'attribution' => $attribution?->values,
             'payment' => $payment !== null ? $this->serializePayment($payment) : ['instruments' => [], 'selected_term_id' => null],
             'extensions' => $normalizedExtensions,
             'discounts' => $discountCodes === [] ? null : ['codes' => $discountCodes, 'applied' => $appliedDiscounts],
@@ -478,12 +479,15 @@ final class DemoCheckoutProvider implements CheckoutProviderInterface
             $buyer = $this->hydrateBuyer($rawBuyer);
         }
 
-        /** @var array<string, mixed>|null $reqContext */
-        $reqContext = is_array($record['context'] ?? null) ? $record['context'] : null;
-        /** @var array<string, mixed>|null $signals */
-        $signals = is_array($record['signals'] ?? null) ? $record['signals'] : null;
-        /** @var array<string, mixed>|null $attribution */
-        $attribution = is_array($record['attribution'] ?? null) ? $record['attribution'] : null;
+        /** @var array<string, mixed>|null $rawContext */
+        $rawContext = is_array($record['context'] ?? null) ? $record['context'] : null;
+        $reqContext = $rawContext !== null ? $this->hydrateContext($rawContext) : null;
+        /** @var array<string, mixed>|null $rawSignals */
+        $rawSignals = is_array($record['signals'] ?? null) ? $record['signals'] : null;
+        $signals = $rawSignals !== null ? new Signals($rawSignals) : null;
+        $attribution = is_array($record['attribution'] ?? null)
+            ? new Attribution(array_filter($record['attribution'], static fn (mixed $value, int|string $key): bool => is_string($key) && is_string($value), ARRAY_FILTER_USE_BOTH))
+            : null;
         /** @var array<string, mixed>|null $order */
         $order = is_array($record['order'] ?? null) ? $record['order'] : null;
         /** @var array<string, mixed> $extensions */
@@ -678,6 +682,59 @@ final class DemoCheckoutProvider implements CheckoutProviderInterface
             'consent' => $buyer->consent !== null ? $purposes : null,
             'extra' => $buyer->extensions,
         ];
+    }
+
+    /**
+     * The demo state is a JSON file, so the context is stored as plain data and rebuilt on read.
+     *
+     * @return array<string, mixed>
+     */
+    private function serializeContext(Context $context): array
+    {
+        return [
+            'address_country' => $context->addressCountry,
+            'address_region' => $context->addressRegion,
+            'postal_code' => $context->postalCode,
+            'location' => $context->location,
+            'intent' => $context->intent,
+            'language' => $context->language,
+            'currency' => $context->currency,
+            'eligibility' => $context->eligibility,
+            'payment' => array_map(static fn (PaymentContext $payment): array => ['handler' => $payment->handler, 'types' => $payment->types], $context->payment),
+            'extensions' => $context->extensions,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    private function hydrateContext(array $data): Context
+    {
+        $string = static fn (string $key): ?string => is_string($data[$key] ?? null) ? $data[$key] : null;
+        $strings = static fn (mixed $values): array => is_array($values) ? array_values(array_filter($values, is_string(...))) : [];
+        $payment = [];
+
+        foreach (is_array($data['payment'] ?? null) ? $data['payment'] : [] as $entry) {
+            if (is_array($entry) && is_string($entry['handler'] ?? null)) {
+                $payment[] = new PaymentContext($entry['handler'], $strings($entry['types'] ?? null));
+            }
+        }
+
+        /** @var array<string, mixed> $extensions */
+        $extensions = is_array($data['extensions'] ?? null) ? $data['extensions'] : [];
+
+        return new Context(
+            $string('address_country'),
+            $string('address_region'),
+            $string('postal_code'),
+            $string('location'),
+            $string('intent'),
+            $string('language'),
+            $string('currency'),
+            $strings($data['eligibility'] ?? null),
+            $payment,
+            $extensions,
+        );
     }
 
     /**

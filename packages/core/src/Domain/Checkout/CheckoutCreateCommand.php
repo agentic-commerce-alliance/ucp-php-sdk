@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Domain\Checkout;
 
+use Ucp\Sdk\Domain\Common\Attribution;
 use Ucp\Sdk\Domain\Common\Buyer;
+use Ucp\Sdk\Domain\Common\Context;
 use Ucp\Sdk\Domain\Common\LineItem;
+use Ucp\Sdk\Domain\Common\Signals;
 
 /**
  * `create_checkout`. Either `lineItems` or `cartId` is present: with `cartId` the business takes the
@@ -15,9 +18,6 @@ final class CheckoutCreateCommand
 {
     /**
      * @param list<LineItem>            $lineItems
-     * @param array<string, mixed>|null $context
-     * @param array<string, mixed>|null $signals
-     * @param array<string, mixed>|null $attribution
      * @param array<string, mixed>      $extensions other capabilities' request members, by wire name
      * @param list<string>|null         $discountCodes `discounts.codes` as sent. `null` when the request
      *                                                carried none, which keeps the codes already on
@@ -27,9 +27,9 @@ final class CheckoutCreateCommand
         public readonly array $lineItems = [],
         public readonly ?string $cartId = null,
         public readonly ?Buyer $buyer = null,
-        public readonly ?array $context = null,
-        public readonly ?array $signals = null,
-        public readonly ?array $attribution = null,
+        public readonly ?Context $context = null,
+        public readonly ?Signals $signals = null,
+        public readonly ?Attribution $attribution = null,
         public readonly ?Payment $payment = null,
         public readonly array $extensions = [],
         public readonly ?array $discountCodes = null,

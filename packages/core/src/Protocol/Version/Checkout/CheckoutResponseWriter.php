@@ -6,11 +6,13 @@ namespace Ucp\Sdk\Protocol\Version\Checkout;
 
 use Ucp\Sdk\Domain\Checkout\Checkout;
 use Ucp\Sdk\Domain\Common\Actions;
+use Ucp\Sdk\Domain\Common\JsonObject;
 use Ucp\Sdk\Protocol\Version\Shared\AbstractCommonCodec;
 
 /**
- * Encodes a `Checkout` as the response body without its `ucp` envelope. Line items, totals, links
- * and messages are the common types and go through the version's common codec, as they do on a cart.
+ * Encodes a `Checkout` as the response body without its `ucp` envelope. Line items, totals, links,
+ * messages, context, signals and attribution are the common types and go through the version's
+ * common codec, as they do on a cart.
  */
 final class CheckoutResponseWriter
 {
@@ -40,9 +42,7 @@ final class CheckoutResponseWriter
 
         $optional = [
             'buyer' => $checkout->buyer === null ? null : $this->buyers->write($checkout->buyer),
-            'context' => $checkout->context,
-            'signals' => $checkout->signals,
-            'attribution' => $checkout->attribution,
+            ...$this->contextMembers($checkout),
             'actions' => $this->actions($checkout->actions),
             'messages' => $checkout->messages === [] ? null : array_map($this->common->encodeMessage(...), $checkout->messages),
             'policies' => $this->style->actions && $checkout->policies !== [] ? $checkout->policies : null,
@@ -61,6 +61,21 @@ final class CheckoutResponseWriter
         }
 
         return $wire + $checkout->extensions;
+    }
+
+    /**
+     * `context`, `signals` and `attribution`, written by the common codec so an empty one stays a JSON
+     * object and `context.location` follows the version.
+     *
+     * @return array{context: array<string, mixed>|JsonObject|null, signals: array<string, mixed>|JsonObject|null, attribution: array<string, mixed>|JsonObject|null}
+     */
+    private function contextMembers(Checkout $checkout): array
+    {
+        return [
+            'context' => $checkout->context === null ? null : $this->common->encodeContext($checkout->context),
+            'signals' => $checkout->signals === null ? null : $this->common->encodeSignals($checkout->signals),
+            'attribution' => $checkout->attribution === null ? null : $this->common->encodeAttribution($checkout->attribution),
+        ];
     }
 
     /**

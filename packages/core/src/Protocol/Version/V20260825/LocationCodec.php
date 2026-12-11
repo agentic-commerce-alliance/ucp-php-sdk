@@ -42,8 +42,10 @@ final class LocationCodec implements WireDecoderInterface, WireEncoderInterface
     {
         $distance = $this->distance($payload['distance'] ?? null);
         $serves = $this->objectOrNull($payload['serves'] ?? null, 'serves');
-        $context = $this->objectOrNull($payload['context'] ?? null, 'context') ?? [];
-        $signals = $this->objectOrNull($payload['signals'] ?? null, 'signals') ?? [];
+        $context = $this->objectOrNull($payload['context'] ?? null, 'context');
+        $context = $context === null ? null : $this->common->decodeContext($context, '/context');
+        $signals = $this->objectOrNull($payload['signals'] ?? null, 'signals');
+        $signals = $signals === null ? null : $this->common->decodeSignals($signals);
         $filters = $this->objectOrNull($payload['filters'] ?? null, 'filters') ?? [];
 
         if ($operation->name === LocationModule::LOOKUP) {

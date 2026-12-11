@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Domain\Checkout;
 
+use Ucp\Sdk\Domain\Common\Attribution;
 use Ucp\Sdk\Domain\Common\Buyer;
+use Ucp\Sdk\Domain\Common\Context;
 use Ucp\Sdk\Domain\Common\LineItem;
+use Ucp\Sdk\Domain\Common\Signals;
 
 /**
  * `update_checkout`: a full replacement of the mutable parts of the session, as the spec's `PUT`
@@ -15,9 +18,6 @@ final class CheckoutUpdateCommand
 {
     /**
      * @param list<LineItem>            $lineItems
-     * @param array<string, mixed>|null $context
-     * @param array<string, mixed>|null $signals
-     * @param array<string, mixed>|null $attribution
      * @param array<string, mixed>      $extensions
      * @param list<string>|null         $discountCodes `discounts.codes` as sent. `null` when the request
      *                                                carried none, which keeps the codes already on
@@ -27,9 +27,9 @@ final class CheckoutUpdateCommand
         public readonly string $id,
         public readonly array $lineItems,
         public readonly ?Buyer $buyer = null,
-        public readonly ?array $context = null,
-        public readonly ?array $signals = null,
-        public readonly ?array $attribution = null,
+        public readonly ?Context $context = null,
+        public readonly ?Signals $signals = null,
+        public readonly ?Attribution $attribution = null,
         public readonly ?Payment $payment = null,
         public readonly array $extensions = [],
         public readonly ?array $discountCodes = null,
