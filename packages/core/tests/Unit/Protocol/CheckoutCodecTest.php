@@ -255,6 +255,37 @@ final class CheckoutCodecTest extends TestCase
         self::assertSame(['s' => 1], $command->signals);
     }
 
+    /**
+     * A host that keeps what the platform sent and returns it on the session. `json_decode(..., true)`
+     * turns the request's `{}` into `[]`, so the round trip must still produce JSON objects.
+     */
+    #[Test]
+    #[DataProvider('versions')]
+    public function itEchoesAnEmptyContextSignalsAndAttributionAsJsonObjects(string $version): void
+    {
+        $request = json_decode('{"line_items":[{"item":{"id":"sku-1"},"quantity":1}],"context":{},"signals":{},"attribution":{}}', true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($request);
+        $command = $this->decode($version, CheckoutModule::CREATE, $request);
+        self::assertInstanceOf(CheckoutCreateCommand::class, $command);
+
+        $checkout = new Checkout(
+            'chk_1',
+            CheckoutStatus::Incomplete,
+            'EUR',
+            [new LineItem('li_1', new Item('sku-1', 'Shoe', 1250), 1, [new Total('subtotal', 1250)])],
+            [new Total('subtotal', 1250), new Total('total', 1250)],
+            [new Link('terms_of_service', 'https://shop.example/tos')],
+            context: $command->context,
+            signals: $command->signals,
+            attribution: $command->attribution,
+        );
+
+        $wire = $this->encoder($version)->encode($this->get, $checkout);
+
+        $envelope = ['ucp' => ['version' => $version, 'capabilities' => ['dev.ucp.shopping.checkout' => [['version' => $version]]], 'payment_handlers' => new \stdClass()]] + $wire;
+        self::assertSame([], PinnedSchema::violations($version, 'shopping/checkout.json', json_encode($envelope, JSON_THROW_ON_ERROR)));
+    }
+
     #[Test]
     #[DataProvider('versions')]
     public function itDecodesACreateWithItemsBuyerPaymentAndForeignMembers(string $version): void
