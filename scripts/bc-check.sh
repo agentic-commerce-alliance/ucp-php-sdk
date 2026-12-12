@@ -106,9 +106,11 @@ for package in core symfony-bundle; do
     # check working against baselines that predate such a fix.
     #
     # composer-require-checker is left out: it is a CLI tool no package class extends, and
-    # Roave resolves these dependencies fresh, without the lock. On PHP 8.2 the only version
-    # `^4.18` allows needs azjezz/psl 3.x, which Composer refuses to install since advisory
-    # PKSA-m8t6-hj2n-hhkz, so keeping it failed every run before a single class was compared.
+    # Roave resolves these dependencies fresh, without the lock. Every 4.18 to 4.23 release
+    # needs an azjezz/psl or php-standard-library version Composer refuses to install over
+    # security advisories (PKSA-m8t6-hj2n-hhkz and others), and 4.24 onwards needs
+    # symfony/console 8, which the packages' own constraints rule out. Keeping it failed
+    # every run before a single class was compared.
     for ref in "${baseline}" "${current}"; do
         find "${work}" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
         git -C "${repo}" archive "${ref}" "packages/${package}" | tar -x -C "${work}" --strip-components=2
