@@ -53,12 +53,19 @@ against. `scripts/compile-ucp-schemas.sh` writes it with `ucp-schema generate-ty
 version pinned in `.ucp-schema-version`:
 
 - `<capability>.json`, one per capability (for example `dev.ucp.shopping.checkout.json`), composed
-  without extensions. Its `$defs` hold a type per direction and operation: `Checkout` for
+  with the extensions of that capability and no other capability. Its `$defs` hold a type per direction and operation: `Checkout` for
   responses, `CheckoutCreateRequest`, `CheckoutUpdateRequest` and `CheckoutCompleteRequest` with
   the `ucp_request` annotations applied, so a field an operation omits is not in that type at all.
   Every `$ref` is local and no document carries an `$id`.
 - `full.json`, the run without `--capability`, from which only the discovery profile types are
   taken.
+- Deviation from the spec: the set is validated as if every composed extension were negotiated,
+  while the spec applies an extension only when it is. An extension that tightens a field of its
+  base capability is therefore left out, so no request the base capability accepts is refused:
+  today 2026-08-25 `dev.ucp.common.payment.split_payments`, which would make
+  `payment.instruments` required on `complete_checkout`. `ucp-lock.json` lists the exclusions
+  under `excluded_extensions`, and every compile fails through `tools/check-composed-schemas.php`
+  when a composed extension tightens a base field. See CS2a in `docs/v1-decisions-log.md`.
 - `index.json`, mapping `"<direction> <op> <schema path>[#<def>]"` to a file and a type. A schema
   reference with no entry makes the validator throw rather than skip validation.
 
