@@ -104,6 +104,11 @@ for package in core symfony-bundle; do
     # those commands work today only because framework-bundle happens to pull console
     # in.) Injecting them here rather than relying on package metadata also keeps the
     # check working against baselines that predate such a fix.
+    #
+    # composer-require-checker is left out: it is a CLI tool no package class extends, and
+    # Roave resolves these dependencies fresh, without the lock. On PHP 8.2 the only version
+    # `^4.18` allows needs azjezz/psl 3.x, which Composer refuses to install since advisory
+    # PKSA-m8t6-hj2n-hhkz, so keeping it failed every run before a single class was compared.
     for ref in "${baseline}" "${current}"; do
         find "${work}" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
         git -C "${repo}" archive "${ref}" "packages/${package}" | tar -x -C "${work}" --strip-components=2
@@ -116,7 +121,11 @@ for package in core symfony-bundle; do
             $package = json_decode(file_get_contents($file), true, 512, JSON_THROW_ON_ERROR);
             $root = json_decode(file_get_contents($argv[2] . "/composer.json"), true, 512, JSON_THROW_ON_ERROR);
             $package["require-dev"] = array_merge($root["require-dev"] ?? [], $package["require-dev"] ?? []);
-            unset($package["require-dev"]["ucp-php-sdk/core"], $package["require-dev"]["ucp-php-sdk/symfony-bundle"]);
+            unset(
+                $package["require-dev"]["ucp-php-sdk/core"],
+                $package["require-dev"]["ucp-php-sdk/symfony-bundle"],
+                $package["require-dev"]["maglnet/composer-require-checker"],
+            );
             file_put_contents($file, json_encode($package, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
         ' "${work}" "${repo}"
 
