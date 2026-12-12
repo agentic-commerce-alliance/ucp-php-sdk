@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ucp\Sdk\Symfony\Validation;
 
 use Opis\JsonSchema\Errors\ErrorFormatter;
+use Opis\JsonSchema\Errors\ValidationError;
 use Opis\JsonSchema\Validator;
 use Ucp\Sdk\Enum\UcpProtocolVersion;
 use Ucp\Sdk\Protocol\SchemaReference;
@@ -25,6 +26,12 @@ use Ucp\Sdk\Service\SchemaViolation;
  * fragment and `<op>` is the upstream operation for the SDK operation name: `create`, `update`,
  * `complete`, the container shapes `search`, `lookup` and `get_product`, and `read` for
  * everything else (reads, cancels and profiles).
+ *
+ * A violation's path is the RFC 9535 JSONPath the spec requires for a message `path`
+ * (`$.line_items[0].quantity`). It is built from the data path Opis keeps per error, walked over
+ * the validated payload: a step into a list renders as `[0]`, a step into an object as `.name`,
+ * or as `['...']` for a member name that is not a plain identifier, such as the reverse-domain key
+ * `dev.ucp.consent.marketing` or the numeric key `"0"`, which PHP hands over as an integer.
  */
 final class OpisSchemaValidator implements SchemaValidatorInterface
 {
@@ -53,7 +60,8 @@ final class OpisSchemaValidator implements SchemaValidatorInterface
 
     public function validate(UcpProtocolVersion $version, SchemaReference $schema, mixed $payload): array
     {
-        $error = $this->validator->uriValidation($this->normalizePayload($payload), $this->compiledUri($version, $schema));
+        $data = $this->normalizePayload($payload);
+        $error = $this->validator->uriValidation($data, $this->compiledUri($version, $schema));
 
         if ($error === null) {
             return [];
@@ -61,11 +69,11 @@ final class OpisSchemaValidator implements SchemaValidatorInterface
 
         $violations = [];
 
-        foreach ((new ErrorFormatter())->format($error, true) as $pointer => $messages) {
-            $path = $this->formatPath((string) $pointer);
+        $formatter = new ErrorFormatter();
 
+        foreach ($formatter->format($error, true, null, static fn (ValidationError $error): string => self::jsonPath($error->data()->fullPath(), $data)) as $path => $messages) {
             foreach ((array) $messages as $message) {
-                $violations[] = new SchemaViolation($path, is_string($message) ? $message : (string) json_encode($message));
+                $violations[] = new SchemaViolation((string) $path, is_string($message) ? $message : (string) json_encode($message));
             }
         }
 
@@ -135,13 +143,46 @@ final class OpisSchemaValidator implements SchemaValidatorInterface
         return $payload;
     }
 
-    private function formatPath(string $pointer): string
+    /**
+     * RFC 9535 section 2.7 normalized-path segments, except that a member name made of ASCII
+     * letters, digits and `_` (not starting with a digit) uses the `.name` shorthand of section
+     * 2.5.1.1, as the spec's own examples do.
+     *
+     * @param array<int|string> $path
+     */
+    private static function jsonPath(array $path, mixed $data): string
     {
-        if ($pointer === '' || $pointer === '/') {
-            return '$';
+        $jsonPath = '$';
+
+        foreach ($path as $token) {
+            if (is_array($data) || (! $data instanceof \stdClass && is_int($token))) {
+                $jsonPath .= '[' . $token . ']';
+                $data = is_array($data) ? ($data[$token] ?? null) : null;
+
+                continue;
+            }
+
+            $token = (string) $token;
+            $data = $data instanceof \stdClass ? ($data->{$token} ?? null) : null;
+
+            if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $token) === 1) {
+                $jsonPath .= '.' . $token;
+            } else {
+                $jsonPath .= "['" . self::escapeName($token) . "']";
+            }
         }
 
-        return str_starts_with($pointer, '/') ? '$' . str_replace('/', '.', $pointer) : $pointer;
+        return $jsonPath;
+    }
+
+    /**
+     * Escapes a member name for a single-quoted name selector (RFC 9535 section 2.7).
+     */
+    private static function escapeName(string $name): string
+    {
+        $escaped = strtr($name, ['\\' => '\\\\', "'" => "\\'", "\x08" => '\\b', "\f" => '\\f', "\n" => '\\n', "\r" => '\\r', "\t" => '\\t']);
+
+        return (string) preg_replace_callback('/[\x00-\x1F]/', static fn (array $match): string => sprintf('\\u%04x', ord($match[0])), $escaped);
     }
 
     private static function defaultSchemaRoot(): string

@@ -165,6 +165,62 @@ final class OpisSchemaValidatorTest extends TestCase
         self::assertSame([], $complete);
     }
 
+    /**
+     * A message `path` is an RFC 9535 JSONPath (`common/types/message_error.json`), as in the
+     * spec's own `$.line_items[0]`.
+     */
+    #[Test]
+    public function anArrayIndexIsABracketedIndexInThePath(): void
+    {
+        $violations = $this->validator->validate(
+            UcpProtocolVersion::V20260825,
+            new SchemaReference('shopping/checkout.json', SchemaDirection::Request, 'create_checkout'),
+            ['line_items' => [['item' => ['id' => 'sku-1'], 'quantity' => 1], ['item' => ['id' => 'sku-2'], 'quantity' => 'two']]],
+        );
+
+        self::assertSame(['$.line_items[1].quantity'], array_map(static fn ($violation): string => $violation->path, $violations));
+    }
+
+    #[Test]
+    public function aReverseDomainKeyIsABracketedNameInThePath(): void
+    {
+        $violations = $this->validator->validate(
+            UcpProtocolVersion::V20260825,
+            new SchemaReference('shopping/checkout.json', SchemaDirection::Request, 'complete_checkout'),
+            ['payment' => new \stdClass(), 'signals' => ['dev.ucp.buyer_ip' => 5]],
+        );
+
+        self::assertSame(["$.signals['dev.ucp.buyer_ip']"], array_map(static fn ($violation): string => $violation->path, $violations));
+    }
+
+    #[Test]
+    public function aQuoteAndABackslashInANameAreEscapedInThePath(): void
+    {
+        $violations = $this->validator->validate(
+            UcpProtocolVersion::V20260825,
+            new SchemaReference('shopping/checkout.json', SchemaDirection::Request, 'complete_checkout'),
+            ['payment' => new \stdClass(), 'attribution' => ["it's\\a/b~c" => 5]],
+        );
+
+        self::assertSame(["$.attribution['it\\'s\\\\a/b~c']"], array_map(static fn ($violation): string => $violation->path, $violations));
+    }
+
+    /**
+     * PHP turns the member name `"0"` into an integer key, so the path is decided by the payload:
+     * a member of an object stays a name.
+     */
+    #[Test]
+    public function aNumericMemberNameIsANameNotAnIndexInThePath(): void
+    {
+        $violations = $this->validator->validate(
+            UcpProtocolVersion::V20260825,
+            new SchemaReference('shopping/checkout.json', SchemaDirection::Request, 'complete_checkout'),
+            json_decode('{"payment":{},"attribution":{"0":5}}', false, 512, \JSON_THROW_ON_ERROR),
+        );
+
+        self::assertSame(["$.attribution['0']"], array_map(static fn ($violation): string => $violation->path, $violations));
+    }
+
     #[Test]
     #[DataProvider('versions')]
     public function anEmptyObjectMemberIsAnObjectToTheValidator(UcpProtocolVersion $version): void
