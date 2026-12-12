@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<phpunit bootstrap="vendor/autoload.php" cacheDirectory=".phpunit.cache">
+<phpunit bootstrap="vendor/autoload.php" cacheDirectory=".phpunit.cache" defaultTestSuite="core,symfony">
     <testsuites>
         <testsuite name="core">
             <directory>packages/core/tests</directory>
         </testsuite>
         <testsuite name="symfony">
             <directory>packages/symfony-bundle/tests</directory>
+        </testsuite>
+        <!-- Not in the default run: loading PHPStan's own classes on top of the package suites
+             exceeds the 128M the PHP 8.1 lane's single phpunit process has. `composer test`
+             runs it as `test:tools`. -->
+        <testsuite name="tools">
+            <directory>tests/PHPStan</directory>
         </testsuite>
     </testsuites>
     <source>

@@ -10,7 +10,18 @@ parameters:
         - packages/symfony-bundle/tests
         - examples/merchant-symfony-app/src
         - examples/bootstrap-symfony-app/src
+        # The front controllers and consoles read APP_ENV; analysing them keeps the environment
+        # rule on the files where the `php -S` defect of 1f67a52 was.
+        - examples/merchant-symfony-app/public/index.php
+        - examples/merchant-symfony-app/bin/console
+        - examples/bootstrap-symfony-app/public/index.php
+        - examples/bootstrap-symfony-app/bin/console
         - tests/Architecture
+        - tests/PHPStan
+        - tools/PHPStan
+    excludePaths:
+        # Deliberate violations the rule tests analyse.
+        - tests/PHPStan/Fixture
     tmpDir: var/phpstan
     treatPhpDocTypesAsCertain: true
     # Architecture rules (H14). PHP's own classes count as "PHP itself", which every rule allows.
@@ -25,3 +36,32 @@ services:
     -
         class: Ucp\Tests\Architecture\BundleArchitectureRules
         tags: [phpat.test]
+    -
+        class: Ucp\Tools\PHPStan\UntypedJsonBagCollector
+        arguments:
+            namespaces:
+                - Ucp\Sdk\Domain
+                - Ucp\Sdk\Config
+                - Ucp\Sdk\Enum
+                - Ucp\Sdk\Error
+                - Ucp\Sdk\Event
+                - Ucp\Sdk\Provider
+                - Ucp\Sdk\Repository
+                - Ucp\Sdk\Service
+        tags: [phpstan.collector]
+    -
+        class: Ucp\Tools\PHPStan\UntypedJsonBagRule
+        arguments:
+            allowlistFile: %currentWorkingDirectory%/tools/PHPStan/untyped-json-bag-allowlist.php
+            pinnedSchemaDirectory: %currentWorkingDirectory%/packages/core/resources/schema/pinned
+        tags: [phpstan.rules.rule]
+    -
+        class: Ucp\Tools\PHPStan\EnvironmentSuperglobalRule
+        arguments:
+            resolvers:
+                - Ucp\Example\Merchant\Env
+                - Ucp\Example\Bootstrap\Kernel
+            exemptPaths:
+                - %currentWorkingDirectory%/packages/core/tests
+                - %currentWorkingDirectory%/packages/symfony-bundle/tests
+        tags: [phpstan.rules.rule]

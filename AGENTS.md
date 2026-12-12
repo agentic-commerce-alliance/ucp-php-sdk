@@ -365,7 +365,7 @@ checked out on the host is what the lane runs, and the SDK is never edited insid
   `$_SERVER['APP_ENV'] ?? $_ENV['APP_ENV'] ?? 'dev'` silently resolves to `dev`. That is how the
   conformance lane came to run the merchant example with development-mode profile fetching enabled,
   which invalidated every number reported from it. Read environment variables through one resolver
-  that also consults `getenv()`.
+  that also consults `getenv()`; `composer phpstan` enforces it.
 - **A coverage or MSI gate calibrated on one branch measures that branch's subset.** The bundle gate
   was set to 95% against a lane containing only `main` plus its own work, and failed against the
   merged tree because the other lanes' code was not in the sample. Raise a gate against the widest
@@ -391,6 +391,18 @@ checked out on the host is what the lane runs, and the SDK is never edited insid
 - Architecture rules: phpat rules in `tests/Architecture/` (registered as `phpat.test` services in
   `phpstan.neon.dist`) run inside `composer phpstan`; their exceptions are recorded as AR entries in
   [docs/v1-decisions-log.md](docs/v1-decisions-log.md).
+- Untyped JSON bags: `composer phpstan` also fails on a property, parameter or return type in a
+  stable namespace whose array values are `mixed` (`array<string, mixed>`, a native `array` without
+  a value type), unless `tools/PHPStan/untyped-json-bag-allowlist.php` lists it. Each entry says
+  why: `spec-open:` with the pinned schema file that leaves it open, `external-open:` with the RFC
+  or PSR, `wire:` for a whole wire document, or `TODO: type before 1.0` for a closed schema that
+  still lacks a domain type. An entry that no longer matches fails too, so delete it in the change
+  that types the member. Rule and collector live in `tools/PHPStan/`, their test in `tests/PHPStan/`
+  (`composer test:tools`); decisions AR12 to AR14 in [docs/v1-decisions-log.md](docs/v1-decisions-log.md).
+- Environment reads: `composer phpstan` fails on `$_ENV` or `$_SERVER` outside the examples'
+  resolvers (`Ucp\Example\Merchant\Env`, `Ucp\Example\Bootstrap\Kernel::env()`) and the package
+  test suites, including in the examples' `public/index.php` and `bin/console` (see the `php -S`
+  trap below and AR15).
 - Style: `docker compose run --rm php composer cs:check`
 - Metrics: `docker compose run --rm php composer metrics:pdepend`
 - Public API snapshot: `docker compose run --rm php composer public-api:check`
