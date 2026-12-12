@@ -32,6 +32,11 @@ use Ucp\Sdk\Tests\Support\WireJson;
 final class McpToolArgumentsPinnedTest extends TestCase
 {
     /**
+     * Tools of capabilities the SDK ships no module for (decision O6, amended by SP3).
+     */
+    private const UNSERVED_TOOLS = ['ask_business'];
+
+    /**
      * @return iterable<string, array{string}>
      */
     public static function bindings(): iterable
@@ -69,6 +74,13 @@ final class McpToolArgumentsPinnedTest extends TestCase
             $params = WireJson::at($method, 'params');
             self::assertIsString($name);
             self::assertIsArray($params);
+
+            if (\in_array($name, self::UNSERVED_TOOLS, true)) {
+                self::assertArrayNotHasKey($name, $tools, sprintf('"%s" is served; remove it from UNSERVED_TOOLS.', $name));
+
+                continue;
+            }
+
             $names = [];
             $required = [];
 
@@ -90,6 +102,25 @@ final class McpToolArgumentsPinnedTest extends TestCase
             self::assertSame($names, array_keys((array) WireJson::at($tools[$name]->inputSchema, 'properties')), sprintf('Arguments of "%s".', $name));
             self::assertSame($required, WireJson::at($tools[$name]->inputSchema, 'required'), sprintf('Required arguments of "%s".', $name));
         }
+    }
+
+    #[Test]
+    public function everyUnservedToolIsOneThePinnedBindingsDefine(): void
+    {
+        $defined = [];
+
+        foreach (self::bindings() as [$binding]) {
+            $document = WireJson::object((string) file_get_contents(\dirname(__DIR__, 3) . '/resources/schema/pinned/' . $binding));
+
+            foreach ((array) WireJson::at($document, 'methods') as $method) {
+                self::assertIsArray($method);
+                $name = WireJson::at($method, 'name');
+                self::assertIsString($name);
+                $defined[] = $name;
+            }
+        }
+
+        self::assertSame([], array_values(array_diff(self::UNSERVED_TOOLS, $defined)));
     }
 
     /**

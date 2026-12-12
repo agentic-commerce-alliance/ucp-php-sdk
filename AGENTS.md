@@ -47,8 +47,10 @@ consume the SDK.
 - Default webhook publishing requires an active signing key already present in storage. Do not reintroduce lazy key generation on the publish path.
 - SDK-local canonical JSON (RFC 8785) is produced by `Ucp\Sdk\Security\JcsCanonicalizer`.
 - `packages/core/resources/schema/pinned/<version>` is the single source of truth for UCP schemas:
-  a byte-for-byte copy of the upstream release tag's `source/` tree, written only by
-  `scripts/sync-ucp-schemas.sh <version>` and checked weekly against its tag by
+  a byte-for-byte copy of the `source/` tree at a commit on the upstream `release/<version>` branch
+  (upstream amends a published version in place, without a new tag), written only by
+  `scripts/sync-ucp-schemas.sh <version>`, which records the commit in
+  `packages/core/resources/schema/pinned-sources.json`, and checked weekly against that commit by
   `tools/check-spec-drift.php`. Do not hand-edit it, and do not commit derived or flattened copies
   of it next to it. The one sanctioned exception is `packages/core/resources/schema/compiled/<version>`
   with `ucp-lock.json`: generated only by `scripts/compile-ucp-schemas.sh` with upstream's

@@ -6,8 +6,9 @@ name: spec-drift
 # without us.
 #
 # Three upstreams, each against its pin: Universal-Commerce-Protocol/ucp (newer protocol releases
-# and revision tags, whether the pinned schema trees still match their tags, untagged backports on
-# each release/<version> branch, and a preview of what main carries for the next release), Universal-Commerce-Protocol/ucp-schema
+# and revision tags, whether the pinned schema trees still match the upstream commits recorded in
+# pinned-sources.json, commits after those on each release/<version> branch, and a preview of what
+# main carries for the next release), Universal-Commerce-Protocol/ucp-schema
 # (.ucp-schema-version) and shopware/ucp-conformance-agent (.conformance-agent-version). An upstream without a pin file is
 # listed as untracked in the report and does not open the issue on its own.
 on:

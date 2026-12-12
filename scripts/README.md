@@ -4,9 +4,12 @@ This folder holds small shell helpers.
 
 Current scripts:
 
-- `sync-ucp-schemas.sh <version>` clones upstream tag `v<version>` and replaces
-  `packages/core/resources/schema/pinned/<version>` with its `source/` subdirectories. The pinned
-  tree is the single schema source. Run `compile-ucp-schemas.sh` afterwards.
+- `sync-ucp-schemas.sh <version> [<commit>]` clones upstream `release/<version>`, replaces
+  `packages/core/resources/schema/pinned/<version>` with the `source/` subdirectories of its head
+  (or of `<commit>`, which must be on the branch) and records branch and commit in
+  `pinned-sources.json`. It follows the branch rather than the `v<version>` tag because upstream
+  amends a published version in place, without a new tag. The pinned tree is the single schema
+  source. Run `compile-ucp-schemas.sh` afterwards.
 - `compile-ucp-schemas.sh` writes `packages/core/resources/schema/compiled/<version>/` and
   `ucp-lock.json` from the pinned tree with upstream's `ucp-schema generate-types`: one document per
   capability with a type per direction and operation (the `ucp_request` annotations applied), the

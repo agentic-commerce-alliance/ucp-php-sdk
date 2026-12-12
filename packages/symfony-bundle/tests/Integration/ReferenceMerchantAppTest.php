@@ -619,7 +619,7 @@ final class ReferenceMerchantAppTest extends TestCase
                 continue;
             }
 
-            if ($version === '2026-04-08' && in_array($cap, [UcpCapability::LocationSearch, UcpCapability::LocationLookup, UcpCapability::PaymentAp2Mandate], true)) {
+            if ($version === '2026-04-08' && in_array($cap, [UcpCapability::LocationSearch, UcpCapability::LocationLookup, UcpCapability::PaymentAp2Mandate, UcpCapability::Ask], true)) {
                 continue;
             }
 

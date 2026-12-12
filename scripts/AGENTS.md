@@ -4,7 +4,7 @@ This folder holds small helper shell scripts.
 
 ## Current Scripts
 
-- `sync-ucp-schemas.sh` mirrors one upstream release tag into `pinned/<version>`
+- `sync-ucp-schemas.sh` mirrors a commit on upstream `release/<version>` into `pinned/<version>` and records it in `pinned-sources.json`
 - `compile-ucp-schemas.sh` generates `compiled/<version>/` and `ucp-lock.json` from the pinned tree
 - `verify-compiled-schemas.sh` fails when the committed compiled set is stale (`composer sync:verify`)
 - `resolve-ucp-schema.sh` downloads and checks the `ucp-schema` binary pinned in `.ucp-schema-version`

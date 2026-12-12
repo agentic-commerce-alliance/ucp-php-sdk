@@ -1,0 +1,13 @@
+{
+  "repository": "https://github.com/Universal-Commerce-Protocol/ucp",
+  "versions": {
+    "2026-04-08": {
+      "branch": "release/2026-04-08",
+      "commit": "9c9d6fce39ffa8bf7cb66309c378b79fb75b5382"
+    },
+    "2026-08-25": {
+      "branch": "release/2026-08-25",
+      "commit": "cfba1e743f3ef364657b9d4e414f973cadc76f9d"
+    }
+  }
+}
