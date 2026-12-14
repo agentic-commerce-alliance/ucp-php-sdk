@@ -1,0 +1,5 @@
+# Kept out of the dist archive Composer installs. The split-packages workflow makes this directory
+# the root of its own repository, so the paths are relative to it.
+/tests export-ignore
+/AGENTS.md export-ignore
+/.gitattributes export-ignore

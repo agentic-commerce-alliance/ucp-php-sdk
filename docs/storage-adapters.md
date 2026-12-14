@@ -7,7 +7,9 @@ The Symfony bundle ships a default storage adapter based on Doctrine DBAL.
 - managed signing keys
 - idempotency records
 - OAuth state
-- platform-profile cache (with each entry's freshness and `ETag`, so the fetcher can honour the platform's `Cache-Control` and revalidate with `If-None-Match`; a repository implementing only the base interface keeps a fixed TTL)
+- platform-profile cache (with each entry's freshness and `ETag`, so the fetcher can revalidate with `If-None-Match`)
+- agent signing-key directory cache
+- discovery budget windows and per-URL backoff
 - negotiation sessions
 - signature replay nonces
 
@@ -19,11 +21,11 @@ Sensitive default-storage records are protected:
 
 Encrypted values in the default DBAL storage adapter fail closed. If an encrypted
 refresh token, managed private key, or idempotent response body cannot be decoded
-with the current application secret and encryption context, the repository raises
+with the current `storage.encryption_secret` and encryption context, the repository raises
 the decrypt error instead of treating the stored value as plaintext.
 
-The default encryptor derives its key from `%kernel.secret%`. Changing
-`%kernel.secret%` without re-encrypting existing SDK storage rows makes those
+The default encryptor (`DefaultSecretEncryptor`) derives its key from
+`storage.encryption_secret`. Changing `storage.encryption_secret` without re-encrypting existing SDK storage rows makes those
 encrypted rows unreadable. Rotate that secret only with an explicit migration
 plan, or purge short-lived SDK state such as OAuth state and idempotency rows
 where losing replay or cache state is acceptable.
@@ -50,7 +52,6 @@ Examples:
 
 - `ManagedSigningKeyRepositoryInterface`
 - `PlatformProfileCacheRepositoryInterface`
-- `NegotiationSessionRepositoryInterface`
 - `SignatureNonceRepositoryInterface`
 
 The merchant example app shows this boundary by keeping SDK state in SQLite while merchant state stays in JSON files.
@@ -67,15 +68,15 @@ The default DBAL repositories expect their tables to exist before they are used.
 They do not install or migrate the schema from request-time repository
 constructors.
 
-If you use the default DBAL storage adapter, run the schema bootstrapper during
-your app install, update, deployment, or startup lifecycle:
+If you use the default DBAL storage adapter, run `bin/console ucp:storage:bootstrap`, or the
+schema bootstrapper during your app install, update, deployment, or startup lifecycle:
 
 ```php
-use Ucp\Sdk\Symfony\Bridge\DoctrineDbal\SchemaBootstrapper;
+use Ucp\Sdk\Symfony\Storage\SchemaBootstrapper;
 
-final readonly class InstallUcpStorage
+final class InstallUcpStorage
 {
-    public function __construct(private SchemaBootstrapper $bootstrapper)
+    public function __construct(private readonly SchemaBootstrapper $bootstrapper)
     {
     }
 
@@ -88,7 +89,8 @@ final readonly class InstallUcpStorage
 
 `ensureSchema()` compares the current SDK-owned DBAL schema with the desired SDK
 schema and applies the necessary changes. Tables outside the SDK schema are left
-untouched.
+untouched. It never drops anything or changes a primary key, so tables created by 0.0.x need
+the manual migration in [upgrading-to-v1.md](upgrading-to-v1.md#storage).
 
 ## Retention And Cleanup
 

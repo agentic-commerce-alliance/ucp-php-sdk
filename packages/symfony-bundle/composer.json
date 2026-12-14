@@ -5,8 +5,10 @@
     "license": "MIT",
     "require": {
         "php": "^8.1",
+        "ext-ctype": "*",
         "ext-openssl": "*",
         "doctrine/dbal": "^3.7 || ^4.0",
+        "opis/json-schema": "^2.3",
         "psr/log": "^1.0 || ^2.0 || ^3.0",
         "symfony/config": "^6.4 || ^7.0",
         "symfony/console": "^6.4 || ^7.0",
@@ -19,7 +21,7 @@
         "symfony/http-foundation": "^6.4 || ^7.0",
         "symfony/http-kernel": "^6.4 || ^7.0",
         "symfony/routing": "^6.4 || ^7.0",
-        "ucp-php-sdk/core": ">=0.0.10 <0.1.0"
+        "ucp-php-sdk/core": "^1.0"
     },
     "autoload": {
         "psr-4": {

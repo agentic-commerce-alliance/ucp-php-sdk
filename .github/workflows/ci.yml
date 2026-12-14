@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - v1
 
 permissions:
   contents: read
@@ -60,11 +61,23 @@ jobs:
         with:
           name: complexity-report
           path: var/reports/complexity/
-      - name: Run full mutation sweep
-        if: matrix.php == '8.2'
-        run: docker compose run --rm php sh scripts/run-composer-in-ci.sh mutation:full
-  lint-php81:
-    name: lint (php-8.1)
+      # Pull requests mutate only the PHP files they add or change, against the floor in
+      # infection.full.json.dist. The whole-tree gates (protocol, security, full sweep) took ~16 of
+      # this leg's ~20 minutes, so they run weekly in mutation.yml, which opens an issue when one
+      # fails (decision G5 in docs/v1-decisions-log.md). A pull request touching no PHP source
+      # passes this step without running Infection.
+      - name: Mutation test the changed files
+        if: matrix.php == '8.2' && github.event_name == 'pull_request'
+        env:
+          MUTATION_BASE: origin/${{ github.base_ref }}
+        run: docker compose run --rm php sh scripts/run-composer-in-ci.sh mutation:changed
+  # The published packages declare "php": "^8.1" because Shopware 6.5 still runs on 8.1. The
+  # dev toolchain cannot install there (PHPUnit 11, Infection, Roave and composer-require-checker
+  # need 8.2), so this lane swaps in PHPUnit 10.5, drops the rest, and runs the test suite plus
+  # a lint of every published source. v1 once dropped 8.1 on the wrong premise that Symfony 6.4
+  # needs 8.2, and `readonly class` spread through 226 files with no lane to notice.
+  test-php81:
+    name: test (php-8.1)
     runs-on: ubuntu-latest
     env:
       PHP_VERSION: '8.1'
@@ -72,12 +85,77 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build PHP 8.1 container
         run: docker compose build php
-      # The dev toolchain (PHPUnit 11, infection, ...) requires PHP >= 8.2, so the
-      # full qa suite cannot run on 8.1. The published packages declare "php": "^8.1",
-      # so lint their sources on 8.1 to guarantee they parse there and guard against
-      # 8.2-only syntax (e.g. readonly classes) creeping back in.
+      - name: Resolve the PHP 8.1 toolchain
+        run: docker compose run --rm php sh scripts/prepare-php81-toolchain.sh
+      # The test suite does not load every class, so a file it never touches could still use
+      # 8.2-only syntax unnoticed. Linting each published source closes that gap.
       - name: Lint published sources on PHP 8.1
-        run: docker compose run --rm php sh -c 'find packages/core/src packages/symfony-bundle/src -name "*.php" -print0 | xargs -0 -n1 php -l'
+        run: docker compose run --rm php sh -c 'find packages/core/src packages/symfony-bundle/src -name "*.php" -print0 | xargs -0 -n1 php -l > /dev/null'
+      - name: Run tests on PHP 8.1
+        run: docker compose run --rm php vendor/bin/phpunit
+  # The additive schema bootstrap and every DBAL repository, run against the databases the SDK
+  # claims to support. SQLite alone cannot show a MySQL key-length or a PostgreSQL identifier
+  # problem, which is how the host column of #260 got dropped unnoticed.
+  #
+  # A DSN that is set but unreachable FAILS the test rather than skipping it, and
+  # UCP_STORAGE_REQUIRE_PLATFORMS makes a missing DSN fail too, so this job cannot go green
+  # by running SQLite three times.
+  storage-platforms:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ucp
+          MYSQL_DATABASE: ucp
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pucp"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: ucp
+          MARIADB_DATABASE: ucp
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ucp
+          POSTGRES_DB: ucp
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      UCP_STORAGE_MYSQL_DSN: mysql://root:ucp@127.0.0.1:3306/ucp
+      UCP_STORAGE_MARIADB_DSN: mariadb://root:ucp@127.0.0.1:3307/ucp
+      UCP_STORAGE_POSTGRES_DSN: postgres://postgres:ucp@127.0.0.1:5432/ucp
+      UCP_STORAGE_REQUIRE_PLATFORMS: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_sqlite, pdo_mysql, pdo_pgsql, openssl
+          coverage: none
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+      - name: Run the storage portability tests on every platform
+        run: composer test:storage-platforms
   # Two questions, and only one of them belongs to a pull request:
   #
   #   * does THIS pull request break compatibility?     -> blocking, baseline = target branch
@@ -88,8 +166,11 @@ jobs:
   # exactly that to #118 the moment the check started working. The second question is a
   # release question: pre-1.0 breaks are allowed, so its answer belongs in the changelog and
   # the version bump, not in a merge gate.
+  # Skipped for pull requests into `v1` (decision A3a): while v1 is pre-1.0 every change breaks
+  # the 0.0.x API by design, so the result was informational there and cost a runner for nothing.
+  # Runs again once 1.0.0 is tagged and pull requests target 1.x.
   bc:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && github.base_ref != 'v1'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -154,3 +235,30 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           TAG: ${{ steps.baseline.outputs.tag }}
         run: sh scripts/comment-bc-since-release.sh bc-since-release.log
+
+  # Asks upstream's validator, not ours. The PHPUnit suite checks the golden fixtures through
+  # Opis against an envelope that declares only checkout, so an extension field passes there as
+  # an unknown property. This runs the Rust `ucp-schema` CLI at the release pinned in
+  # .ucp-schema-version, composing every extension a fixture exercises, against the pinned
+  # schema tree. Outside the PHP matrix: it needs no PHP and its answer does not vary with it.
+  golden-fixtures:
+    name: golden fixtures vs upstream ucp-schema
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate golden fixtures with the pinned ucp-schema CLI
+        run: bash scripts/validate-golden-fixtures.sh
+
+  # The runtime validates against packages/core/resources/schema/compiled/, generated from the
+  # pinned tree by upstream's `ucp-schema generate-types`. This recompiles it with the CLI pinned
+  # in .ucp-schema-version and fails on any modified, deleted or untracked file, so the compiled
+  # set and ucp-lock.json cannot drift from the pinned schemas or the pinned CLI.
+  compiled-schemas:
+    name: compiled schemas are fresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Recompile the schemas and compare with the committed set
+        run: bash scripts/verify-compiled-schemas.sh

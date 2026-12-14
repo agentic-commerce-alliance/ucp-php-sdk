@@ -65,3 +65,435 @@
 # Ed25519 is what the spec recommends and what web-bot-auth builds on, so the alternative is not
 # supporting it. See CHANGELOG.md, "Added" under Unreleased: Ed25519 signing keys.
 [BC] ADDED: Case Ucp\Sdk\Enum\SignatureAlgorithm::Ed25519 was added
+
+# DynamicVersionRouteLoader mounts every shipped protocol version (v1 decision E1, RB4 in
+# docs/v1-decisions-log.md). See CHANGELOG.md, "Changed (breaking)" under Unreleased.
+[BC] CHANGED: Ucp\Sdk\Symfony\Routing\DynamicVersionRouteLoader was marked "@internal"
+[BC] CHANGED: The parameter $config of Ucp\Sdk\Symfony\Routing\DynamicVersionRouteLoader#__construct() changed from Ucp\Sdk\Config\RuntimeConfig to a non-contravariant Ucp\Sdk\Protocol\ProtocolPackRegistry
+
+# The Symfony request to URI step is a replaceable service (v1 decision FR9 in
+# docs/v1-decisions-log.md): SymfonyHttpBridge becomes a service the bundle controllers take.
+# The bundle wires the controllers itself, so only code that constructed them by hand is
+# affected. See CHANGELOG.md, "Changed (breaking)" under Unreleased: SymfonyHttpBridge.
+[BC] CHANGED: Method toSdkRequest() of class Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge changed scope from static to instance
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Symfony\Controller\OAuthController#__construct() increased from 3 to 4
+[BC] CHANGED: The parameter $identityLinking of Ucp\Sdk\Symfony\Controller\OAuthController#__construct() changed from Ucp\Sdk\Module\IdentityLinkingModule|null to a non-contravariant Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge
+[BC] CHANGED: The parameter $flow of Ucp\Sdk\Symfony\Controller\OAuthController#__construct() changed from Ucp\Sdk\Symfony\Bridge\OAuthAuthorizationFlow|null to a non-contravariant Ucp\Sdk\Module\IdentityLinkingModule|null
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Symfony\Controller\RestFrontController#__construct() increased from 1 to 2
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Symfony\Controller\PermalinkController#__construct() increased from 3 to 4
+[BC] CHANGED: The parameter $permalinks of Ucp\Sdk\Symfony\Controller\PermalinkController#__construct() changed from Ucp\Sdk\Module\PermalinkModule|null to a non-contravariant Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Symfony\Controller\DiscoveryController#__construct() increased from 5 to 6
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Symfony\Controller\EmbeddedController#__construct() increased from 3 to 4
+[BC] CHANGED: The parameter $renderers of Ucp\Sdk\Symfony\Controller\EmbeddedController#__construct() changed from iterable to a non-contravariant Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Symfony\Controller\A2aController#__construct() increased from 4 to 5
+
+# The token endpoint authenticates the client (v1 decision IL1 and IL3 in
+# docs/v1-decisions-log.md). Client authentication is a MUST in UCP identity linking, so the hook
+# is part of the existing interface rather than an optional second one. See CHANGELOG.md,
+# "Changed (breaking)" under Unreleased: the token endpoint authenticates the client.
+[BC] ADDED: Method authenticateClient() was added to interface Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface
+
+# The token endpoint serves only the grants the metadata advertises and the bundle can redeem
+# (v1 decisions IL6 and IL7 in docs/v1-decisions-log.md). The old default advertised
+# refresh_token while the endpoint refused it; IdentityLinkingModule hands the controller the
+# whole metadata instead of the auth methods alone. See CHANGELOG.md, "Changed (breaking)".
+[BC] REMOVED: Method Ucp\Sdk\Module\IdentityLinkingModule#tokenEndpointAuthMethods() was removed
+[BC] CHANGED: Default parameter value for parameter $grantTypesSupported of Ucp\Sdk\Domain\Capability\OAuthServerMetadata#__construct() changed from array (
+
+# Token revocation (v1 decision IL8 in docs/v1-decisions-log.md). UCP identity linking requires
+# RFC 7009 revocation of every business, so the hook is part of the existing interface rather than
+# an optional second one. See CHANGELOG.md, "Changed (breaking)" under Unreleased.
+[BC] ADDED: Method revokeToken() was added to interface Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface
+
+# identity_required and insufficient_scope (v1 decisions IL11 to IL16 in docs/v1-decisions-log.md),
+# which UCP identity linking requires and both pinned error_code.json files define. A new case
+# breaks only an exhaustive match over ProtocolErrorCode. See CHANGELOG.md under Unreleased.
+[BC] ADDED: Case Ucp\Sdk\Error\ProtocolErrorCode::IdentityRequired was added
+[BC] ADDED: Case Ucp\Sdk\Error\ProtocolErrorCode::InsufficientScope was added
+
+# Lazy stored session for checkout guards (v1 decision AR-C1 in docs/v1-decisions-log.md).
+# guard() takes ?StoredCheckout instead of ?array, so a completion reads the stored session only
+# when a guard needs it. See CHANGELOG.md, "Changed (breaking)" under Unreleased.
+[BC] CHANGED: The parameter $current of Ucp\Sdk\Module\Ap2MandateModule#guard() changed from array|null to a non-contravariant Ucp\Sdk\Provider\Extension\StoredCheckout|null
+[BC] ADDED: Parameter stored was added to Method guard() of class Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface
+[BC] CHANGED: The parameter $current of Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface#guard() changed from array|null to a non-contravariant Ucp\Sdk\Provider\Extension\StoredCheckout|null
+[BC] CHANGED: The parameter $current of Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface#guard() changed from array|null to Ucp\Sdk\Provider\Extension\StoredCheckout|null
+[BC] CHANGED: Parameter 1 of Ucp\Sdk\Provider\Extension\CheckoutExtensionInterface#guard() changed name from current to stored
+[BC] CHANGED: The parameter $current of Ucp\Sdk\Provider\Extension\CheckoutSplitPaymentsExtension#guard() changed from array|null to a non-contravariant Ucp\Sdk\Provider\Extension\StoredCheckout|null
+[BC] REMOVED: Constant Ucp\Sdk\Protocol\Version\V20260825\LocationCodec::OPERATION_SEARCH was removed
+[BC] REMOVED: Constant Ucp\Sdk\Protocol\Version\V20260825\LocationCodec::OPERATION_LOOKUP was removed
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Order\OrderExpectation#$destination changed from Ucp\Sdk\Domain\Common\JsonObject to Ucp\Sdk\Domain\Common\Address
+[BC] CHANGED: The parameter $destination of Ucp\Sdk\Domain\Order\OrderExpectation#__construct() changed from Ucp\Sdk\Domain\Common\JsonObject to a non-contravariant Ucp\Sdk\Domain\Common\Address
+
+# Typed context, signals and attribution on checkout and location, as on the cart and the
+# catalog. The raw arrays let an empty member leave as a JSON array, which the pinned checkout
+# schema rejects, and bypassed the version rules for context.location. CheckoutRequestReader
+# needs the common codec to decode them. See CHANGELOG.md, "Changed (breaking)" under Unreleased.
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Protocol\Version\Checkout\CheckoutRequestReader#__construct() increased from 1 to 2
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Capability\LocationLookupRequest#$context changed from array to Ucp\Sdk\Domain\Common\Context|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Capability\LocationLookupRequest#$signals changed from array to Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: Default parameter value for parameter $context of Ucp\Sdk\Domain\Capability\LocationLookupRequest#__construct() changed from array (
+[BC] CHANGED: Default parameter value for parameter $signals of Ucp\Sdk\Domain\Capability\LocationLookupRequest#__construct() changed from array (
+[BC] CHANGED: The parameter $context of Ucp\Sdk\Domain\Capability\LocationLookupRequest#__construct() changed from array to a non-contravariant Ucp\Sdk\Domain\Common\Context|null
+[BC] CHANGED: The parameter $signals of Ucp\Sdk\Domain\Capability\LocationLookupRequest#__construct() changed from array to a non-contravariant Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Capability\LocationSearchRequest#$context changed from array to Ucp\Sdk\Domain\Common\Context|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Capability\LocationSearchRequest#$signals changed from array to Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: Default parameter value for parameter $context of Ucp\Sdk\Domain\Capability\LocationSearchRequest#__construct() changed from array (
+[BC] CHANGED: Default parameter value for parameter $signals of Ucp\Sdk\Domain\Capability\LocationSearchRequest#__construct() changed from array (
+[BC] CHANGED: The parameter $context of Ucp\Sdk\Domain\Capability\LocationSearchRequest#__construct() changed from array to a non-contravariant Ucp\Sdk\Domain\Common\Context|null
+[BC] CHANGED: The parameter $signals of Ucp\Sdk\Domain\Capability\LocationSearchRequest#__construct() changed from array to a non-contravariant Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Checkout\Checkout#$context changed from array|null to Ucp\Sdk\Domain\Common\Context|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Checkout\Checkout#$signals changed from array|null to Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Checkout\Checkout#$attribution changed from array|null to Ucp\Sdk\Domain\Common\Attribution|null
+[BC] CHANGED: The parameter $context of Ucp\Sdk\Domain\Checkout\Checkout#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Context|null
+[BC] CHANGED: The parameter $signals of Ucp\Sdk\Domain\Checkout\Checkout#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: The parameter $attribution of Ucp\Sdk\Domain\Checkout\Checkout#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Attribution|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand#$context changed from array|null to Ucp\Sdk\Domain\Common\Context|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand#$signals changed from array|null to Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand#$attribution changed from array|null to Ucp\Sdk\Domain\Common\Attribution|null
+[BC] CHANGED: The parameter $context of Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Context|null
+[BC] CHANGED: The parameter $signals of Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: The parameter $attribution of Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Attribution|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand#$context changed from array|null to Ucp\Sdk\Domain\Common\Context|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand#$signals changed from array|null to Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand#$attribution changed from array|null to Ucp\Sdk\Domain\Common\Attribution|null
+[BC] CHANGED: The parameter $context of Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Context|null
+[BC] CHANGED: The parameter $signals of Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: The parameter $attribution of Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Attribution|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand#$signals changed from array|null to Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand#$attribution changed from array|null to Ucp\Sdk\Domain\Common\Attribution|null
+[BC] CHANGED: The parameter $signals of Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Signals|null
+[BC] CHANGED: The parameter $attribution of Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Attribution|null
+
+# ---------------------------------------------------------------------------------------------
+# Merging v1 into main (0.0.x -> 1.0.0).
+#
+# v1 is a ground-up replacement of the 0.0.x runtime (docs/v1-decisions-log.md, A1), so against
+# `main` as the baseline nearly every public symbol breaks. The breaks are the release:
+# docs/upgrading-to-v1.md and CHANGELOG.md, "Changed (breaking)" under Unreleased, describe them.
+# The entries below are the findings of the pull request check of v1 against main at e9a9dbc, so
+# that merge passes the blocking check.
+#
+# Delete this whole section in the first change on main after the merge: from then on the
+# baseline is v1 itself, every entry here is stale, and leaving them would hide the next break
+# with the same text.
+[BC] ADDED: Parameter tenantId was added to Method claimPending() of class Ucp\Sdk\Repository\IdempotencyRepositoryInterface
+[BC] CHANGED: The parameter $key of Ucp\Sdk\Repository\IdempotencyRepositoryInterface#claimPending() changed from string to a non-contravariant Ucp\Sdk\Repository\Record\IdempotencyKey
+[BC] CHANGED: The parameter $key of Ucp\Sdk\Repository\IdempotencyRepositoryInterface#claimPending() changed from string to Ucp\Sdk\Repository\Record\IdempotencyKey
+[BC] ADDED: Parameter tenantId was added to Method find() of class Ucp\Sdk\Repository\IdempotencyRepositoryInterface
+[BC] CHANGED: The return type of Ucp\Sdk\Repository\IdempotencyRepositoryInterface#find() changed from Ucp\Sdk\Model\IdempotencyRecord|null to the non-covariant Ucp\Sdk\Repository\Record\IdempotencyRecord|null
+[BC] CHANGED: The return type of Ucp\Sdk\Repository\IdempotencyRepositoryInterface#find() changed from Ucp\Sdk\Model\IdempotencyRecord|null to Ucp\Sdk\Repository\Record\IdempotencyRecord|null
+[BC] CHANGED: The parameter $key of Ucp\Sdk\Repository\IdempotencyRepositoryInterface#find() changed from string to a non-contravariant Ucp\Sdk\Repository\Record\IdempotencyKey
+[BC] CHANGED: The parameter $key of Ucp\Sdk\Repository\IdempotencyRepositoryInterface#find() changed from string to Ucp\Sdk\Repository\Record\IdempotencyKey
+[BC] ADDED: Parameter tenantId was added to Method save() of class Ucp\Sdk\Repository\IdempotencyRepositoryInterface
+[BC] CHANGED: The parameter $record of Ucp\Sdk\Repository\IdempotencyRepositoryInterface#save() changed from Ucp\Sdk\Model\IdempotencyRecord to a non-contravariant Ucp\Sdk\Repository\Record\IdempotencyRecord
+[BC] CHANGED: The parameter $record of Ucp\Sdk\Repository\IdempotencyRepositoryInterface#save() changed from Ucp\Sdk\Model\IdempotencyRecord to Ucp\Sdk\Repository\Record\IdempotencyRecord
+[BC] ADDED: Parameter tenantId was added to Method delete() of class Ucp\Sdk\Repository\IdempotencyRepositoryInterface
+[BC] CHANGED: The parameter $key of Ucp\Sdk\Repository\IdempotencyRepositoryInterface#delete() changed from string to a non-contravariant Ucp\Sdk\Repository\Record\IdempotencyKey
+[BC] CHANGED: The parameter $key of Ucp\Sdk\Repository\IdempotencyRepositoryInterface#delete() changed from string to Ucp\Sdk\Repository\Record\IdempotencyKey
+[BC] ADDED: Parameter tenantId was added to Method save() of class Ucp\Sdk\Repository\OAuthStateRepositoryInterface
+[BC] CHANGED: The parameter $state of Ucp\Sdk\Repository\OAuthStateRepositoryInterface#save() changed from Ucp\Sdk\Model\OAuthState to a non-contravariant Ucp\Sdk\Repository\Record\OAuthStateRecord
+[BC] CHANGED: The parameter $state of Ucp\Sdk\Repository\OAuthStateRepositoryInterface#save() changed from Ucp\Sdk\Model\OAuthState to Ucp\Sdk\Repository\Record\OAuthStateRecord
+[BC] ADDED: Parameter tenantId was added to Method consume() of class Ucp\Sdk\Repository\OAuthStateRepositoryInterface
+[BC] CHANGED: The return type of Ucp\Sdk\Repository\OAuthStateRepositoryInterface#consume() changed from Ucp\Sdk\Model\OAuthState|null to the non-covariant Ucp\Sdk\Repository\Record\OAuthStateRecord|null
+[BC] CHANGED: The return type of Ucp\Sdk\Repository\OAuthStateRepositoryInterface#consume() changed from Ucp\Sdk\Model\OAuthState|null to Ucp\Sdk\Repository\Record\OAuthStateRecord|null
+[BC] ADDED: Parameter document was added to Method save() of class Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface
+[BC] ADDED: Parameter tenantId was added to Method save() of class Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface
+[BC] CHANGED: The parameter $uri of Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface#save() changed from string to a non-contravariant Ucp\Sdk\Repository\Record\CachedDocument
+[BC] CHANGED: The parameter $directory of Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface#save() changed from Ucp\Sdk\Model\Security\AgentKeyDirectory to a non-contravariant string|null
+[BC] CHANGED: The parameter $uri of Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface#save() changed from string to Ucp\Sdk\Repository\Record\CachedDocument
+[BC] CHANGED: The parameter $directory of Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface#save() changed from Ucp\Sdk\Model\Security\AgentKeyDirectory to string|null
+[BC] CHANGED: Parameter 0 of Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface#save() changed name from uri to document
+[BC] CHANGED: Parameter 1 of Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface#save() changed name from directory to tenantId
+[BC] ADDED: Parameter tenantId was added to Method find() of class Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface
+[BC] CHANGED: Default parameter value for parameter $allowExpired of Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface#find() changed from false to NULL
+[BC] CHANGED: The return type of Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface#find() changed from Ucp\Sdk\Model\Security\AgentKeyDirectory|null to the non-covariant Ucp\Sdk\Repository\Record\CachedDocument|null
+[BC] CHANGED: The return type of Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface#find() changed from Ucp\Sdk\Model\Security\AgentKeyDirectory|null to Ucp\Sdk\Repository\Record\CachedDocument|null
+[BC] CHANGED: The parameter $allowExpired of Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface#find() changed from bool to a non-contravariant string|null
+[BC] CHANGED: The parameter $allowExpired of Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface#find() changed from bool to string|null
+[BC] CHANGED: Parameter 1 of Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface#find() changed name from allowExpired to tenantId
+[BC] ADDED: Parameter tenantId was added to Method delete() of class Ucp\Sdk\Repository\AgentKeyDirectoryCacheRepositoryInterface
+[BC] ADDED: Parameter tenantId was added to Method countFetch() of class Ucp\Sdk\Repository\DiscoveryBudgetRepositoryInterface
+[BC] ADDED: Parameter tenantId was added to Method retryAfter() of class Ucp\Sdk\Repository\DiscoveryBudgetRepositoryInterface
+[BC] ADDED: Parameter tenantId was added to Method recordFailure() of class Ucp\Sdk\Repository\DiscoveryBudgetRepositoryInterface
+[BC] ADDED: Parameter tenantId was added to Method extendBackoff() of class Ucp\Sdk\Repository\DiscoveryBudgetRepositoryInterface
+[BC] ADDED: Parameter tenantId was added to Method clearFailures() of class Ucp\Sdk\Repository\DiscoveryBudgetRepositoryInterface
+[BC] REMOVED: Method Ucp\Sdk\Repository\PlatformProfileCacheRepositoryInterface#all() was removed
+[BC] ADDED: Parameter document was added to Method save() of class Ucp\Sdk\Repository\PlatformProfileCacheRepositoryInterface
+[BC] ADDED: Parameter tenantId was added to Method save() of class Ucp\Sdk\Repository\PlatformProfileCacheRepositoryInterface
+[BC] CHANGED: The parameter $uri of Ucp\Sdk\Repository\PlatformProfileCacheRepositoryInterface#save() changed from string to a non-contravariant Ucp\Sdk\Repository\Record\CachedDocument
+[BC] CHANGED: The parameter $profile of Ucp\Sdk\Repository\PlatformProfileCacheRepositoryInterface#save() changed from Ucp\Sdk\Model\Profile\PlatformProfile to a non-contravariant string|null
+[BC] CHANGED: The parameter $uri of Ucp\Sdk\Repository\PlatformProfileCacheRepositoryInterface#save() changed from string to Ucp\Sdk\Repository\Record\CachedDocument
+[BC] CHANGED: The parameter $profile of Ucp\Sdk\Repository\PlatformProfileCacheRepositoryInterface#save() changed from Ucp\Sdk\Model\Profile\PlatformProfile to string|null
+[BC] CHANGED: Parameter 0 of Ucp\Sdk\Repository\PlatformProfileCacheRepositoryInterface#save() changed name from uri to document
+[BC] CHANGED: Parameter 1 of Ucp\Sdk\Repository\PlatformProfileCacheRepositoryInterface#save() changed name from profile to tenantId
+[BC] ADDED: Parameter tenantId was added to Method find() of class Ucp\Sdk\Repository\PlatformProfileCacheRepositoryInterface
+[BC] CHANGED: Default parameter value for parameter $allowExpired of Ucp\Sdk\Repository\PlatformProfileCacheRepositoryInterface#find() changed from false to NULL
+[BC] CHANGED: The return type of Ucp\Sdk\Repository\PlatformProfileCacheRepositoryInterface#find() changed from Ucp\Sdk\Model\Profile\PlatformProfile|null to the non-covariant Ucp\Sdk\Repository\Record\CachedDocument|null
+[BC] CHANGED: The return type of Ucp\Sdk\Repository\PlatformProfileCacheRepositoryInterface#find() changed from Ucp\Sdk\Model\Profile\PlatformProfile|null to Ucp\Sdk\Repository\Record\CachedDocument|null
+[BC] CHANGED: The parameter $allowExpired of Ucp\Sdk\Repository\PlatformProfileCacheRepositoryInterface#find() changed from bool to a non-contravariant string|null
+[BC] CHANGED: The parameter $allowExpired of Ucp\Sdk\Repository\PlatformProfileCacheRepositoryInterface#find() changed from bool to string|null
+[BC] CHANGED: Parameter 1 of Ucp\Sdk\Repository\PlatformProfileCacheRepositoryInterface#find() changed name from allowExpired to tenantId
+[BC] ADDED: Parameter tenantId was added to Method delete() of class Ucp\Sdk\Repository\PlatformProfileCacheRepositoryInterface
+[BC] ADDED: Method save() was added to interface Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface
+[BC] ADDED: Method find() was added to interface Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface
+[BC] ADDED: Method delete() was added to interface Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface
+[BC] ADDED: Method all() was added to interface Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface
+[BC] REMOVED: Method Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface#saveManaged() was removed
+[BC] REMOVED: Method Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface#findManaged() was removed
+[BC] REMOVED: Method Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface#deleteManaged() was removed
+[BC] REMOVED: Method Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface#allManaged() was removed
+[BC] ADDED: Parameter tenantId was added to Method active() of class Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface
+[BC] ADDED: Parameter olderThanUnixTimestamp was added to Method purgeRetired() of class Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface
+[BC] CHANGED: The parameter $olderThanIso8601 of Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface#purgeRetired() changed from string to a non-contravariant int
+[BC] CHANGED: The parameter $olderThanIso8601 of Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface#purgeRetired() changed from string to int
+[BC] CHANGED: Parameter 0 of Ucp\Sdk\Repository\ManagedSigningKeyRepositoryInterface#purgeRetired() changed name from olderThanIso8601 to olderThanUnixTimestamp
+[BC] ADDED: Method consume() was added to interface Ucp\Sdk\Repository\SignatureNonceRepositoryInterface
+[BC] REMOVED: Method Ucp\Sdk\Repository\SignatureNonceRepositoryInterface#save() was removed
+[BC] REMOVED: Method Ucp\Sdk\Repository\SignatureNonceRepositoryInterface#saveIfNew() was removed
+[BC] ADDED: Parameter keyId was added to Method has() of class Ucp\Sdk\Repository\SignatureNonceRepositoryInterface
+[BC] ADDED: Parameter nonce was added to Method has() of class Ucp\Sdk\Repository\SignatureNonceRepositoryInterface
+[BC] ADDED: Parameter tenantId was added to Method has() of class Ucp\Sdk\Repository\SignatureNonceRepositoryInterface
+[BC] CHANGED: Parameter 1 of Ucp\Sdk\Repository\SignatureNonceRepositoryInterface#has() changed name from kid to keyId
+[BC] CHANGED: Parameter 2 of Ucp\Sdk\Repository\SignatureNonceRepositoryInterface#has() changed name from signatureHash to nonce
+[BC] ADDED: Parameter nowUnixTimestamp was added to Method purgeExpired() of class Ucp\Sdk\Repository\SignatureNonceRepositoryInterface
+[BC] CHANGED: Parameter 0 of Ucp\Sdk\Repository\SignatureNonceRepositoryInterface#purgeExpired() changed name from olderThanUnixTimestamp to nowUnixTimestamp
+[BC] REMOVED: Class Ucp\Sdk\Repository\RevalidatingPlatformProfileCacheRepositoryInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Repository\TenantAwareManagedSigningKeyRepositoryInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Repository\NegotiationSessionRepositoryInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Protocol\UcpEnvelope has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Protocol\UcpOperationResponse has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Protocol\UcpOperationPayload has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Webhook\OrderWebhookPayload has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Webhook\WebhookDispatchResult has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Profile\ServiceEndpoint has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Profile\PaymentHandlerDescriptor has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Profile\CapabilityDescriptor has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Profile\CapabilityRequirements has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Profile\ProfileBuildInput has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Profile\PlatformProfile has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Profile\CachedPlatformProfile has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Profile\VersionRange has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Checkout\CheckoutCompleteRequest has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Checkout\ConsentPurpose has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Checkout\OrderConfirmation has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Checkout\DiscountCode has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Checkout\CheckoutCreateRequest has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Checkout\PaymentInstrument has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Checkout\BuyerConsent has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Checkout\FulfillmentSelection has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Checkout\Checkout has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Checkout\CheckoutUpdateRequest has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Common\Media has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Common\Money has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Common\MonetaryAmount has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Common\Measure has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Common\Signals has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Common\UnitPrice has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Common\Buyer has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Common\UcpErrorDescriptor has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Common\LineItem has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Common\Link has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Common\Unit has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Common\Message has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\IdempotencyRecord has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Http\HttpResponseChunkInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Http\HttpRequest has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Http\HttpResponseInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Http\HttpResponse has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Cart\CartUpdateRequest has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Cart\CartCreateRequest has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Cart\Cart has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\RequestContext has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Negotiation\NegotiatedCapabilities has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Negotiation\NegotiationSession has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\OAuthState has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Catalog\CatalogSearchResponse has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Catalog\CatalogSearchRequest has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Catalog\CatalogLookupRequest has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Catalog\CatalogProductResponse has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Catalog\Product has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Catalog\CatalogLookupResponse has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Catalog\CatalogProductRequest has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Identity\OAuthTokenResponse has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Identity\OAuthMetadata has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Identity\OAuthTokenRequest has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Identity\OAuthAuthorizationRequest has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Config\DiscoveryBudget has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Config\RuntimeConfiguration has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Order\OrderView has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Order\Adjustment has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Order\AdjustmentLineItem has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Security\PublicSigningKey has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Security\AgentKeyDirectory has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Security\MerchantAuthorizationVerificationResult has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Security\ManagedSigningKey has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Model\Security\SignatureVerificationResult has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Contract\DiscountCapabilityInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Contract\CatalogCapabilityInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Contract\CartCapabilityInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Contract\IdentityLinkingCapabilityInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Contract\OrderCapabilityInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Contract\OrderWebhookEnricherInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Contract\CheckoutCapabilityInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Contract\ProfileSigningKeyProviderInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Contract\CheckoutResponseAugmenterInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Contract\PaymentHandlerInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Contract\CapabilityInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Contract\PaymentAwareCheckoutCapabilityInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Contract\ProfileContributorInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Contract\TokenizationCapabilityInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Contract\CheckoutRequestValidatorInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Contract\PaymentMandateVerifierInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Event\CheckoutResponsePreparedEvent has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Event\PaymentMandateVerificationEvent has been deleted
+[BC] REMOVED: Method Ucp\Sdk\Event\VersionNegotiationObservedEvent#getObservedVersion() was removed
+[BC] REMOVED: Method Ucp\Sdk\Event\VersionNegotiationObservedEvent#getServedVersion() was removed
+[BC] REMOVED: Method Ucp\Sdk\Event\VersionNegotiationObservedEvent#getAgentProfileUri() was removed
+[BC] REMOVED: Method Ucp\Sdk\Event\VersionNegotiationObservedEvent#getOutcome() was removed
+[BC] CHANGED: The parameter $agentProfileUri of Ucp\Sdk\Event\VersionNegotiationObservedEvent#__construct() changed from string|null to a non-contravariant Ucp\Sdk\Enum\VersionNegotiationOutcome
+[BC] CHANGED: The parameter $outcome of Ucp\Sdk\Event\VersionNegotiationObservedEvent#__construct() changed from Ucp\Sdk\Enum\VersionNegotiationOutcome to a non-contravariant string
+[BC] REMOVED: Class Ucp\Sdk\Event\ProfileBuiltEvent has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Event\CheckoutRequestReceivedEvent has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Event\OrderWebhookDispatchEvent has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Enum\AdjustmentStatus has been deleted
+[BC] REMOVED: Method Ucp\Sdk\Enum\UcpProtocolVersion::isSupported() was removed
+[BC] REMOVED: Method Ucp\Sdk\Enum\UcpProtocolVersion::isKnown() was removed
+[BC] REMOVED: Method Ucp\Sdk\Enum\UcpProtocolVersion::supportedVersions() was removed
+[BC] REMOVED: Case Ucp\Sdk\Enum\UcpResponseStatus::Processing was removed
+[BC] ADDED: Case Ucp\Sdk\Enum\UcpCapability::Permalink was added
+[BC] ADDED: Case Ucp\Sdk\Enum\UcpCapability::Loyalty was added
+[BC] ADDED: Case Ucp\Sdk\Enum\UcpCapability::LocationSearch was added
+[BC] ADDED: Case Ucp\Sdk\Enum\UcpCapability::LocationLookup was added
+[BC] ADDED: Case Ucp\Sdk\Enum\UcpCapability::PaymentAuthentication was added
+[BC] ADDED: Case Ucp\Sdk\Enum\UcpCapability::PaymentSplitPayments was added
+[BC] ADDED: Case Ucp\Sdk\Enum\UcpCapability::PaymentTerms was added
+[BC] ADDED: Case Ucp\Sdk\Enum\UcpCapability::PaymentAp2Mandate was added
+[BC] ADDED: Case Ucp\Sdk\Enum\UcpCapability::Ask was added
+[BC] ADDED: Case Ucp\Sdk\Enum\UcpCapability::Ap2MandateLegacy was added
+[BC] REMOVED: Class Ucp\Sdk\Enum\CheckoutStatus has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Exception\ValidationException has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Exception\IdempotencyConflictException has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Exception\NegotiationException has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Exception\SignatureException has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Exception\UcpException has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Exception\UnsupportedCapabilityException has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Exception\ResourceNotFoundException has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Exception\AgentProfileException has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Exception\ConfigurationException has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Exception\OAuthException has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Adapter\AdapterBackedCartCapability has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Adapter\OrderAdapterInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Adapter\AdapterBackedCheckoutCapability has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Adapter\AdapterBackedCatalogCapability has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Adapter\PaymentAdapterInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Adapter\IdentityLinkingAdapterInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Adapter\CatalogAdapterInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Adapter\CheckoutAdapterInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Adapter\AdapterBackedDiscountCapability has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Adapter\CartAdapterInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Adapter\AdapterBackedTokenizationCapability has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Adapter\AdapterBackedIdentityLinkingCapability has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Adapter\PaymentAwareCheckoutAdapterInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Adapter\DiscountAdapterInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Adapter\AdapterBackedOrderCapability has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Service\RequestSignatureServiceInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Service\MerchantAuthorizationServiceInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Service\ResponseSignatureServiceInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Service\RuntimeConfigurationResolverInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Service\ProtocolValidatorInterface has been deleted
+[BC] ADDED: Parameter version was added to Method validate() of class Ucp\Sdk\Service\SchemaValidatorInterface
+[BC] ADDED: Parameter schema was added to Method validate() of class Ucp\Sdk\Service\SchemaValidatorInterface
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Service\SchemaValidatorInterface#validate() increased from 2 to 3
+[BC] CHANGED: The return type of Ucp\Sdk\Service\SchemaValidatorInterface#validate() changed from void to the non-covariant array
+[BC] CHANGED: The return type of Ucp\Sdk\Service\SchemaValidatorInterface#validate() changed from void to array
+[BC] CHANGED: The parameter $schemaName of Ucp\Sdk\Service\SchemaValidatorInterface#validate() changed from string to a non-contravariant Ucp\Sdk\Enum\UcpProtocolVersion
+[BC] CHANGED: The parameter $payload of Ucp\Sdk\Service\SchemaValidatorInterface#validate() changed from array to a non-contravariant Ucp\Sdk\Protocol\SchemaReference
+[BC] CHANGED: The parameter $schemaName of Ucp\Sdk\Service\SchemaValidatorInterface#validate() changed from string to Ucp\Sdk\Enum\UcpProtocolVersion
+[BC] CHANGED: The parameter $payload of Ucp\Sdk\Service\SchemaValidatorInterface#validate() changed from array to Ucp\Sdk\Protocol\SchemaReference
+[BC] CHANGED: Parameter 0 of Ucp\Sdk\Service\SchemaValidatorInterface#validate() changed name from schemaName to version
+[BC] CHANGED: Parameter 1 of Ucp\Sdk\Service\SchemaValidatorInterface#validate() changed name from payload to schema
+[BC] ADDED: Parameter business was added to Method negotiate() of class Ucp\Sdk\Service\CapabilityNegotiatorInterface
+[BC] ADDED: Parameter platform was added to Method negotiate() of class Ucp\Sdk\Service\CapabilityNegotiatorInterface
+[BC] ADDED: Parameter requirements was added to Method negotiate() of class Ucp\Sdk\Service\CapabilityNegotiatorInterface
+[BC] CHANGED: The return type of Ucp\Sdk\Service\CapabilityNegotiatorInterface#negotiate() changed from Ucp\Sdk\Model\Negotiation\NegotiatedCapabilities to the non-covariant Ucp\Sdk\Domain\Negotiation\NegotiationResult
+[BC] CHANGED: The return type of Ucp\Sdk\Service\CapabilityNegotiatorInterface#negotiate() changed from Ucp\Sdk\Model\Negotiation\NegotiatedCapabilities to Ucp\Sdk\Domain\Negotiation\NegotiationResult
+[BC] CHANGED: The parameter $platformProfile of Ucp\Sdk\Service\CapabilityNegotiatorInterface#negotiate() changed from Ucp\Sdk\Model\Profile\PlatformProfile|null to a non-contravariant Ucp\Sdk\Domain\Profile\BusinessProfile
+[BC] CHANGED: The parameter $context of Ucp\Sdk\Service\CapabilityNegotiatorInterface#negotiate() changed from Ucp\Sdk\Model\RequestContext to a non-contravariant Ucp\Sdk\Domain\Profile\PlatformProfile
+[BC] CHANGED: The parameter $platformProfile of Ucp\Sdk\Service\CapabilityNegotiatorInterface#negotiate() changed from Ucp\Sdk\Model\Profile\PlatformProfile|null to Ucp\Sdk\Domain\Profile\BusinessProfile
+[BC] CHANGED: The parameter $context of Ucp\Sdk\Service\CapabilityNegotiatorInterface#negotiate() changed from Ucp\Sdk\Model\RequestContext to Ucp\Sdk\Domain\Profile\PlatformProfile
+[BC] CHANGED: Parameter 0 of Ucp\Sdk\Service\CapabilityNegotiatorInterface#negotiate() changed name from platformProfile to business
+[BC] CHANGED: Parameter 1 of Ucp\Sdk\Service\CapabilityNegotiatorInterface#negotiate() changed name from context to platform
+[BC] REMOVED: Class Ucp\Sdk\Service\CapabilityRegistryInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Service\PolicyAwareAgentProfileFetcherInterface has been deleted
+[BC] ADDED: Parameter profileUri was added to Method fetch() of class Ucp\Sdk\Service\AgentProfileFetcherInterface
+[BC] ADDED: Parameter config was added to Method fetch() of class Ucp\Sdk\Service\AgentProfileFetcherInterface
+[BC] ADDED: Parameter codec was added to Method fetch() of class Ucp\Sdk\Service\AgentProfileFetcherInterface
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Service\AgentProfileFetcherInterface#fetch() increased from 1 to 3
+[BC] CHANGED: The return type of Ucp\Sdk\Service\AgentProfileFetcherInterface#fetch() changed from Ucp\Sdk\Model\Profile\PlatformProfile to the non-covariant Ucp\Sdk\Domain\Profile\PlatformProfile
+[BC] CHANGED: The return type of Ucp\Sdk\Service\AgentProfileFetcherInterface#fetch() changed from Ucp\Sdk\Model\Profile\PlatformProfile to Ucp\Sdk\Domain\Profile\PlatformProfile
+[BC] CHANGED: Parameter 0 of Ucp\Sdk\Service\AgentProfileFetcherInterface#fetch() changed name from uri to profileUri
+[BC] REMOVED: Class Ucp\Sdk\Service\DeterministicJsonInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Service\HttpClientInterface has been deleted
+[BC] ADDED: Parameter order was added to Method publish() of class Ucp\Sdk\Service\OrderWebhookPublisherInterface
+[BC] ADDED: Parameter config was added to Method publish() of class Ucp\Sdk\Service\OrderWebhookPublisherInterface
+[BC] ADDED: Parameter eventId was added to Method publish() of class Ucp\Sdk\Service\OrderWebhookPublisherInterface
+[BC] ADDED: Parameter targetVersion was added to Method publish() of class Ucp\Sdk\Service\OrderWebhookPublisherInterface
+[BC] CHANGED: The return type of Ucp\Sdk\Service\OrderWebhookPublisherInterface#publish() changed from Ucp\Sdk\Model\Webhook\WebhookDispatchResult to the non-covariant Ucp\Sdk\Domain\Webhook\WebhookDispatchResult
+[BC] CHANGED: The return type of Ucp\Sdk\Service\OrderWebhookPublisherInterface#publish() changed from Ucp\Sdk\Model\Webhook\WebhookDispatchResult to Ucp\Sdk\Domain\Webhook\WebhookDispatchResult
+[BC] CHANGED: The parameter $targetUrl of Ucp\Sdk\Service\OrderWebhookPublisherInterface#publish() changed from string to a non-contravariant Ucp\Sdk\Domain\Order\Order
+[BC] CHANGED: The parameter $payload of Ucp\Sdk\Service\OrderWebhookPublisherInterface#publish() changed from Ucp\Sdk\Model\Webhook\OrderWebhookPayload to a non-contravariant string
+[BC] CHANGED: The parameter $context of Ucp\Sdk\Service\OrderWebhookPublisherInterface#publish() changed from Ucp\Sdk\Model\RequestContext to a non-contravariant Ucp\Sdk\Config\RuntimeConfig
+[BC] CHANGED: The parameter $targetUrl of Ucp\Sdk\Service\OrderWebhookPublisherInterface#publish() changed from string to Ucp\Sdk\Domain\Order\Order
+[BC] CHANGED: The parameter $payload of Ucp\Sdk\Service\OrderWebhookPublisherInterface#publish() changed from Ucp\Sdk\Model\Webhook\OrderWebhookPayload to string
+[BC] CHANGED: The parameter $context of Ucp\Sdk\Service\OrderWebhookPublisherInterface#publish() changed from Ucp\Sdk\Model\RequestContext to Ucp\Sdk\Config\RuntimeConfig
+[BC] CHANGED: Parameter 0 of Ucp\Sdk\Service\OrderWebhookPublisherInterface#publish() changed name from targetUrl to order
+[BC] CHANGED: Parameter 1 of Ucp\Sdk\Service\OrderWebhookPublisherInterface#publish() changed name from payload to targetUrl
+[BC] CHANGED: Parameter 2 of Ucp\Sdk\Service\OrderWebhookPublisherInterface#publish() changed name from context to config
+[BC] SKIPPED: An enum expression Ucp\Sdk\Enum\SignatureAlgorithm::Es256 is not supported in method Ucp\Sdk\Service\SigningKeyManagerInterface::generate() in file /src/Service/SigningKeyManagerInterface.php (line 19)
+[BC] CHANGED: The return type of Ucp\Sdk\Service\SigningKeyManagerInterface#generate() changed from Ucp\Sdk\Model\Security\ManagedSigningKey to the non-covariant Ucp\Sdk\Domain\Security\ManagedSigningKey
+[BC] CHANGED: The return type of Ucp\Sdk\Service\SigningKeyManagerInterface#generate() changed from Ucp\Sdk\Model\Security\ManagedSigningKey to Ucp\Sdk\Domain\Security\ManagedSigningKey
+[BC] CHANGED: The parameter $algorithm of Ucp\Sdk\Service\SigningKeyManagerInterface#generate() changed from string to a non-contravariant Ucp\Sdk\Enum\SignatureAlgorithm
+[BC] CHANGED: The parameter $algorithm of Ucp\Sdk\Service\SigningKeyManagerInterface#generate() changed from string to Ucp\Sdk\Enum\SignatureAlgorithm
+[BC] CHANGED: The return type of Ucp\Sdk\Service\SigningKeyManagerInterface#toPublicKey() changed from Ucp\Sdk\Model\Security\PublicSigningKey to the non-covariant Ucp\Sdk\Domain\Security\PublicSigningKey
+[BC] CHANGED: The return type of Ucp\Sdk\Service\SigningKeyManagerInterface#toPublicKey() changed from Ucp\Sdk\Model\Security\PublicSigningKey to Ucp\Sdk\Domain\Security\PublicSigningKey
+[BC] CHANGED: The parameter $key of Ucp\Sdk\Service\SigningKeyManagerInterface#toPublicKey() changed from Ucp\Sdk\Model\Security\ManagedSigningKey to a non-contravariant Ucp\Sdk\Domain\Security\ManagedSigningKey
+[BC] CHANGED: The parameter $key of Ucp\Sdk\Service\SigningKeyManagerInterface#toPublicKey() changed from Ucp\Sdk\Model\Security\ManagedSigningKey to Ucp\Sdk\Domain\Security\ManagedSigningKey
+[BC] CHANGED: The return type of Ucp\Sdk\Service\SigningKeyManagerInterface#publicKeyFromJwk() changed from Ucp\Sdk\Model\Security\PublicSigningKey to the non-covariant Ucp\Sdk\Domain\Security\PublicSigningKey
+[BC] CHANGED: The return type of Ucp\Sdk\Service\SigningKeyManagerInterface#publicKeyFromJwk() changed from Ucp\Sdk\Model\Security\PublicSigningKey to Ucp\Sdk\Domain\Security\PublicSigningKey
+[BC] ADDED: Parameter keyDirectoryUri was added to Method fetch() of class Ucp\Sdk\Service\AgentKeyDirectoryFetcherInterface
+[BC] ADDED: Parameter config was added to Method fetch() of class Ucp\Sdk\Service\AgentKeyDirectoryFetcherInterface
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Service\AgentKeyDirectoryFetcherInterface#fetch() increased from 1 to 2
+[BC] CHANGED: The return type of Ucp\Sdk\Service\AgentKeyDirectoryFetcherInterface#fetch() changed from Ucp\Sdk\Model\Security\AgentKeyDirectory to the non-covariant Ucp\Sdk\Domain\Security\AgentKeyDirectory
+[BC] CHANGED: The return type of Ucp\Sdk\Service\AgentKeyDirectoryFetcherInterface#fetch() changed from Ucp\Sdk\Model\Security\AgentKeyDirectory to Ucp\Sdk\Domain\Security\AgentKeyDirectory
+[BC] CHANGED: Parameter 0 of Ucp\Sdk\Service\AgentKeyDirectoryFetcherInterface#fetch() changed name from uri to keyDirectoryUri
+[BC] REMOVED: Class Ucp\Sdk\Service\SignatureReplayGuardInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Service\PaymentHandlerRegistryInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Service\RequestScopedAgentProfileFetcherInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Service\HttpRequestContextFactoryInterface has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Service\IdempotencyServiceInterface has been deleted
+[BC] ADDED: Parameter config was added to Method build() of class Ucp\Sdk\Service\ProfileBuilderInterface
+[BC] ADDED: Parameter pack was added to Method build() of class Ucp\Sdk\Service\ProfileBuilderInterface
+[BC] ADDED: Parameter keys was added to Method build() of class Ucp\Sdk\Service\ProfileBuilderInterface
+[BC] CHANGED: The number of required arguments for Ucp\Sdk\Service\ProfileBuilderInterface#build() increased from 1 to 2
+[BC] CHANGED: The return type of Ucp\Sdk\Service\ProfileBuilderInterface#build() changed from Ucp\Sdk\Model\Profile\PlatformProfile to the non-covariant Ucp\Sdk\Domain\Profile\BusinessProfile
+[BC] CHANGED: The return type of Ucp\Sdk\Service\ProfileBuilderInterface#build() changed from Ucp\Sdk\Model\Profile\PlatformProfile to Ucp\Sdk\Domain\Profile\BusinessProfile
+[BC] CHANGED: The parameter $input of Ucp\Sdk\Service\ProfileBuilderInterface#build() changed from Ucp\Sdk\Model\Profile\ProfileBuildInput to a non-contravariant Ucp\Sdk\Config\RuntimeConfig
+[BC] CHANGED: The parameter $input of Ucp\Sdk\Service\ProfileBuilderInterface#build() changed from Ucp\Sdk\Model\Profile\ProfileBuildInput to Ucp\Sdk\Config\RuntimeConfig
+[BC] CHANGED: Parameter 0 of Ucp\Sdk\Service\ProfileBuilderInterface#build() changed name from input to config
+[BC] REMOVED: Class Ucp\Sdk\Symfony\Operation\ShoppingOperationRequest has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Symfony\Operation\ShoppingOperationExecutor has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Symfony\Command\PurgeSignatureNoncesCommand has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Symfony\Command\RetireSigningKeyCommand has been deleted
+[BC] CHANGED: The parameter $cleanupService of Ucp\Sdk\Symfony\Command\StorageCleanupCommand#__construct() changed from Ucp\Sdk\Symfony\Bridge\DefaultStorage\StorageCleanupService to a non-contravariant Ucp\Sdk\Symfony\Storage\StorageCleanupService
+[BC] REMOVED: Class Ucp\Sdk\Symfony\Command\InteractsWithSigningKeyTenant has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Symfony\Command\DeleteSigningKeyCommand has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Symfony\Command\ListSigningKeysCommand has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Symfony\Command\GenerateSigningKeyCommand has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Symfony\Command\ShowPublicSigningKeysCommand has been deleted
+[BC] ADDED: Parameter page was added to Method render() of class Ucp\Sdk\Symfony\Bridge\EmbeddedPageRendererInterface
+[BC] CHANGED: The parameter $type of Ucp\Sdk\Symfony\Bridge\EmbeddedPageRendererInterface#render() changed from string to a non-contravariant Ucp\Sdk\Symfony\Bridge\EmbeddedPage
+[BC] CHANGED: The parameter $type of Ucp\Sdk\Symfony\Bridge\EmbeddedPageRendererInterface#render() changed from string to Ucp\Sdk\Symfony\Bridge\EmbeddedPage
+[BC] CHANGED: Parameter 0 of Ucp\Sdk\Symfony\Bridge\EmbeddedPageRendererInterface#render() changed name from type to page
+[BC] REMOVED: Class Ucp\Sdk\Symfony\Bridge\DoctrineDbal\SchemaBootstrapper has been deleted
+[BC] REMOVED: Class Ucp\Sdk\Symfony\UcpSdkConfiguration has been deleted

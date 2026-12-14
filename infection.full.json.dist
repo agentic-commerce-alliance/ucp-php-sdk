@@ -4,14 +4,7 @@
     "minCoveredMsi": 79,
     "source": {
         "directories": [
-            "packages/core/src/Internal",
-            "packages/symfony-bundle/src/Bridge",
-            "packages/symfony-bundle/src/EventListener"
-        ],
-        "excludes": [
-            "packages/symfony-bundle/src/DependencyInjection",
-            "packages/symfony-bundle/src/UcpSdkBundle.php",
-            "packages/symfony-bundle/src/UcpSdkConfiguration.php"
+            "packages/core/src"
         ]
     },
     "logs": {

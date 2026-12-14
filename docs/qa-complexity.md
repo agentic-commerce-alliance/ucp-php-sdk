@@ -1,17 +1,20 @@
 # Complexity QA
 
 This check finds the code that is hardest to read and change, and says what to do about it.
-It measures four things:
+It measures five things:
 
 1. **Cognitive complexity** per function, as SonarSource defines it. Nesting costs more than
    sequence, so a flat list of guard clauses scores lower than the same logic nested.
-2. **Parameter count** per function. Data constructors are left out: a constructor with an
+2. **Cyclomatic complexity** per function, McCabe's count of independent paths: one, plus one
+   per decision point. It says how many test cases full branch coverage needs, and it does not
+   care about nesting, so it catches long flat condition chains cognitive complexity forgives.
+3. **Parameter count** per function. Data constructors are left out: a constructor with an
    empty body whose every argument is a public promoted property is the wire shape, not a
    smell. The rule reads the constructor's shape, not its namespace.
-3. **Body length** in lines.
-4. **Duplicated code** across the analysed tree, ignoring whitespace and comments.
+4. **Body length** in lines.
+5. **Duplicated code** across the analysed tree, ignoring whitespace and comments.
 
-It analyses `packages/core/src`, `packages/symfony-bundle/src` and both example apps.
+It analyses `packages/core/src` and `packages/symfony-bundle/src`.
 
 ## Commands
 
@@ -25,8 +28,10 @@ The report goes to standard output and to `var/reports/complexity/report.md` and
 CI appends the Markdown to the job summary of the PHP 8.2 lane and uploads both files as the
 `complexity-report` artifact.
 
-The limits default to 15 for cognitive complexity, 5 parameters and 80 body lines. Override them
-per run with `--max-cognitive`, `--max-parameters` and `--max-lines`, and the table size with `--top`.
+The limits default to 15 for cognitive complexity, 10 for cyclomatic complexity (PHPMD's default
+for the same metric), 5 parameters and 80 body lines. Override them per run with
+`--max-cognitive`, `--max-cyclomatic`, `--max-parameters` and `--max-lines`, and the table size
+with `--top`.
 
 ## The Gate Is A Ratchet
 
@@ -59,9 +64,17 @@ form next to the old one and deprecate the old one instead of changing it.
 
 - Cognitive complexity comes from `tomasvotruba/cognitive-complexity`, used as a library rather
   than as a PHPStan rule, so it can report and rank instead of only fail.
+- Cyclomatic complexity is counted in `tools/ComplexityReport.php`, because pdepend, whose `ccn2`
+  PHPMD gates on, skips enum methods and anonymous classes. The decision points are pdepend's:
+  `if`, `elseif`, `for`, `foreach`, `while`, `do`, `catch`, non-default `case`, the ternary
+  (short form included), `&&`, `||`, `and`, `or` and `xor`. On top of that each non-default
+  `match` condition counts like a `case` label, which pdepend predates. `??` does not count.
+  Closures count towards the enclosing function; an anonymous class is measured on its own.
+  Over the whole tree the values equal pdepend's `ccn2` wherever pdepend reports a function,
+  except for `match` and bodyless methods (0 here, 1 there).
 - Clone detection is in `tools/ComplexityReport.php`. It hashes windows of 70 PHP tokens and
   extends a match while consecutive windows keep matching, the method phpcpd used. Matches
   shorter than 5 lines and overlaps within one file are ignored. The maintained phpcpd fork
   needs PHP 8.4, and this repository's toolchain resolves against 8.2.
-- `ComplexityReportToolTest` checks the metric against the worked examples in SonarSource's
-  white paper, not against values read back from the implementation.
+- `ComplexityReportCyclomaticTest` checks the cyclomatic count against hand-counted examples,
+  not against values read back from the implementation.

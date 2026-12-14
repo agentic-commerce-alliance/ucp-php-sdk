@@ -1,0 +1,64 @@
+{
+  "id": "chk_1",
+  "status": "incomplete",
+  "currency": "EUR",
+  "line_items": [
+    {
+      "id": "li_1",
+      "item": {
+        "id": "sku-1",
+        "title": "Shoe",
+        "price": 1250,
+        "image_url": "https://shop.example/shoe.png"
+      },
+      "quantity": 2,
+      "totals": [
+        {
+          "type": "subtotal",
+          "amount": 2500
+        }
+      ]
+    }
+  ],
+  "totals": [
+    {
+      "type": "subtotal",
+      "amount": 2500
+    },
+    {
+      "type": "total",
+      "amount": 2500
+    }
+  ],
+  "links": [
+    {
+      "type": "terms_of_service",
+      "url": "https://shop.example/tos"
+    }
+  ],
+  "expires_at": "2026-12-01T10:00:00Z",
+  "continue_url": "https://shop.example/checkout/chk_1",
+  "discounts": {
+    "codes": [
+      "SAVE10"
+    ],
+    "applied": [
+      {
+        "code": "SAVE10",
+        "title": "10% off",
+        "amount": 250
+      }
+    ]
+  },
+  "fulfillment": {
+    "methods": [
+      {
+        "id": "ship",
+        "type": "shipping",
+        "line_item_ids": [
+          "li_1"
+        ]
+      }
+    ]
+  }
+}
