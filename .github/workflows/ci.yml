@@ -91,8 +91,12 @@ jobs:
       # 8.2-only syntax unnoticed. Linting each published source closes that gap.
       - name: Lint published sources on PHP 8.1
         run: docker compose run --rm php sh -c 'find packages/core/src packages/symfony-bundle/src -name "*.php" -print0 | xargs -0 -n1 php -l > /dev/null'
+      # The container ships no php.ini, so PHP's compiled-in 128M applies, and this lane runs both
+      # package suites in one process: it peaked at 120.5MB with 2021 tests. The other lanes run
+      # each suite in its own process at 128M and stay the memory-regression detector, so this
+      # lane only gets headroom: finite, so a real leak still fails with a file and line.
       - name: Run tests on PHP 8.1
-        run: docker compose run --rm php vendor/bin/phpunit
+        run: docker compose run --rm php php -d memory_limit=256M vendor/bin/phpunit
   # The additive schema bootstrap and every DBAL repository, run against the databases the SDK
   # claims to support. SQLite alone cannot show a MySQL key-length or a PostgreSQL identifier
   # problem, which is how the host column of #260 got dropped unnoticed.
