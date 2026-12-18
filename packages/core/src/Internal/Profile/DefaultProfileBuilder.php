@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ucp\Sdk\Internal\Profile;
 
 use Ucp\Sdk\Config\RuntimeConfig;
+use Ucp\Sdk\Domain\Checkout\AvailablePaymentInstrument;
 use Ucp\Sdk\Domain\Common\JsonObject;
 use Ucp\Sdk\Domain\Http\HttpRequest;
 use Ucp\Sdk\Domain\Profile\BusinessProfile;
@@ -139,7 +140,7 @@ final class DefaultProfileBuilder implements ProfileBuilderInterface
                 $descriptor->spec,
                 $descriptor->schema,
                 $descriptor->config !== [] ? new JsonObject($descriptor->config) : null,
-                members: $descriptor->availableInstruments !== [] ? ['available_instruments' => $descriptor->availableInstruments] : [],
+                members: $descriptor->availableInstruments !== [] ? ['available_instruments' => array_map(static fn (AvailablePaymentInstrument $instrument): array => $instrument->toWire(), $descriptor->availableInstruments)] : [],
             );
         }
 

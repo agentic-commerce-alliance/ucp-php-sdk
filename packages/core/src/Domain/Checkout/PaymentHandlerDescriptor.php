@@ -13,7 +13,7 @@ final class PaymentHandlerDescriptor
      * @param string                    $name                reverse-DNS name the descriptor is keyed under
      * @param string                    $id                  handler instance id that `payment.instruments[*].handler_id` refers to
      * @param array<string, mixed>      $config              handler configuration
-     * @param list<array<string, mixed>> $availableInstruments
+     * @param list<AvailablePaymentInstrument> $availableInstruments empty when every instrument is available
      */
     public function __construct(
         public readonly string $name,
@@ -44,7 +44,7 @@ final class PaymentHandlerDescriptor
             $wire['config'] = $this->config;
         }
         if ($this->availableInstruments !== []) {
-            $wire['available_instruments'] = $this->availableInstruments;
+            $wire['available_instruments'] = array_map(static fn (AvailablePaymentInstrument $instrument): array => $instrument->toWire(), $this->availableInstruments);
         }
 
         return $wire;

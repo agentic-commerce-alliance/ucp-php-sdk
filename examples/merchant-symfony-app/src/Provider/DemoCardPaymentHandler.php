@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ucp\Example\Merchant\Provider;
 
+use Ucp\Sdk\Domain\Checkout\AvailablePaymentInstrument;
 use Ucp\Sdk\Domain\Checkout\Checkout;
 use Ucp\Sdk\Domain\Checkout\PaymentHandlerDescriptor;
 use Ucp\Sdk\Domain\Checkout\PaymentInstrument;
@@ -35,7 +36,7 @@ final class DemoCardPaymentHandler implements PaymentProcessorInterface
                 'supported_networks' => ['visa', 'mastercard', 'amex'],
                 'supports_3ds2' => true,
             ],
-            availableInstruments: [['type' => 'card']],
+            availableInstruments: [new AvailablePaymentInstrument('card')],
         );
     }
 

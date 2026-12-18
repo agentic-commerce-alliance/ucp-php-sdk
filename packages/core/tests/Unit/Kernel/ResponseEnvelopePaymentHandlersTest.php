@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Ucp\Sdk\Config\RuntimeConfig;
+use Ucp\Sdk\Domain\Checkout\AvailablePaymentInstrument;
 use Ucp\Sdk\Domain\Checkout\PaymentHandlerDescriptor;
 use Ucp\Sdk\Domain\Common\JsonObject;
 use Ucp\Sdk\Domain\Http\HttpRequest;
@@ -49,7 +50,7 @@ final class ResponseEnvelopePaymentHandlersTest extends TestCase
     public function itListsTheHandlersACatalogOffersOnACheckoutResponse(): void
     {
         $catalog = new PaymentHandlerCatalog([
-            $this->handler(new PaymentHandlerDescriptor('com.example.card', 'card-1', '2026-08-25', 'https://example.com/spec', null, ['environment' => 'live'], [['type' => 'card']])),
+            $this->handler(new PaymentHandlerDescriptor('com.example.card', 'card-1', '2026-08-25', 'https://example.com/spec', null, ['environment' => 'live'], [new AvailablePaymentInstrument('card', ['properties' => ['brand' => ['enum' => ['visa', 'mastercard']]]]), new AvailablePaymentInstrument('network_token')])),
             $this->handler(new PaymentHandlerDescriptor('com.example.card', 'card-2', '2026-08-25')),
             $this->handler(new PaymentHandlerDescriptor('com.example.wallet', 'wallet-1', '2026-08-25')),
             $this->handler(null),
@@ -60,7 +61,7 @@ final class ResponseEnvelopePaymentHandlersTest extends TestCase
         self::assertEquals(
             [
                 'com.example.card' => [
-                    ['id' => 'card-1', 'version' => '2026-08-25', 'spec' => 'https://example.com/spec', 'config' => ['environment' => 'live'], 'available_instruments' => [['type' => 'card']]],
+                    ['id' => 'card-1', 'version' => '2026-08-25', 'spec' => 'https://example.com/spec', 'config' => ['environment' => 'live'], 'available_instruments' => [['type' => 'card', 'constraints' => ['properties' => ['brand' => ['enum' => ['visa', 'mastercard']]]]], ['type' => 'network_token']]],
                     ['id' => 'card-2', 'version' => '2026-08-25'],
                 ],
                 'com.example.wallet' => [['id' => 'wallet-1', 'version' => '2026-08-25']],
