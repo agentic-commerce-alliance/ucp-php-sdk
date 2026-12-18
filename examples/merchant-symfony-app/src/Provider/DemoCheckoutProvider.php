@@ -13,6 +13,7 @@ use Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand;
 use Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand;
 use Ucp\Sdk\Domain\Checkout\CheckoutStatus;
 use Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand;
+use Ucp\Sdk\Domain\Checkout\OrderConfirmation;
 use Ucp\Sdk\Domain\Checkout\Payment;
 use Ucp\Sdk\Domain\Checkout\PaymentInstrument;
 use Ucp\Sdk\Domain\Checkout\PaymentInstrumentDisplay;
@@ -26,6 +27,7 @@ use Ucp\Sdk\Domain\Common\Attribution;
 use Ucp\Sdk\Domain\Common\Buyer;
 use Ucp\Sdk\Domain\Common\BuyerConsent;
 use Ucp\Sdk\Domain\Common\ConsentPurpose;
+use Ucp\Sdk\Domain\Common\ConsentSegment;
 use Ucp\Sdk\Domain\Common\Context;
 use Ucp\Sdk\Domain\Common\Description;
 use Ucp\Sdk\Domain\Common\EmbeddedSession;
@@ -488,8 +490,9 @@ final class DemoCheckoutProvider implements CheckoutProviderInterface
         $attribution = is_array($record['attribution'] ?? null)
             ? new Attribution(array_filter($record['attribution'], static fn (mixed $value, int|string $key): bool => is_string($key) && is_string($value), ARRAY_FILTER_USE_BOTH))
             : null;
-        /** @var array<string, mixed>|null $order */
-        $order = is_array($record['order'] ?? null) ? $record['order'] : null;
+        $order = is_array($record['order'] ?? null) && is_string($record['order']['id'] ?? null) && is_string($record['order']['permalink_url'] ?? null)
+            ? new OrderConfirmation($record['order']['id'], $record['order']['permalink_url'])
+            : null;
         /** @var array<string, mixed> $extensions */
         $extensions = is_array($record['extensions'] ?? null) ? $record['extensions'] : [];
 
@@ -669,7 +672,12 @@ final class DemoCheckoutProvider implements CheckoutProviderInterface
                     'granted' => $purpose->granted,
                     'source' => $purpose->source,
                     'description' => $purpose->description,
-                    'segments' => $purpose->segments,
+                    'segments' => array_map(static fn (ConsentSegment $segment): array => [
+                        'key' => $segment->key,
+                        'granted' => $segment->granted,
+                        'source' => $segment->source,
+                        'description' => $segment->description,
+                    ], $purpose->segments),
                 ];
             }
         }
@@ -749,8 +757,18 @@ final class DemoCheckoutProvider implements CheckoutProviderInterface
 
             foreach ($data['consent'] as $entry) {
                 if (is_array($entry) && is_string($entry['key'] ?? null) && is_bool($entry['granted'] ?? null)) {
-                    /** @var array<string, mixed> $segments */
-                    $segments = is_array($entry['segments'] ?? null) ? $entry['segments'] : [];
+                    $segments = [];
+                    foreach (is_array($entry['segments'] ?? null) ? $entry['segments'] : [] as $segment) {
+                        if (is_array($segment) && is_string($segment['key'] ?? null) && is_bool($segment['granted'] ?? null)) {
+                            $segments[] = new ConsentSegment(
+                                $segment['key'],
+                                $segment['granted'],
+                                is_string($segment['source'] ?? null) ? $segment['source'] : null,
+                                is_string($segment['description'] ?? null) ? $segment['description'] : null,
+                            );
+                        }
+                    }
+
                     $purposes[] = new ConsentPurpose(
                         $entry['key'],
                         $entry['granted'],

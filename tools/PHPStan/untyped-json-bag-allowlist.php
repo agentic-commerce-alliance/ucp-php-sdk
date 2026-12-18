@@ -20,14 +20,10 @@ declare(strict_types=1);
  */
 return [
     // Ucp\Sdk\Domain\Capability
-    'Ucp\\Sdk\\Domain\\Capability\\Location::$address' => 'TODO: type before 1.0. schemas/common/types/postal_address.json names every member; Ucp\\Sdk\\Domain\\Common\\Address models it.',
-    'Ucp\\Sdk\\Domain\\Capability\\Location::$exceptionHours' => 'TODO: type before 1.0. schemas/common/types/exception_hour.json names opens, closes, title, valid_from and valid_through.',
+    'Ucp\\Sdk\\Domain\\Capability\\Locality::$extensions' => 'spec-open: schemas/common/types/locality.json has additionalProperties: true; address_country, address_region and postal_code are typed.',
     'Ucp\\Sdk\\Domain\\Capability\\Location::$extensions' => 'spec-open: schemas/common/types/location.json has additionalProperties: true; the named members are typed.',
-    'Ucp\\Sdk\\Domain\\Capability\\Location::$hours' => 'TODO: type before 1.0. schemas/common/types/daily_hour.json names day, opens and closes.',
-    'Ucp\\Sdk\\Domain\\Capability\\LocationLookupRequest::$filters' => 'TODO: type before 1.0. schemas/common/types/location_filter.json names hours, amenities and items; only the rest is open.',
-    'Ucp\\Sdk\\Domain\\Capability\\LocationLookupRequest::$serves' => 'TODO: type before 1.0. schemas/common/types/location_serves.json names point (a GeoPoint) and address; only the rest is open.',
-    'Ucp\\Sdk\\Domain\\Capability\\LocationSearchRequest::$filters' => 'TODO: type before 1.0. schemas/common/types/location_filter.json names hours, amenities and items; only the rest is open.',
-    'Ucp\\Sdk\\Domain\\Capability\\LocationSearchRequest::$serves' => 'TODO: type before 1.0. schemas/common/types/location_serves.json names point (a GeoPoint) and address; only the rest is open.',
+    'Ucp\\Sdk\\Domain\\Capability\\LocationFilter::$extensions' => 'spec-open: schemas/common/types/location_filter.json has additionalProperties: true; hours, amenities and items are typed.',
+    'Ucp\\Sdk\\Domain\\Capability\\LocationServes::$extensions' => 'spec-open: schemas/common/types/location_serves.json admits one reverse-domain extension member besides point and address, which are typed.',
     'Ucp\\Sdk\\Domain\\Capability\\LoyaltyEnrichmentRequest::$response' => 'wire: the decoded response body of the operation being enriched, in the negotiated version.',
     'Ucp\\Sdk\\Domain\\Capability\\OAuthServerMetadata::toWire()' => 'wire: encodes the typed RFC 8414 metadata document.',
     'Ucp\\Sdk\\Domain\\Capability\\ProtectedResourceMetadata::toWire()' => 'wire: encodes the typed RFC 9728 metadata document.',
@@ -38,13 +34,12 @@ return [
     'Ucp\\Sdk\\Domain\\Catalog\\SearchFilters::$extensions' => 'spec-open: schemas/shopping/types/search_filters.json has additionalProperties: true; categories and price are typed.',
 
     // Ucp\Sdk\Domain\Checkout
+    'Ucp\\Sdk\\Domain\\Checkout\\AvailablePaymentInstrument::$constraints' => 'spec-open: schemas/shopping/types/available_payment_instrument.json (2026-04-08) leaves constraints open, shaped by instrument type and capabilities; 2026-08-25 narrows it to a recursive constraint_expression.json, so one version-neutral value stays a bag.',
+    'Ucp\\Sdk\\Domain\\Checkout\\AvailablePaymentInstrument::toWire()' => 'wire: encodes the typed available_payment_instrument entry of a payment handler.',
     'Ucp\\Sdk\\Domain\\Checkout\\Checkout::$extensions' => 'spec-open: schemas/shopping/checkout.json has additionalProperties: true; capabilities add their members there.',
-    'Ucp\\Sdk\\Domain\\Checkout\\Checkout::$order' => 'TODO: type before 1.0. schemas/shopping/types/order_confirmation.json names id, label and permalink_url.',
-    'Ucp\\Sdk\\Domain\\Checkout\\Checkout::$policies' => 'TODO: type before 1.0. schemas/common/types/policy.json items; Ucp\\Sdk\\Domain\\Common\\Policy models them.',
     'Ucp\\Sdk\\Domain\\Checkout\\CheckoutCompleteCommand::$extensions' => 'spec-open: schemas/shopping/checkout.json has additionalProperties: true; capabilities add their members there.',
     'Ucp\\Sdk\\Domain\\Checkout\\CheckoutCreateCommand::$extensions' => 'spec-open: schemas/shopping/checkout.json has additionalProperties: true; capabilities add their members there.',
     'Ucp\\Sdk\\Domain\\Checkout\\CheckoutUpdateCommand::$extensions' => 'spec-open: schemas/shopping/checkout.json has additionalProperties: true; capabilities add their members there.',
-    'Ucp\\Sdk\\Domain\\Checkout\\PaymentHandlerDescriptor::$availableInstruments' => 'TODO: type before 1.0. schemas/common/types/available_payment_instrument.json names type and constraints.',
     'Ucp\\Sdk\\Domain\\Checkout\\PaymentHandlerDescriptor::$config' => 'spec-open: schemas/ucp.json $defs/entity declares config with additionalProperties: true, shaped by each handler.',
     'Ucp\\Sdk\\Domain\\Checkout\\PaymentHandlerDescriptor::toWire()' => 'wire: encodes the typed payment handler entry of the profile.',
     'Ucp\\Sdk\\Domain\\Checkout\\PaymentInstrument::$credential' => 'spec-open: schemas/common/types/payment_credential.json names only the type discriminator and has additionalProperties: true.',
@@ -55,7 +50,6 @@ return [
     // Ucp\Sdk\Domain\Common
     'Ucp\\Sdk\\Domain\\Common\\ActionInstance::$config' => 'spec-open: schemas/common/types/actions.json $defs/instance declares config with additionalProperties: true, defined by the action type.',
     'Ucp\\Sdk\\Domain\\Common\\Buyer::$extensions' => 'spec-open: schemas/shopping/types/buyer.json has additionalProperties: true; the named members are typed.',
-    'Ucp\\Sdk\\Domain\\Common\\ConsentPurpose::$segments' => 'TODO: type before 1.0. schemas/shopping/buyer_consent.json $defs/consent_segment names granted, source and description.',
     'Ucp\\Sdk\\Domain\\Common\\Context::$extensions' => 'spec-open: schemas/common/types/context.json has additionalProperties: true; the named members are typed.',
     'Ucp\\Sdk\\Domain\\Common\\JsonObject::$members' => 'spec-open: schemas/ucp.json, the wrapper for its open objects ($defs/members, $defs/entity config, the registry maps), which keeps an empty one {} on the wire.',
     'Ucp\\Sdk\\Domain\\Common\\JsonObject::toArray()' => 'spec-open: schemas/ucp.json, the wrapper for its open objects ($defs/members, $defs/entity config, the registry maps), which keeps an empty one {} on the wire.',

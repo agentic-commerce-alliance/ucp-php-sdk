@@ -15,16 +15,14 @@ final class LocationLookupRequest
 {
     /**
      * @param list<string>              $ids     canonical `Location.id` values, optionally aliases
-     * @param array<string, mixed>|null $serves
-     * @param array<string, mixed>      $filters
      */
     public function __construct(
         public readonly array $ids,
         public readonly ?Context $context = null,
         public readonly ?Signals $signals = null,
         public readonly ?LocationDistance $distance = null,
-        public readonly ?array $serves = null,
-        public readonly array $filters = [],
+        public readonly ?LocationServes $serves = null,
+        public readonly ?LocationFilter $filters = null,
     ) {
         if ($ids === []) {
             throw new \InvalidArgumentException('A lookup needs at least one id.');

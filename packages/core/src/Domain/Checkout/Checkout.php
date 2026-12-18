@@ -13,6 +13,7 @@ use Ucp\Sdk\Domain\Common\EmbeddedSession;
 use Ucp\Sdk\Domain\Common\LineItem;
 use Ucp\Sdk\Domain\Common\Link;
 use Ucp\Sdk\Domain\Common\Message;
+use Ucp\Sdk\Domain\Common\Policy;
 use Ucp\Sdk\Domain\Common\Signals;
 use Ucp\Sdk\Domain\Common\Total;
 
@@ -30,9 +31,9 @@ final class Checkout
      * @param list<LineItem>            $lineItems
      * @param list<Total>               $totals
      * @param list<Link>                $links
-     * @param list<Message>     $messages
-     * @param list<array<string, mixed>> $policies
-     * @param array<string, mixed>|null $order      `order_confirmation` once an order exists
+     * @param list<Message>             $messages
+     * @param list<Policy>              $policies   written on 2026-08-25 only; 2026-04-08 has no `policies`
+     * @param OrderConfirmation|null    $order      the order, once one exists
      * @param array<string, mixed>      $extensions other capabilities' members, by wire name
      * @param Discounts|null            $discounts  `discounts` (codes and applied discounts), when the
      *                                              discount extension is in play
@@ -57,7 +58,7 @@ final class Checkout
         public readonly ?string $expiresAt = null,
         public readonly ?string $continueUrl = null,
         public readonly ?Payment $payment = null,
-        public readonly ?array $order = null,
+        public readonly ?OrderConfirmation $order = null,
         public readonly ?Ap2Data $ap2 = null,
         public readonly array $extensions = [],
         public readonly ?Discounts $discounts = null,
