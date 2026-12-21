@@ -16,6 +16,7 @@ use Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand;
 use Ucp\Sdk\Domain\Checkout\CheckoutCreateCommand;
 use Ucp\Sdk\Domain\Checkout\CheckoutStatus;
 use Ucp\Sdk\Domain\Checkout\CheckoutUpdateCommand;
+use Ucp\Sdk\Domain\Checkout\OrderConfirmation;
 use Ucp\Sdk\Domain\Checkout\Payment;
 use Ucp\Sdk\Domain\Checkout\PaymentInstrument;
 use Ucp\Sdk\Domain\Checkout\PaymentInstrumentDisplay;
@@ -25,6 +26,7 @@ use Ucp\Sdk\Domain\Common\Actions;
 use Ucp\Sdk\Domain\Common\Buyer;
 use Ucp\Sdk\Domain\Common\BuyerConsent;
 use Ucp\Sdk\Domain\Common\ConsentPurpose;
+use Ucp\Sdk\Domain\Common\ConsentSegment;
 use Ucp\Sdk\Domain\Common\Context;
 use Ucp\Sdk\Domain\Common\Description;
 use Ucp\Sdk\Domain\Common\Item;
@@ -32,6 +34,7 @@ use Ucp\Sdk\Domain\Common\LineItem;
 use Ucp\Sdk\Domain\Common\Link;
 use Ucp\Sdk\Domain\Common\Message;
 use Ucp\Sdk\Domain\Common\MessageType;
+use Ucp\Sdk\Domain\Common\Policy;
 use Ucp\Sdk\Domain\Common\Signals;
 use Ucp\Sdk\Domain\Common\Total;
 use Ucp\Sdk\Domain\Common\TotalLine;
@@ -54,6 +57,7 @@ use Ucp\Sdk\Protocol\Version\V20260825\CheckoutCodec as Codec20260825;
 use Ucp\Sdk\Protocol\WireDecoderInterface;
 use Ucp\Sdk\Protocol\WireEncoderInterface;
 use Ucp\Sdk\Tests\Support\PinnedSchema;
+use Ucp\Sdk\Tests\Support\WireJson;
 
 /**
  * Responses are compared with hand-written golden documents in Fixtures/Checkout/golden and
@@ -64,6 +68,8 @@ use Ucp\Sdk\Tests\Support\PinnedSchema;
 #[CoversClass(Codec20260825::class)]
 #[CoversClass(Codec20260408::class)]
 #[CoversClass(Checkout::class)]
+#[CoversClass(OrderConfirmation::class)]
+#[CoversClass(ConsentSegment::class)]
 #[CoversClass(CheckoutRequestReader::class)]
 #[CoversClass(CheckoutResponseWriter::class)]
 #[CoversClass(CheckoutBuyerReader::class)]
@@ -145,13 +151,64 @@ final class CheckoutCodecTest extends TestCase
     }
 
     #[Test]
+    public function itWritesPoliciesTheOrderAndConsentSegmentsAsThePinnedSchemasSpellThem(): void
+    {
+        $buyer = new Buyer(consent: new BuyerConsent([new ConsentPurpose(
+            'dev.ucp.consent.marketing',
+            true,
+            'platform',
+            'Promotional communications',
+            segments: [
+                new ConsentSegment('dev.ucp.consent.marketing.email', true, 'platform', 'Email', [new Link('privacy_policy', 'https://shop.example/privacy', 'Privacy')]),
+                new ConsentSegment('dev.ucp.consent.marketing.sms', false, 'business', 'Text messages'),
+            ],
+        )]));
+        $checkout = new Checkout(
+            'chk_1',
+            CheckoutStatus::Completed,
+            'EUR',
+            [new LineItem('li_1', new Item('sku-1', 'Shoe', 1250), 2, [new Total('subtotal', 2500)])],
+            [new Total('subtotal', 2500), new Total('total', 2500)],
+            [new Link('terms_of_service', 'https://shop.example/tos')],
+            buyer: $buyer,
+            policies: [new Policy('dev.ucp.policy.return', Description::plain('Returns within 30 days'), ['$.line_items[0]'], 'https://shop.example/returns')],
+            order: new OrderConfirmation('ord_1', 'https://shop.example/orders/ord_1', '#1001'),
+        );
+
+        foreach (['2026-08-25', '2026-04-08'] as $version) {
+            $wire = $this->encoder($version)->encode($this->get, $checkout);
+            $envelope = json_encode(['ucp' => ['version' => $version, 'capabilities' => ['dev.ucp.shopping.checkout' => [['version' => $version]]], 'payment_handlers' => new \stdClass()]] + $wire, JSON_THROW_ON_ERROR);
+
+            self::assertSame([], PinnedSchema::violations($version, 'shopping/checkout.json', $envelope), $version);
+            self::assertSame([], PinnedSchema::violations($version, 'shopping/buyer_consent.json#/$defs/dev.ucp.shopping.checkout', $envelope), $version);
+            self::assertSame(['id' => 'ord_1', 'label' => '#1001', 'permalink_url' => 'https://shop.example/orders/ord_1'], $wire['order'], $version);
+        }
+
+        $current = $this->encoder('2026-08-25')->encode($this->get, $checkout);
+        self::assertSame([['type' => 'dev.ucp.policy.return', 'description' => ['plain' => 'Returns within 30 days'], 'applies_to' => ['$.line_items[0]'], 'url' => 'https://shop.example/returns']], $current['policies']);
+        self::assertSame([
+            'dev.ucp.consent.marketing.email' => ['granted' => true, 'source' => 'platform', 'description' => 'Email', 'links' => [['type' => 'privacy_policy', 'url' => 'https://shop.example/privacy', 'title' => 'Privacy']]],
+            'dev.ucp.consent.marketing.sms' => ['granted' => false, 'source' => 'business', 'description' => 'Text messages'],
+        ], WireJson::at(WireJson::object(json_encode($current, JSON_THROW_ON_ERROR)), 'buyer', 'consent', 'dev.ucp.consent.marketing', 'segments'));
+    }
+
+    #[Test]
+    public function aConsentSegmentWithAWrongTypeIsRefusedByThePinnedSchema(): void
+    {
+        // Negative control: proves the consent segment assertion above can fail.
+        $envelope = json_encode(['ucp' => ['version' => '2026-08-25', 'capabilities' => ['dev.ucp.shopping.checkout' => [['version' => '2026-08-25']]], 'payment_handlers' => new \stdClass()], 'id' => 'chk_1', 'status' => 'incomplete', 'currency' => 'EUR', 'line_items' => [], 'totals' => [], 'links' => [], 'buyer' => ['consent' => ['dev.ucp.consent.marketing' => ['granted' => true, 'source' => 'platform', 'description' => 'x', 'segments' => ['dev.ucp.consent.marketing.sms' => ['granted' => 'no', 'source' => 'platform', 'description' => 'y']]]]]], JSON_THROW_ON_ERROR);
+
+        self::assertNotSame([], PinnedSchema::violations('2026-08-25', 'shopping/buyer_consent.json#/$defs/dev.ucp.shopping.checkout', $envelope));
+    }
+
+    #[Test]
     public function itDropsWhatTheOlderVersionDoesNotKnowWhenWritingTheSameCheckout(): void
     {
         $checkout = self::standard(
             null,
             actions: Actions::threeDsChallenge('act_1', 'pi_1', 'https://acs.example/challenge'),
             payment: new Payment([new PaymentInstrument('pi_1', 'psp', 'card', amount: 2500)], [new PaymentTerm('now', 'Pay now', [new PaymentSchedule('s1', 'immediate', Description::plain('now'), 2500)])], 'now'),
-            policies: [['type' => 'return']],
+            policies: [new Policy('dev.ucp.policy.return', Description::plain('Returns within 30 days'))],
             messages: [],
         );
 
@@ -471,7 +528,8 @@ final class CheckoutCodecTest extends TestCase
         self::assertInstanceOf(CheckoutCreateCommand::class, $legacy);
         self::assertNotNull($rich->buyer?->consent);
         $purpose = $rich->buyer->consent->purposes[0];
-        self::assertSame(['dev.ucp.consent.marketing', true, 'platform', 'Promotions', ['dev.ucp.consent.marketing.sms' => ['granted' => false, 'source' => 'platform']]], [$purpose->key, $purpose->granted, $purpose->source, $purpose->description, $purpose->segments]);
+        self::assertSame(['dev.ucp.consent.marketing', true, 'platform', 'Promotions'], [$purpose->key, $purpose->granted, $purpose->source, $purpose->description]);
+        self::assertEquals([new ConsentSegment('dev.ucp.consent.marketing.sms', false, 'platform')], $purpose->segments);
         self::assertSame('Privacy', $purpose->links[0]->title);
         self::assertNotNull($legacy->buyer?->consent);
         self::assertEquals([new ConsentPurpose('analytics', true), new ConsentPurpose('marketing', false)], $legacy->buyer->consent->purposes);
@@ -549,7 +607,7 @@ final class CheckoutCodecTest extends TestCase
     /**
      * @param array<string, mixed>       $extensions
      * @param list<Message>|null $messages
-     * @param list<array<string, mixed>> $policies
+     * @param list<Policy>              $policies
      */
     private static function standard(?Buyer $buyer, ?Actions $actions = null, ?Payment $payment = null, ?Ap2Data $ap2 = null, array $extensions = [], ?array $messages = null, array $policies = [], ?Discounts $discounts = null): Checkout
     {

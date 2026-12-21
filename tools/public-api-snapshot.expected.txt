@@ -96,18 +96,30 @@ class Ucp\Sdk\Config\WebhookConfig
 class Ucp\Sdk\Domain\Capability\BuyerIdentity
   - __construct(string $subject, string $clientId, array $scopes)
   - hasScope(string $scope): bool
+class Ucp\Sdk\Domain\Capability\DailyHour
+  - __construct(Ucp\Sdk\Domain\Capability\DayOfWeek $day, string $opens, string $closes)
+enum Ucp\Sdk\Domain\Capability\DayOfWeek
+  - static cases(): array
+  - static from(string|int $value): static
+  - static tryFrom(string|int $value): ?static
 class Ucp\Sdk\Domain\Capability\EarningBreakdown
   - __construct(string $id, int $amount, string $description, ?string $benefitId = null)
 class Ucp\Sdk\Domain\Capability\EarningForecast
   - __construct(int $amount, array $breakdown = [])
+class Ucp\Sdk\Domain\Capability\ExceptionHour
+  - __construct(string $validFrom, string $validThrough, ?string $opens = null, ?string $closes = null, ?string $title = null)
 class Ucp\Sdk\Domain\Capability\GeoPoint
   - __construct(float $latitude, float $longitude)
+class Ucp\Sdk\Domain\Capability\Locality
+  - __construct(?string $addressCountry = null, ?string $addressRegion = null, ?string $postalCode = null, array $extensions = [])
 class Ucp\Sdk\Domain\Capability\Location
-  - __construct(string $id, string $name, array $address = [], ?Ucp\Sdk\Domain\Capability\GeoPoint $geo = null, array $amenities = [], array $hours = [], array $exceptionHours = [], ?string $timezone = null, array $extensions = [])
+  - __construct(string $id, string $name, ?Ucp\Sdk\Domain\Common\Address $address = null, ?Ucp\Sdk\Domain\Capability\GeoPoint $geo = null, array $amenities = [], array $hours = [], array $exceptionHours = [], ?string $timezone = null, array $extensions = [])
 class Ucp\Sdk\Domain\Capability\LocationDistance
   - __construct(Ucp\Sdk\Domain\Capability\GeoPoint $center, float $maxMeters)
+class Ucp\Sdk\Domain\Capability\LocationFilter
+  - __construct(?string $openAt = null, array $amenities = [], array $items = [], array $extensions = [])
 class Ucp\Sdk\Domain\Capability\LocationLookupRequest
-  - __construct(array $ids, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Capability\LocationDistance $distance = null, ?array $serves = null, array $filters = [])
+  - __construct(array $ids, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Capability\LocationDistance $distance = null, ?Ucp\Sdk\Domain\Capability\LocationServes $serves = null, ?Ucp\Sdk\Domain\Capability\LocationFilter $filters = null)
 class Ucp\Sdk\Domain\Capability\LocationLookupResult
   - __construct(array $matches, array $messages = [])
 class Ucp\Sdk\Domain\Capability\LocationMatch
@@ -115,9 +127,11 @@ class Ucp\Sdk\Domain\Capability\LocationMatch
 class Ucp\Sdk\Domain\Capability\LocationPage
   - __construct(bool $hasNextPage, ?string $cursor = null, ?int $totalCount = null)
 class Ucp\Sdk\Domain\Capability\LocationSearchRequest
-  - __construct(?string $query = null, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Capability\LocationDistance $distance = null, ?array $serves = null, array $filters = [], ?string $cursor = null, ?int $limit = null)
+  - __construct(?string $query = null, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Capability\LocationDistance $distance = null, ?Ucp\Sdk\Domain\Capability\LocationServes $serves = null, ?Ucp\Sdk\Domain\Capability\LocationFilter $filters = null, ?string $cursor = null, ?int $limit = null)
 class Ucp\Sdk\Domain\Capability\LocationSearchResult
   - __construct(array $locations, ?Ucp\Sdk\Domain\Capability\LocationPage $pagination = null, array $messages = [])
+class Ucp\Sdk\Domain\Capability\LocationServes
+  - __construct(?Ucp\Sdk\Domain\Capability\GeoPoint $point = null, ?Ucp\Sdk\Domain\Capability\Locality $address = null, array $extensions = [])
 class Ucp\Sdk\Domain\Capability\LoyaltyEnrichmentRequest
   - __construct(string $operation, array $claims, array $response)
 class Ucp\Sdk\Domain\Capability\LoyaltyMembership
@@ -230,8 +244,11 @@ class Ucp\Sdk\Domain\Catalog\Seller
   - __construct(?string $name = null, array $links = [])
 class Ucp\Sdk\Domain\Checkout\Ap2Data
   - __construct(?string $merchantAuthorization = null, ?string $checkoutMandate = null)
+class Ucp\Sdk\Domain\Checkout\AvailablePaymentInstrument
+  - __construct(string $type, array $constraints = [])
+  - toWire(): array
 class Ucp\Sdk\Domain\Checkout\Checkout
-  - __construct(string $id, Ucp\Sdk\Domain\Checkout\CheckoutStatus $status, string $currency, array $lineItems, array $totals, array $links, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Common\Attribution $attribution = null, ?Ucp\Sdk\Domain\Common\Actions $actions = null, array $messages = [], array $policies = [], ?string $expiresAt = null, ?string $continueUrl = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, ?array $order = null, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, array $extensions = [], ?Ucp\Sdk\Domain\Cart\Discounts $discounts = null, ?Ucp\Sdk\Domain\Common\EmbeddedSession $embedded = null)
+  - __construct(string $id, Ucp\Sdk\Domain\Checkout\CheckoutStatus $status, string $currency, array $lineItems, array $totals, array $links, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Common\Attribution $attribution = null, ?Ucp\Sdk\Domain\Common\Actions $actions = null, array $messages = [], array $policies = [], ?string $expiresAt = null, ?string $continueUrl = null, ?Ucp\Sdk\Domain\Checkout\Payment $payment = null, ?Ucp\Sdk\Domain\Checkout\OrderConfirmation $order = null, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, array $extensions = [], ?Ucp\Sdk\Domain\Cart\Discounts $discounts = null, ?Ucp\Sdk\Domain\Common\EmbeddedSession $embedded = null)
 class Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand
   - __construct(string $id, Ucp\Sdk\Domain\Checkout\Payment $payment, ?Ucp\Sdk\Domain\Checkout\Ap2Data $ap2 = null, ?Ucp\Sdk\Domain\Common\Buyer $buyer = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Common\Attribution $attribution = null, array $extensions = [])
   - withId(string $id): self
@@ -249,6 +266,8 @@ class Ucp\Sdk\Domain\Checkout\DetokenizeCommand
 class Ucp\Sdk\Domain\Checkout\InstrumentGroup
   - __construct(array $types, ?int $min = null, ?int $max = null)
   - admits(string $type): bool
+class Ucp\Sdk\Domain\Checkout\OrderConfirmation
+  - __construct(string $id, string $permalinkUrl, ?string $label = null)
 class Ucp\Sdk\Domain\Checkout\Payment
   - __construct(array $instruments = [], array $terms = [], ?string $selectedTermId = null)
 class Ucp\Sdk\Domain\Checkout\PaymentHandlerDescriptor
@@ -298,6 +317,8 @@ class Ucp\Sdk\Domain\Common\BuyerConsent
   - __construct(array $purposes = [])
 class Ucp\Sdk\Domain\Common\ConsentPurpose
   - __construct(string $key, bool $granted, ?string $source = null, ?string $description = null, array $links = [], array $segments = [])
+class Ucp\Sdk\Domain\Common\ConsentSegment
+  - __construct(string $key, bool $granted, ?string $source = null, ?string $description = null, array $links = [])
 class Ucp\Sdk\Domain\Common\Context
   - __construct(?string $addressCountry = null, ?string $addressRegion = null, ?string $postalCode = null, ?string $location = null, ?string $intent = null, ?string $language = null, ?string $currency = null, array $eligibility = [], array $payment = [], array $extensions = [])
 class Ucp\Sdk\Domain\Common\Description

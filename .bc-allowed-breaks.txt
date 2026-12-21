@@ -165,6 +165,27 @@
 [BC] CHANGED: The parameter $signals of Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Signals|null
 [BC] CHANGED: The parameter $attribution of Ucp\Sdk\Domain\Checkout\CheckoutCompleteCommand#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Common\Attribution|null
 
+# The last untyped Domain members the pinned schemas name get domain types (Address,
+# LocationServes, LocationFilter, OrderConfirmation), deleting the `TODO: type before 1.0` entries of
+# tools/PHPStan/untyped-json-bag-allowlist.php. The list members (hours, policies, available
+# instruments, consent segments) change only their PHPDoc type and do not show here. See
+# CHANGELOG.md, "Changed (breaking)" under Unreleased.
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Capability\Location#$address changed from array to Ucp\Sdk\Domain\Common\Address|null
+[BC] CHANGED: Default parameter value for parameter $address of Ucp\Sdk\Domain\Capability\Location#__construct() changed from array (
+[BC] CHANGED: The parameter $address of Ucp\Sdk\Domain\Capability\Location#__construct() changed from array to a non-contravariant Ucp\Sdk\Domain\Common\Address|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Capability\LocationLookupRequest#$serves changed from array|null to Ucp\Sdk\Domain\Capability\LocationServes|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Capability\LocationLookupRequest#$filters changed from array to Ucp\Sdk\Domain\Capability\LocationFilter|null
+[BC] CHANGED: Default parameter value for parameter $filters of Ucp\Sdk\Domain\Capability\LocationLookupRequest#__construct() changed from array (
+[BC] CHANGED: The parameter $serves of Ucp\Sdk\Domain\Capability\LocationLookupRequest#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Capability\LocationServes|null
+[BC] CHANGED: The parameter $filters of Ucp\Sdk\Domain\Capability\LocationLookupRequest#__construct() changed from array to a non-contravariant Ucp\Sdk\Domain\Capability\LocationFilter|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Capability\LocationSearchRequest#$serves changed from array|null to Ucp\Sdk\Domain\Capability\LocationServes|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Capability\LocationSearchRequest#$filters changed from array to Ucp\Sdk\Domain\Capability\LocationFilter|null
+[BC] CHANGED: Default parameter value for parameter $filters of Ucp\Sdk\Domain\Capability\LocationSearchRequest#__construct() changed from array (
+[BC] CHANGED: The parameter $serves of Ucp\Sdk\Domain\Capability\LocationSearchRequest#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Capability\LocationServes|null
+[BC] CHANGED: The parameter $filters of Ucp\Sdk\Domain\Capability\LocationSearchRequest#__construct() changed from array to a non-contravariant Ucp\Sdk\Domain\Capability\LocationFilter|null
+[BC] CHANGED: Type of property Ucp\Sdk\Domain\Checkout\Checkout#$order changed from array|null to Ucp\Sdk\Domain\Checkout\OrderConfirmation|null
+[BC] CHANGED: The parameter $order of Ucp\Sdk\Domain\Checkout\Checkout#__construct() changed from array|null to a non-contravariant Ucp\Sdk\Domain\Checkout\OrderConfirmation|null
+
 # ---------------------------------------------------------------------------------------------
 # Merging v1 into main (0.0.x -> 1.0.0).
 #

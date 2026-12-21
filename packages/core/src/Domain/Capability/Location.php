@@ -4,24 +4,24 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Domain\Capability;
 
+use Ucp\Sdk\Domain\Common\Address;
+
 /**
- * A physical business location (`types/location.json`). Schedule values keep their wire shape
- * (`daily_hour`, `exception_hour`) because they are open for extension; `$timezone` is required
- * whenever either list is present.
+ * A physical business location (`types/location.json`). `$timezone` is required whenever `$hours`
+ * or `$exceptionHours` is not empty; both are interpreted in it.
  */
 final class Location
 {
     /**
-     * @param array<string, mixed>               $address       a `postal_address`
-     * @param array<string, string>              $amenities     reverse-domain amenity id to buyer-facing description
-     * @param list<array<string, mixed>>         $hours         `daily_hour` entries
-     * @param list<array<string, mixed>>         $exceptionHours `exception_hour` entries
-     * @param array<string, mixed>               $extensions    additional members, passed through verbatim
+     * @param array<string, string> $amenities      reverse-domain amenity id to buyer-facing description
+     * @param list<DailyHour>       $hours          weekly opening intervals
+     * @param list<ExceptionHour>   $exceptionHours date-specific intervals and closures
+     * @param array<string, mixed>  $extensions     additional members, passed through verbatim
      */
     public function __construct(
         public readonly string $id,
         public readonly string $name,
-        public readonly array $address = [],
+        public readonly ?Address $address = null,
         public readonly ?GeoPoint $geo = null,
         public readonly array $amenities = [],
         public readonly array $hours = [],

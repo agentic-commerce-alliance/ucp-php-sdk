@@ -46,27 +46,46 @@ final class CheckoutBuyerWriter
                 continue;
             }
 
-            $entry = ['granted' => $purpose->granted];
-            foreach (['source' => $purpose->source, 'description' => $purpose->description] as $key => $value) {
-                if ($value !== null) {
-                    $entry[$key] = $value;
-                }
-            }
-
-            if ($purpose->links !== []) {
-                $entry['links'] = array_map(static fn (Link $link): array => array_filter(
-                    ['type' => $link->type, 'url' => $link->url, 'title' => $link->title],
-                    static fn (?string $value): bool => $value !== null,
-                ), $purpose->links);
-            }
+            $entry = $this->entry($purpose->granted, $purpose->source, $purpose->description, $purpose->links);
 
             if ($purpose->segments !== []) {
-                $entry['segments'] = $purpose->segments;
+                $segments = [];
+                foreach ($purpose->segments as $segment) {
+                    $segments[$segment->key] = $this->entry($segment->granted, $segment->source, $segment->description, $segment->links);
+                }
+
+                $entry['segments'] = $segments;
             }
 
             $wire[$purpose->key] = $entry;
         }
 
         return new JsonObject($wire);
+    }
+
+    /**
+     * The members a `consent_purpose` and a `consent_segment` share.
+     *
+     * @param list<Link> $links
+     *
+     * @return array<string, mixed>
+     */
+    private function entry(bool $granted, ?string $source, ?string $description, array $links): array
+    {
+        $entry = ['granted' => $granted];
+        foreach (['source' => $source, 'description' => $description] as $key => $value) {
+            if ($value !== null) {
+                $entry[$key] = $value;
+            }
+        }
+
+        if ($links !== []) {
+            $entry['links'] = array_map(static fn (Link $link): array => array_filter(
+                ['type' => $link->type, 'url' => $link->url, 'title' => $link->title],
+                static fn (?string $value): bool => $value !== null,
+            ), $links);
+        }
+
+        return $entry;
     }
 }

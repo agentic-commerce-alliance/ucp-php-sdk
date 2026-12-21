@@ -10,6 +10,7 @@ use PHPUnit\Framework\TestCase;
 use Ucp\Sdk\Config\ProtocolConfig;
 use Ucp\Sdk\Config\RuntimeConfig;
 use Ucp\Sdk\Config\TransportConfig;
+use Ucp\Sdk\Domain\Checkout\AvailablePaymentInstrument;
 use Ucp\Sdk\Domain\Checkout\PaymentHandlerDescriptor;
 use Ucp\Sdk\Domain\Common\JsonObject;
 use Ucp\Sdk\Domain\Profile\ProfileEntity;
@@ -49,7 +50,7 @@ final class DefaultProfileBuilderTest extends TestCase
         $handler->method('descriptor')->willReturnCallback(function (RequestContext $context): PaymentHandlerDescriptor {
             $this->handlerContexts[] = $context;
 
-            return new PaymentHandlerDescriptor('dev.ucp.demo.card', 'card-1', '2026-08-25', 'https://ucp.dev/handlers/card', null, ['merchant_id' => 'm-1'], [['type' => 'card']]);
+            return new PaymentHandlerDescriptor('dev.ucp.demo.card', 'card-1', '2026-08-25', 'https://ucp.dev/handlers/card', null, ['merchant_id' => 'm-1'], [new AvailablePaymentInstrument('card')]);
         });
 
         $silent = $this->createMock(PaymentHandlerInterface::class);

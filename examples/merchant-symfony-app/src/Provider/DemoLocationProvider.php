@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Ucp\Example\Merchant\Provider;
 
+use Ucp\Sdk\Domain\Capability\DailyHour;
+use Ucp\Sdk\Domain\Capability\DayOfWeek;
+use Ucp\Sdk\Domain\Capability\ExceptionHour;
 use Ucp\Sdk\Domain\Capability\GeoPoint;
 use Ucp\Sdk\Domain\Capability\Location;
 use Ucp\Sdk\Domain\Capability\LocationLookupRequest;
@@ -11,6 +14,7 @@ use Ucp\Sdk\Domain\Capability\LocationLookupResult;
 use Ucp\Sdk\Domain\Capability\LocationMatch;
 use Ucp\Sdk\Domain\Capability\LocationSearchRequest;
 use Ucp\Sdk\Domain\Capability\LocationSearchResult;
+use Ucp\Sdk\Domain\Common\Address;
 use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Provider\LocationProviderInterface;
 
@@ -22,7 +26,7 @@ final class DemoLocationProvider implements LocationProviderInterface
         $matched = [];
 
         foreach ($this->stores() as $store) {
-            $locality = is_string($store->address['address_locality'] ?? null) ? $store->address['address_locality'] : '';
+            $locality = $store->address->addressLocality ?? '';
 
             if ($needle !== '' && ! str_contains(strtolower($store->name . ' ' . $locality), $needle)) {
                 continue;
@@ -59,43 +63,34 @@ final class DemoLocationProvider implements LocationProviderInterface
     private function stores(): array
     {
         $hours = [
-            ['day' => 'monday', 'opens' => '09:00', 'closes' => '19:00'],
-            ['day' => 'tuesday', 'opens' => '09:00', 'closes' => '19:00'],
-            ['day' => 'wednesday', 'opens' => '09:00', 'closes' => '19:00'],
-            ['day' => 'thursday', 'opens' => '09:00', 'closes' => '20:00'],
-            ['day' => 'friday', 'opens' => '09:00', 'closes' => '20:00'],
-            ['day' => 'saturday', 'opens' => '10:00', 'closes' => '18:00'],
+            new DailyHour(DayOfWeek::Monday, '09:00', '19:00'),
+            new DailyHour(DayOfWeek::Tuesday, '09:00', '19:00'),
+            new DailyHour(DayOfWeek::Wednesday, '09:00', '19:00'),
+            new DailyHour(DayOfWeek::Thursday, '09:00', '20:00'),
+            new DailyHour(DayOfWeek::Friday, '09:00', '20:00'),
+            new DailyHour(DayOfWeek::Saturday, '10:00', '18:00'),
         ];
+        $holidays = [new ExceptionHour('2026-12-25', '2026-12-26', title: 'Christmas')];
 
         return [
             new Location(
                 'loc-berlin',
                 'Alpine Gear Berlin Mitte Flagship',
-                [
-                    'street_address' => 'Friedrichstrasse 120',
-                    'address_locality' => 'Berlin',
-                    'postal_code' => '10117',
-                    'address_country' => 'DE',
-                ],
+                new Address(streetAddress: 'Friedrichstrasse 120', addressLocality: 'Berlin', addressCountry: 'DE', postalCode: '10117'),
                 new GeoPoint(52.52437, 13.38886),
                 ['dev.ucp.amenity.pickup' => 'In-store pickup desk'],
                 $hours,
-                [],
+                $holidays,
                 'Europe/Berlin',
             ),
             new Location(
                 'loc-munich',
                 'Alpine Gear Munich Marienplatz',
-                [
-                    'street_address' => 'Kaufingerstrasse 15',
-                    'address_locality' => 'Munich',
-                    'postal_code' => '80331',
-                    'address_country' => 'DE',
-                ],
+                new Address(streetAddress: 'Kaufingerstrasse 15', addressLocality: 'Munich', addressCountry: 'DE', postalCode: '80331'),
                 new GeoPoint(48.13715, 11.57612),
                 ['dev.ucp.amenity.pickup' => 'Express pickup locker'],
                 $hours,
-                [],
+                $holidays,
                 'Europe/Berlin',
             ),
         ];

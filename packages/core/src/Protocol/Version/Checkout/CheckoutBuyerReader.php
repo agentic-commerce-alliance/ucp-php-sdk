@@ -7,6 +7,7 @@ namespace Ucp\Sdk\Protocol\Version\Checkout;
 use Ucp\Sdk\Domain\Common\Buyer;
 use Ucp\Sdk\Domain\Common\BuyerConsent;
 use Ucp\Sdk\Domain\Common\ConsentPurpose;
+use Ucp\Sdk\Domain\Common\ConsentSegment;
 use Ucp\Sdk\Domain\Common\Link;
 use Ucp\Sdk\Protocol\Version\Shared\WireInput;
 
@@ -74,11 +75,34 @@ final class CheckoutBuyerReader
                 WireInput::optionalString($entry, 'source', $at),
                 WireInput::optionalString($entry, 'description', $at),
                 $this->links($entry, $at),
-                WireInput::optionalObject($entry, 'segments', $at) ?? [],
+                $this->segments($entry, $at),
             );
         }
 
         return $purposes;
+    }
+
+    /**
+     * @param array<string, mixed> $entry
+     *
+     * @return list<ConsentSegment>
+     */
+    private function segments(array $entry, string $path): array
+    {
+        $segments = [];
+        foreach (WireInput::optionalObject($entry, 'segments', $path) ?? [] as $key => $raw) {
+            $at = $path . '/segments/' . $key;
+            $segment = WireInput::object($raw, $at);
+            $segments[] = new ConsentSegment(
+                (string) $key,
+                WireInput::requiredBool($segment, 'granted', $at),
+                WireInput::optionalString($segment, 'source', $at),
+                WireInput::optionalString($segment, 'description', $at),
+                $this->links($segment, $at),
+            );
+        }
+
+        return $segments;
     }
 
     /**

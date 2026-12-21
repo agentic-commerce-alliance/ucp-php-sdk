@@ -8,14 +8,21 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Ucp\Sdk\Domain\Capability\DailyHour;
+use Ucp\Sdk\Domain\Capability\DayOfWeek;
+use Ucp\Sdk\Domain\Capability\ExceptionHour;
 use Ucp\Sdk\Domain\Capability\GeoPoint;
+use Ucp\Sdk\Domain\Capability\Locality;
 use Ucp\Sdk\Domain\Capability\Location;
+use Ucp\Sdk\Domain\Capability\LocationFilter;
 use Ucp\Sdk\Domain\Capability\LocationLookupRequest;
 use Ucp\Sdk\Domain\Capability\LocationLookupResult;
 use Ucp\Sdk\Domain\Capability\LocationMatch;
 use Ucp\Sdk\Domain\Capability\LocationPage;
 use Ucp\Sdk\Domain\Capability\LocationSearchRequest;
 use Ucp\Sdk\Domain\Capability\LocationSearchResult;
+use Ucp\Sdk\Domain\Capability\LocationServes;
+use Ucp\Sdk\Domain\Common\Address;
 use Ucp\Sdk\Domain\Common\Context;
 use Ucp\Sdk\Domain\Common\Message;
 use Ucp\Sdk\Domain\Common\MessageType;
@@ -74,8 +81,8 @@ final class LocationCodecTest extends TestCase
         self::assertNotNull($request->distance);
         self::assertSame(52.5, $request->distance->center->latitude);
         self::assertSame(5000.0, $request->distance->maxMeters);
-        self::assertSame(['point' => ['latitude' => 1.0, 'longitude' => 2.0]], $request->serves);
-        self::assertSame(['amenities' => ['dev.ucp.amenity.wi_fi']], $request->filters);
+        self::assertEquals(new LocationServes(new GeoPoint(1.0, 2.0)), $request->serves);
+        self::assertEquals(new LocationFilter(amenities: ['dev.ucp.amenity.wi_fi']), $request->filters);
         self::assertSame('abc', $request->cursor);
         self::assertSame(5, $request->limit);
     }
@@ -89,7 +96,7 @@ final class LocationCodecTest extends TestCase
         self::assertNull($request->query);
         self::assertNull($request->distance);
         self::assertNull($request->serves);
-        self::assertSame([], $request->filters);
+        self::assertNull($request->filters);
         self::assertNull($request->cursor);
         self::assertNull($request->limit);
     }
@@ -101,6 +108,48 @@ final class LocationCodecTest extends TestCase
 
         self::assertInstanceOf(LocationLookupRequest::class, $request);
         self::assertSame(['Store-1', 'store-1'], $request->ids);
+        self::assertEquals(new LocationFilter(), $request->filters);
+    }
+
+    #[Test]
+    public function itDecodesServesGivenAsAnAreaWithItsOpenMembers(): void
+    {
+        $payload = ['ids' => ['s1'], 'serves' => ['address' => ['address_country' => 'DE', 'postal_code' => '10117', 'com.example.district' => 'Mitte']]];
+        self::assertSame([], PinnedSchema::violations('2026-08-25', 'common/location_lookup.json#/$defs/lookup_request', $this->json($payload)));
+
+        $request = $this->codec->decode($this->lookup, $payload);
+
+        self::assertInstanceOf(LocationLookupRequest::class, $request);
+        self::assertEquals(new LocationServes(address: new Locality('DE', null, '10117', ['com.example.district' => 'Mitte'])), $request->serves);
+    }
+
+    #[Test]
+    public function itDecodesServesGivenAsAReverseDomainExtensionMember(): void
+    {
+        $payload = ['serves' => ['com.example.delivery_zone' => ['id' => 'north']]];
+        self::assertSame([], PinnedSchema::violations('2026-08-25', 'common/location_search.json#/$defs/search_request', $this->json($payload)));
+
+        $request = $this->codec->decode($this->search, $payload);
+
+        self::assertInstanceOf(LocationSearchRequest::class, $request);
+        self::assertEquals(new LocationServes(extensions: ['com.example.delivery_zone' => ['id' => 'north']]), $request->serves);
+    }
+
+    #[Test]
+    public function itDecodesEveryNamedFilterAndKeepsTheRestAsExtensions(): void
+    {
+        $payload = ['filters' => [
+            'hours' => ['open_at' => '2026-12-18T10:00:00+01:00'],
+            'amenities' => ['dev.ucp.amenity.parking'],
+            'items' => ['sku-1', 'sku-2'],
+            'com.example.accessible' => true,
+        ]];
+        self::assertSame([], PinnedSchema::violations('2026-08-25', 'common/location_search.json#/$defs/search_request', $this->json($payload)));
+
+        $request = $this->codec->decode($this->search, $payload);
+
+        self::assertInstanceOf(LocationSearchRequest::class, $request);
+        self::assertEquals(new LocationFilter('2026-12-18T10:00:00+01:00', ['dev.ucp.amenity.parking'], ['sku-1', 'sku-2'], ['com.example.accessible' => true]), $request->filters);
     }
 
     /**
@@ -124,6 +173,17 @@ final class LocationCodecTest extends TestCase
         yield 'lookup with empty ids' => ['lookup', ['ids' => []]];
         yield 'lookup with a non string id' => ['lookup', ['ids' => ['a', 5]]];
         yield 'lookup with ids that are not a list' => ['lookup', ['ids' => 'a']];
+        yield 'serves with a point and an address' => ['search', ['serves' => ['point' => ['latitude' => 1, 'longitude' => 1], 'address' => ['address_country' => 'DE']]]];
+        yield 'serves without a member' => ['search', ['serves' => []]];
+        yield 'serves with a point without a longitude' => ['search', ['serves' => ['point' => ['latitude' => 1]]]];
+        yield 'serves with a point whose latitude is a string' => ['search', ['serves' => ['point' => ['latitude' => '1', 'longitude' => 1]]]];
+        yield 'serves with an impossible latitude' => ['search', ['serves' => ['point' => ['latitude' => 91, 'longitude' => 1]]]];
+        yield 'serves with an address that is a list' => ['search', ['serves' => ['address' => ['DE']]]];
+        yield 'serves with an area without country, region or postal code' => ['lookup', ['ids' => ['s1'], 'serves' => ['address' => ['address_locality' => 'Berlin']]]];
+        yield 'serves with a country that is not a string' => ['search', ['serves' => ['address' => ['address_country' => 49]]]];
+        yield 'filters with hours without open_at' => ['search', ['filters' => ['hours' => []]]];
+        yield 'filters with an amenity that is not a string' => ['search', ['filters' => ['amenities' => [5]]]];
+        yield 'filters with items that are not a list' => ['lookup', ['ids' => ['s1'], 'filters' => ['items' => 'sku-1']]];
     }
 
     /**
@@ -156,6 +216,8 @@ final class LocationCodecTest extends TestCase
         self::assertSame([], PinnedSchema::violations('2026-08-25', 'common/location_search.json#/$defs/search_response', $this->json($body)));
         self::assertSame([['type' => 'info', 'code' => 'radius_applied', 'content' => 'Showing stores within 25 km.']], WireJson::at($body, 'messages'));
         self::assertSame('Berlin store', WireJson::at($body, 'locations', 0, 'name'));
+        self::assertSame(['street_address' => 'Unter den Linden 1', 'address_locality' => 'Berlin', 'address_country' => 'DE', 'postal_code' => '10117'], WireJson::at($body, 'locations', 0, 'address'));
+        self::assertSame([['day' => 'monday', 'opens' => '09:00', 'closes' => '17:00']], WireJson::at($body, 'locations', 0, 'hours'));
         self::assertSame(['description' => 'Wi-Fi'], WireJson::at($body, 'locations', 0, 'amenities', 'dev.ucp.amenity.wi_fi'));
         self::assertSame(['has_next_page' => true, 'cursor' => 'next', 'total_count' => 12], WireJson::at($body, 'pagination'));
     }
@@ -195,6 +257,29 @@ final class LocationCodecTest extends TestCase
     }
 
     #[Test]
+    public function aLocationWithAnEmptyAddressWritesItAsAJsonObject(): void
+    {
+        $body = $this->codec->encode($this->search, new LocationSearchResult([new Location('s1', 'Store', new Address())]));
+
+        self::assertStringContainsString('"address":{}', $this->json($body));
+        self::assertSame([], PinnedSchema::violations('2026-08-25', 'common/location_search.json#/$defs/search_response', $this->json($body)));
+    }
+
+    #[Test]
+    public function exceptionHoursCarryTheirTimesAndTitleOnlyWhenSet(): void
+    {
+        $location = new Location('s1', 'Store', exceptionHours: [new ExceptionHour('2026-12-24', '2026-12-24', '10:00', '14:00', 'Christmas Eve'), new ExceptionHour('2026-12-25', '2026-12-26')], timezone: 'Europe/Berlin');
+
+        $body = $this->codec->encode($this->search, new LocationSearchResult([$location]));
+
+        self::assertSame([
+            ['valid_from' => '2026-12-24', 'valid_through' => '2026-12-24', 'opens' => '10:00', 'closes' => '14:00', 'title' => 'Christmas Eve'],
+            ['valid_from' => '2026-12-25', 'valid_through' => '2026-12-26'],
+        ], WireJson::at($body, 'locations', 0, 'exception_hours'));
+        self::assertSame([], PinnedSchema::violations('2026-08-25', 'common/location_search.json#/$defs/search_response', $this->json($body)));
+    }
+
+    #[Test]
     public function extensionMembersPassThroughButNeverOverrideProtocolMembers(): void
     {
         $location = new Location('s1', 'Store', extensions: ['com.example.note' => 'x', 'name' => 'spoofed']);
@@ -218,11 +303,11 @@ final class LocationCodecTest extends TestCase
         return new Location(
             's1',
             'Berlin store',
-            ['street_address' => 'Unter den Linden 1', 'address_locality' => 'Berlin', 'address_country' => 'DE', 'postal_code' => '10117'],
+            new Address(streetAddress: 'Unter den Linden 1', addressLocality: 'Berlin', addressCountry: 'DE', postalCode: '10117'),
             new GeoPoint(52.517, 13.389),
             ['dev.ucp.amenity.wi_fi' => 'Wi-Fi'],
-            [['day' => 'monday', 'opens' => '09:00', 'closes' => '17:00']],
-            [['valid_from' => '2026-12-25', 'valid_through' => '2026-12-25']],
+            [new DailyHour(DayOfWeek::Monday, '09:00', '17:00')],
+            [new ExceptionHour('2026-12-25', '2026-12-25')],
             'Europe/Berlin',
         );
     }

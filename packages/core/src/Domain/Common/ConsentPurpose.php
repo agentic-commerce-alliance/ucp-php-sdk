@@ -12,8 +12,8 @@ namespace Ucp\Sdk\Domain\Common;
 final class ConsentPurpose
 {
     /**
-     * @param array<string, mixed>       $segments `segments` as sent, keyed by reverse-DNS name
-     * @param list<Link>                 $links
+     * @param list<Link>           $links
+     * @param list<ConsentSegment> $segments
      */
     public function __construct(
         public readonly string $key,
