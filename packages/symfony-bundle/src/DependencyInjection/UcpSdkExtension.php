@@ -427,7 +427,6 @@ final class UcpSdkExtension extends Extension
             new Reference(ClockInterface::class),
             new Reference(DiagnosticLoggerInterface::class),
             new Reference(SignatureNonceRepositoryInterface::class),
-            new Reference(AgentKeyDirectoryFetcherInterface::class),
         ]))->addTag(self::TAG_STAGE));
         $container->setDefinition(ResponseSigningStage::class, (new Definition(ResponseSigningStage::class, [
             new Reference(ManagedSigningKeyRepositoryInterface::class),

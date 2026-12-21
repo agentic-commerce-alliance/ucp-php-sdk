@@ -78,7 +78,6 @@ use Ucp\Sdk\Repository\Record\SigningKeyRecord;
 use Ucp\Sdk\Security\DefaultSigningKeyManager;
 use Ucp\Sdk\Security\PkceVerifier;
 use Ucp\Sdk\Security\Rfc9421RequestSigner;
-use Ucp\Sdk\Service\AgentKeyDirectoryFetcherInterface;
 use Ucp\Sdk\Service\AgentProfileFetcherInterface;
 use Ucp\Sdk\Service\DiagnosticLoggerInterface;
 use Ucp\Sdk\Service\RuntimeConfigResolverInterface;
@@ -268,50 +267,34 @@ final class UcpSdkBundleKernelTest extends TestCase
     }
 
     #[Test]
-    public function theSignatureAgentMemberTheSignatureCoversSuppliesItsKeyNotTheFirstMember(): void
+    public function aKeyPublishedOnlyInAForeignSignatureAgentDirectoryIsRefusedUnderStrict(): void
     {
+        // The signing key is not in the UCP-Agent profile, which lists another one.
         $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
-        $otherKey = (new DefaultSigningKeyManager())->generate('other-1', SignatureAlgorithm::Es256);
-        $kernel = $this->bootKernel(['trust_local_proxy' => true, 'key_directories' => [
-            'https://agent.example/other.json' => [(new DefaultSigningKeyManager())->toPublicKey($otherKey)->toJwk()],
-            'https://agent.example/jwks.json' => [(new DefaultSigningKeyManager())->toPublicKey($agentKey)->toJwk()],
-        ]]);
+        $profileKey = (new DefaultSigningKeyManager())->generate('profile-1', SignatureAlgorithm::Es256);
+        $kernel = $this->bootKernel(['agent_public_jwk' => (new DefaultSigningKeyManager())->toPublicKey($profileKey)->toJwk(), 'trust_local_proxy' => true]);
         $this->bootstrapAndGenerateKey($kernel);
 
         $response = $kernel->handle($this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey, headers: [
-            'signature-agent' => 'other="https://agent.example/other.json", sig1="https://agent.example/jwks.json";type=jwks_uri',
-        ]));
-
-        self::assertSame(201, $response->getStatusCode(), (string) $response->getContent());
-    }
-
-    #[Test]
-    public function anUnreachableSignatureAgentDirectoryLetsTheRequestThroughUnderLog(): void
-    {
-        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
-        $kernel = $this->bootKernel(['trust_local_proxy' => true, 'signature_policy' => 'log']);
-        $this->bootstrapAndGenerateKey($kernel);
-
-        $response = $kernel->handle($this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey, headers: [
-            'signature-agent' => 'sig1="https://agent.example/jwks.json"',
-        ]));
-
-        self::assertSame(201, $response->getStatusCode(), (string) $response->getContent());
-    }
-
-    #[Test]
-    public function anUnreachableSignatureAgentDirectoryIsAnErrorUnderStrict(): void
-    {
-        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
-        $kernel = $this->bootKernel(['trust_local_proxy' => true]);
-        $this->bootstrapAndGenerateKey($kernel);
-
-        $response = $kernel->handle($this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey, headers: [
-            'signature-agent' => 'sig1="https://agent.example/jwks.json"',
+            'signature-agent' => 'sig1="https://attacker.example/jwks.json";type=jwks_uri',
         ]));
 
         self::assertNotSame(201, $response->getStatusCode());
-        self::assertStringContainsString('profile_unreachable', (string) $response->getContent());
+        self::assertStringContainsString('key_not_found', (string) $response->getContent());
+    }
+
+    #[Test]
+    public function aSignatureByTheProfileKeyPassesUnderStrictWhateverSignatureAgentItCovers(): void
+    {
+        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
+        $kernel = $this->bootKernel(['agent_public_jwk' => (new DefaultSigningKeyManager())->toPublicKey($agentKey)->toJwk(), 'trust_local_proxy' => true]);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $response = $kernel->handle($this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey, headers: [
+            'signature-agent' => 'sig1="https://unreachable.example/jwks.json"',
+        ]));
+
+        self::assertSame(201, $response->getStatusCode(), (string) $response->getContent());
     }
 
     #[Test]
@@ -1901,9 +1884,6 @@ final class BundleTestKernel extends Kernel
             ->setArguments([$agentPublicJwk])
             ->setPublic(true);
         $container->setAlias(AgentProfileFetcherInterface::class, FakeAgentProfileFetcher::class)->setPublic(true);
-        $container->register(FakeAgentKeyDirectoryFetcher::class)
-            ->setArguments([is_array($this->options['key_directories'] ?? null) ? $this->options['key_directories'] : []]);
-        $container->setAlias(AgentKeyDirectoryFetcherInterface::class, FakeAgentKeyDirectoryFetcher::class);
 
         $container->addCompilerPass(new class () implements \Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface {
             public function process(ContainerBuilder $container): void
@@ -2255,36 +2235,6 @@ final class FakeAgentProfileFetcher implements AgentProfileFetcherInterface
             [],
             new AgentKeyDirectory($profileUri, $key !== null ? [$key] : []),
         );
-    }
-}
-
-/** @internal */
-final class FakeAgentKeyDirectoryFetcher implements AgentKeyDirectoryFetcherInterface
-{
-    /**
-     * @param array<array-key, mixed> $directories key directory URL to the JWKs published there
-     */
-    public function __construct(private readonly array $directories = [])
-    {
-    }
-
-    public function fetch(string $keyDirectoryUri, RuntimeConfig $config): AgentKeyDirectory
-    {
-        $jwks = $this->directories[$keyDirectoryUri] ?? null;
-
-        if (! is_array($jwks)) {
-            throw new UcpProtocolException(ProtocolErrorCode::ProfileUnreachable, sprintf('No key directory at %s.', $keyDirectoryUri));
-        }
-
-        $keys = [];
-        foreach ($jwks as $jwk) {
-            if (is_array($jwk)) {
-                /** @var array<string, mixed> $jwk */
-                $keys[] = \Ucp\Sdk\Domain\Security\PublicSigningKey::fromJwk($jwk);
-            }
-        }
-
-        return new AgentKeyDirectory($keyDirectoryUri, $keys);
     }
 }
 
