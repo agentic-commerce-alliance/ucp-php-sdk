@@ -135,7 +135,9 @@ The flat `ucp_sdk` tree is now grouped. It mirrors `Ucp\Sdk\Config\RuntimeConfig
 | `webhooks.max_response_body_bytes` | unchanged |
 | (none) | `webhooks.max_retries` (default `3`) |
 | `signing_keys.auto_generate` | Removed. Keys are never generated on demand; provision them with `ucp:signing-keys:generate` |
-| `signing_keys.default_kid`, `algorithm`, `retire_after` | unchanged |
+| `signing_keys.default_kid` | unchanged as the kid the SDK prefers when it signs responses and webhooks; without an active key of that kid it uses another active key. No longer the default `--kid` of `ucp:signing-keys:generate`, which now generates a kid: pass `--kid <default_kid>`, or set `default_kid` to the kid the command prints |
+| `signing_keys.algorithm` | unchanged: the default `--alg` of `ucp:signing-keys:generate` |
+| `signing_keys.retire_after` | Deprecated and ignored; setting it triggers a deprecation notice. 0.0.10's generate command set the new key's `retire_at` from it. 1.0.0 keeps a key active until you run `ucp:signing-keys:retire` |
 | `signing_keys.retired_key_retention` | `signing_keys.retired_retention` |
 | `oauth.authorization_code_ttl` | `oauth.authorization_code_ttl_seconds` |
 | (none) | `oauth.issuer` |
@@ -207,7 +209,7 @@ controllers. The controllers are `RestFrontController`, `DiscoveryController`, `
 
 | 0.0.10 | 1.0.0 |
 |---|---|
-| `ucp:signing-keys:generate --kid --algorithm --retire-after --tenant` | `ucp:signing-keys:generate --kid --alg --tenant`; `--retire-after` is gone |
+| `ucp:signing-keys:generate --kid --algorithm --retire-after --tenant` | `ucp:signing-keys:generate --kid --alg --tenant`. `--alg` still defaults to `signing_keys.algorithm`. `--kid` defaults to a generated `ucp-<date>-<hex>` id instead of `signing_keys.default_kid`. `--retire-after` is gone |
 | `ucp:signing-keys:retire --kid=<kid>` | `ucp:signing-keys:retire <kid> [--grace-seconds] [--tenant]` |
 | `ucp:signing-keys:delete --kid=<kid>` | `ucp:signing-keys:delete <kid> [--tenant]` |
 | `ucp:signing-keys:list` | adds `--tenant` |
@@ -263,9 +265,17 @@ v1 cannot read. The migration therefore recreates them rather than converting ro
 2. Drop or rename every `ucp_*` table listed above.
 3. Set `ucp_sdk.storage.encryption_secret` to a real secret, or leave it unset to use
    `%kernel.secret%`.
-4. Run `bin/console ucp:storage:bootstrap`, or call `SchemaBootstrapper::ensureSchema()` from your
+4. Point the SDK at the database the 0.0.10 install used: set `ucp_sdk.storage.dsn`, or
+   `ucp_sdk.storage.connection_service` to the id of an existing DBAL connection. 0.0.10 defaulted
+   `storage.dsn` to `sqlite:///%kernel.project_dir%/var/ucp_sdk.sqlite`; 1.0.0 defaults it to
+   `sqlite:///:memory:`. An install that relied on the old default and skips this step runs steps 5
+   and 6 against a database that is gone when the command exits, and its first webhook fails with
+   "No active signing key is stored".
+5. Run `bin/console ucp:storage:bootstrap`, or call `SchemaBootstrapper::ensureSchema()` from your
    install or update lifecycle.
-5. Generate a signing key with `bin/console ucp:signing-keys:generate`. The new key has a new public
+6. Generate a signing key with `bin/console ucp:signing-keys:generate`. Pass
+   `--kid <signing_keys.default_kid>` to keep the kid your configuration names; without it the
+   command generates one. `--alg` defaults to `signing_keys.algorithm`. The new key has a new public
    JWK, so platforms that cached your profile pick it up when their cache expires.
 
 What is lost:
@@ -280,106 +290,234 @@ The v1 repository interfaces are tenant-scoped; port your implementations agains
 
 ## Class And Interface Map
 
-Classes not listed here kept their name and namespace.
+The tables below list every class, interface, trait and enum of the 0.0.10 stable surface that
+does not exist under the same name in 1.0.0, with its replacement or "Removed". The 0.0.10 stable
+surface, as its `AGENTS.md` and public API snapshot record it, is `Ucp\Sdk\Adapter`, `Contract`, `Model`, `Enum`, `Exception`, `Event`, `Repository` and
+`Service`, plus the bundle outside `Ucp\Sdk\Symfony\Bridge`, `EventListener` and `Internal`. The
+list was derived by comparing the declarations at the `0.0.10` tag with 1.0.0, not picked by hand.
+Of those 182 types, the 32 not listed kept their name and namespace; their members may still have
+changed. Names are relative to `Ucp\Sdk\`.
 
-### Transport, Mapping, And Validation
+A type that moved under the same short name usually changed its members too, so check the
+constructor of the replacement. Read the provider interfaces for exact signatures, and
+[Adapter To Provider](#adapter-to-provider) for the method changes.
 
-| 0.0.10 | 1.0.0 |
-|---|---|
-| `Ucp\Sdk\Symfony\Operation\ShoppingOperationExecutor` | `Ucp\Sdk\Kernel\Operation\UcpOperationBus` |
-| `ShoppingOperationRequest` | `Kernel\Operation\OperationCall(operation, payload, resourceId, pathParams)` |
-| `ShoppingOperationToolSchemas` | `Kernel\Operation\ToolDescriptorGenerator::generate(OperationRegistry, ?capabilities)` |
-| `HttpPayloadMapper` (internal) | The protocol packs' wire codecs in `Ucp\Sdk\Protocol\Version\*`, used by `Kernel\Operation\RestTransportBinding` |
-| `GeneratedSchemaValidator`, `SchemaDirectoryLocator` | `Ucp\Sdk\Symfony\Validation\OpisSchemaValidator`, behind `Service\SchemaValidatorInterface` |
-| `ProtocolValidatorInterface` | Removed. The bus validates through `SchemaValidatorInterface` |
-| `IdempotencyServiceInterface` | `Kernel\Pipeline\IdempotencyStage` |
-| `Contract\CapabilityInterface`, `Contract\*CapabilityInterface` | `Kernel\Operation\CapabilityModuleInterface` |
-| `Adapter\AdapterBacked*Capability` | `Module\*Module` |
-| `OrderWebhookPublisherInterface::publish(string, OrderWebhookPayload, RequestContext)` | `publish(Order, string $targetUrl, RuntimeConfig, ?string $eventId, ?UcpProtocolVersion)` |
-| `Symfony\Controller\ProfileController` | `Symfony\Controller\DiscoveryController` |
-| `Symfony\Internal\OriginMatcher` | `Symfony\Bridge\OriginMatcher` |
-
-For an MCP endpoint built on the kernel, see
-[ReferenceMcpController](../examples/merchant-symfony-app/src/Controller/ReferenceMcpController.php).
-
-### Security
+### Adapter
 
 | 0.0.10 | 1.0.0 |
 |---|---|
-| `DeterministicJsonInterface`, `DefaultJsonCanonicalization` | `Security\JcsCanonicalizer` |
-| `RequestSignatureServiceInterface` | `Security\SignatureVerificationService` with `Rfc9421RequestVerifier`; signing with `Rfc9421RequestSigner` |
-| `ResponseSignatureServiceInterface` | `Security\Rfc9421ResponseSigner` |
-| `SignatureReplayGuardInterface` | `Repository\SignatureNonceRepositoryInterface::consume()`, which takes the tenant and the time the nonce may be forgotten |
-| `MerchantAuthorizationServiceInterface` | Removed. AP2 runs through `Module\Ap2MandateModule` and `Security\SdJwtMandateVerifier` |
-| `Internal\Security\ContentDigestService`, `DefaultSigningKeyManager`, `EcPublicKeyPem`, `EcdsaSignatureCodec`, `Ed25519KeyCodec`, `HttpMessageSigner`, `JwkThumbprint`, `SignatureComponentResolver`, `SpecialUseAddress` | Same names in `Ucp\Sdk\Security` |
-| `Internal\Service\UrlSafetyValidator`, `ValidatedProfileUri` | Same names in `Ucp\Sdk\Security` |
+| `Adapter\AdapterBackedCartCapability` | `Module\CartModule` |
+| `Adapter\AdapterBackedCatalogCapability` | `Module\CatalogModule` |
+| `Adapter\AdapterBackedCheckoutCapability` | `Module\CheckoutModule` |
+| `Adapter\AdapterBackedDiscountCapability` | `Module\DiscountModule` |
+| `Adapter\AdapterBackedIdentityLinkingCapability` | `Module\IdentityLinkingModule` |
+| `Adapter\AdapterBackedOrderCapability` | `Module\OrderModule` |
+| `Adapter\AdapterBackedTokenizationCapability` | `Module\TokenizationModule`, registered by hand |
+| `Adapter\CartAdapterInterface` | `Provider\CartProviderInterface` |
+| `Adapter\CatalogAdapterInterface` | `Provider\CatalogProviderInterface` |
+| `Adapter\CheckoutAdapterInterface` | `Provider\CheckoutProviderInterface` |
+| `Adapter\DiscountAdapterInterface` | `Provider\DiscountProviderInterface` |
+| `Adapter\IdentityLinkingAdapterInterface` | `Provider\IdentityLinkingProviderInterface` |
+| `Adapter\OrderAdapterInterface` | `Provider\OrderProviderInterface` |
+| `Adapter\PaymentAdapterInterface` | Removed. Payments go through `Provider\PaymentHandlerInterface`, `Provider\PaymentProcessorInterface` and `Provider\TokenizationProviderInterface` |
+| `Adapter\PaymentAwareCheckoutAdapterInterface` | Removed, as `PaymentAdapterInterface` |
 
-### Models To Domain Objects
-
-`Ucp\Sdk\Model` is replaced by `Ucp\Sdk\Domain`. Request DTOs become commands and queries.
+### Contract
 
 | 0.0.10 | 1.0.0 |
 |---|---|
-| `Model\Cart\CartCreateRequest`, `CartUpdateRequest` | `Domain\Cart\CartCreateCommand`, `CartUpdateCommand`. `$discountCodes` is `null` when the request carried no `discounts.codes`, which keeps the cart's codes, and `[]` when it cleared them |
-| `Model\Cart\Cart` | `Domain\Cart\Cart` |
-| `CatalogSearchRequest`, `CatalogSearchResponse` | `Domain\Catalog\CatalogSearchQuery`, `CatalogSearchResult` |
-| `CatalogLookupRequest`, `CatalogLookupResponse` | `Domain\Catalog\CatalogLookupQuery`, `CatalogLookupResult` |
-| `CatalogProductRequest`, `CatalogProductResponse` | `Domain\Catalog\ProductQuery`, `ProductDetail` |
-| `Model\Catalog\Product` | `Domain\Catalog\Product` |
-| `Checkout*Request` | `Domain\Checkout\Checkout*Command`. `CheckoutCreateCommand::$discountCodes` and `CheckoutUpdateCommand::$discountCodes` carry `discounts.codes` with the cart's `null` and `[]` meaning; `discounts` is no longer in `$extensions` |
-| `Checkout`, `PaymentInstrument` | Same names in `Domain\Checkout`. Discounts go in `Checkout::$discounts` (`Domain\Cart\Discounts`, as on the cart); `Checkout` throws `\InvalidArgumentException` for a `discounts` member in `$extensions` |
-| `Buyer`, `BuyerConsent`, `ConsentPurpose`, `LineItem`, `Link`, `Measure`, `Media`, `Message`, `Money`, `Signals`, `Unit`, `UnitPrice` | Same names in `Domain\Common`, shared by cart, checkout and order |
-| `HttpRequest`, `HttpResponse` | `Domain\Http\HttpRequest`, `HttpResponse` |
-| `OrderView` | `Domain\Order\Order` |
-| `Adjustment` | `Domain\Order\OrderAdjustment` |
-| `PlatformProfile` | `Domain\Profile\PlatformProfile` |
-| `PaymentHandlerDescriptor` | `Domain\Checkout\PaymentHandlerDescriptor` |
-| `OAuthMetadata` | `Domain\Capability\OAuthServerMetadata` |
-| `NegotiatedCapabilities` | `Domain\Negotiation\NegotiationResult` |
-| `AgentKeyDirectory`, `ManagedSigningKey`, `PublicSigningKey`, `SignatureVerificationResult` | Same names in `Domain\Security` |
-| `MerchantAuthorizationVerificationResult` | `Domain\Security\MandateVerificationResult` |
-| `WebhookDispatchResult` | `Domain\Webhook\WebhookDispatchResult` |
-| `IdempotencyRecord` | `Repository\Record\IdempotencyRecord` |
-| `OAuthState` | `Repository\Record\OAuthStateRecord` |
-| `NegotiationSession`, `NegotiationSessionRepositoryInterface` | Removed. Nothing read a stored session |
-| `CachedPlatformProfile` | `Repository\Record\CachedDocument` |
+| `Contract\CapabilityInterface` | `Kernel\Operation\CapabilityModuleInterface` |
+| `Contract\CartCapabilityInterface` | `Provider\CartProviderInterface`; the bundle wires `Module\CartModule` |
+| `Contract\CatalogCapabilityInterface` | `Provider\CatalogProviderInterface`; the bundle wires `Module\CatalogModule` |
+| `Contract\CheckoutCapabilityInterface` | `Provider\CheckoutProviderInterface`; the bundle wires `Module\CheckoutModule` |
+| `Contract\CheckoutRequestValidatorInterface` | `Provider\Extension\CheckoutExtensionInterface::guard()` (see [Extension Hooks](#extension-hooks)) |
+| `Contract\CheckoutResponseAugmenterInterface` | No one-to-one replacement: `Provider\Extension\CheckoutExtensionInterface` or `Kernel\ResponseSealerInterface` (see [Extension Hooks](#extension-hooks)) |
+| `Contract\DiscountCapabilityInterface` | `Provider\DiscountProviderInterface`; the bundle wires `Module\DiscountModule` |
+| `Contract\IdentityLinkingCapabilityInterface` | `Provider\IdentityLinkingProviderInterface`; the bundle wires `Module\IdentityLinkingModule` |
+| `Contract\OrderCapabilityInterface` | `Provider\OrderProviderInterface`; the bundle wires `Module\OrderModule` |
+| `Contract\OrderWebhookEnricherInterface` | `Provider\Extension\OrderWebhookEnricherInterface` |
+| `Contract\PaymentAwareCheckoutCapabilityInterface` | Removed. Payments go through `Provider\PaymentHandlerInterface` and `Provider\PaymentProcessorInterface` |
+| `Contract\PaymentHandlerInterface` | `Provider\PaymentHandlerInterface` |
+| `Contract\PaymentMandateVerifierInterface` | `Provider\Extension\PaymentMandateVerifierInterface` |
+| `Contract\ProfileContributorInterface` | Removed. Replace `Service\ProfileBuilderInterface` to change the profile |
+| `Contract\ProfileSigningKeyProviderInterface` | Removed. Published keys come from `Repository\ManagedSigningKeyRepositoryInterface` |
+| `Contract\TokenizationCapabilityInterface` | `Provider\TokenizationProviderInterface` with `Module\TokenizationModule`, registered by hand |
 
-### Enums, Events, And Exceptions
+### Enum
 
 | 0.0.10 | 1.0.0 |
 |---|---|
 | `Enum\AdjustmentStatus` | `Enum\OrderAdjustmentStatus` |
 | `Enum\CheckoutStatus` | `Domain\Checkout\CheckoutStatus` |
-| `OrderWebhookDispatchEvent` | `Event\OrderWebhookDispatchedEvent` |
-| `CheckoutRequestReceivedEvent`, `CheckoutResponsePreparedEvent`, `PaymentMandateVerificationEvent`, `ProfileBuiltEvent` | Removed |
-| (none) | `SignatureVerificationFailedEvent` |
-| `Exception\UcpException` | `Error\UcpProtocolException` with `Error\ProtocolErrorCode` |
-| `Exception\ResourceNotFoundException` | `Error\ResourceNotFoundException` |
-| `Exception\SignatureException` | `Security\Exception\SecurityException`. It does not extend `UcpProtocolException` |
-| (none) | `Error\BusinessOutcomeException` |
 
-### Symfony Bundle Internals
+### Event
 
 | 0.0.10 | 1.0.0 |
 |---|---|
-| `Bridge\DoctrineDbal\*`, `Bridge\DefaultStorage\*` | `Ucp\Sdk\Symfony\Storage\*` |
-| `Bridge\DoctrineDbal\SchemaBootstrapper` | `Ucp\Sdk\Symfony\Storage\SchemaBootstrapper` |
-| `DefaultPrivateKeyEncryptor` | `DefaultSecretEncryptor` |
-| `SymfonyEventDispatcher` | `SymfonyEventDispatcherBridge` |
-| `SymfonyHttpClient` | `SymfonyDiscoveryHttpClient` and `SymfonyWebhookTransport` |
-| `EventListener\*` | Removed. Their work moved into kernel pipeline stages |
+| `Event\CheckoutRequestReceivedEvent` | Removed |
+| `Event\CheckoutResponsePreparedEvent` | Removed |
+| `Event\OrderWebhookDispatchEvent` | `Event\OrderWebhookDispatchedEvent` |
+| `Event\PaymentMandateVerificationEvent` | Removed |
+| `Event\ProfileBuiltEvent` | Removed |
 
-### Removed Without A Direct Replacement
+### Exception
 
-None of these names exists anywhere in the v1 sources:
+| 0.0.10 | 1.0.0 |
+|---|---|
+| `Exception\AgentProfileException` | `Error\UcpProtocolException` with `ProtocolErrorCode::ProfileUnreachable`, `ProfileMalformed`, or `ServiceUnavailable` when the discovery budget is spent |
+| `Exception\ConfigurationException` | Removed. Invalid configuration throws `\InvalidArgumentException` when the config object is built |
+| `Exception\IdempotencyConflictException` | `Error\UcpProtocolException` with `ProtocolErrorCode::IdempotencyConflict`, thrown by `Kernel\Pipeline\IdempotencyStage` |
+| `Exception\NegotiationException` | `Error\UcpProtocolException` with `ProtocolErrorCode::VersionUnsupported` or `ProtocolErrorCode::CapabilitiesIncompatible` |
+| `Exception\OAuthException` | `Error\BearerChallengeException` (`identityRequired()`, `insufficientScope()`) for a missing or insufficient buyer token |
+| `Exception\ResourceNotFoundException` | `Error\ResourceNotFoundException` |
+| `Exception\SignatureException` | `Security\Exception\SecurityException` and its subclasses. It does not extend `Error\UcpProtocolException` |
+| `Exception\UcpException` | `Error\UcpProtocolException`, which carries an `Error\ProtocolErrorCode`. Security failures throw `Security\Exception\SecurityException`, which does not extend it |
+| `Exception\UnsupportedCapabilityException` | `Error\UcpProtocolException` with `ProtocolErrorCode::EndpointNotFound`, which the kernel throws for an operation no module serves |
+| `Exception\ValidationException` | `Error\UcpProtocolException` with `ProtocolErrorCode::InvalidRequest`; a refusal the buyer can act on is an `Error\BusinessOutcomeException` |
 
-`FulfillmentSelection`, `OrderConfirmation`, `DiscountCode` (codes are now a field of `Discounts`),
-`MonetaryAmount`, `UcpErrorDescriptor`, `HttpResponseInterface`, `HttpResponseChunkInterface`,
-`OAuthAuthorizationRequest`, `OAuthTokenRequest`, `OAuthTokenResponse`, `AdjustmentLineItem`,
-`CapabilityDescriptor`, `ProfileBuildInput`, `ServiceEndpoint`, `UcpEnvelope`,
-`UcpOperationPayload`, `UcpOperationResponse`, `OrderWebhookPayload`,
-`PaymentHandlerRegistryInterface`, `CapabilityRegistryInterface`,
-`PolicyAwareAgentProfileFetcherInterface`, `RequestScopedAgentProfileFetcherInterface`,
-`RevalidatingPlatformProfileCacheRepositoryInterface`,
-`TenantAwareManagedSigningKeyRepositoryInterface`, `UcpResponseFactory`, `ExceptionListener`,
-`ProfileContributorInterface`, `ProfileSigningKeyProviderInterface`.
+### Model
+
+| 0.0.10 | 1.0.0 |
+|---|---|
+| `Model\Cart\Cart` | `Domain\Cart\Cart` |
+| `Model\Cart\CartCreateRequest` | `Domain\Cart\CartCreateCommand`. `$discountCodes` is `null` when the request carried no `discounts.codes`, which keeps the cart's codes, and `[]` when it cleared them |
+| `Model\Cart\CartUpdateRequest` | `Domain\Cart\CartUpdateCommand`, with the same `$discountCodes` meaning |
+| `Model\Catalog\CatalogLookupRequest` | `Domain\Catalog\CatalogLookupQuery` |
+| `Model\Catalog\CatalogLookupResponse` | `Domain\Catalog\CatalogLookupResult` |
+| `Model\Catalog\CatalogProductRequest` | `Domain\Catalog\ProductQuery` |
+| `Model\Catalog\CatalogProductResponse` | `Domain\Catalog\ProductDetail` |
+| `Model\Catalog\CatalogSearchRequest` | `Domain\Catalog\CatalogSearchQuery` |
+| `Model\Catalog\CatalogSearchResponse` | `Domain\Catalog\CatalogSearchResult` |
+| `Model\Catalog\Product` | `Domain\Catalog\Product` |
+| `Model\Checkout\BuyerConsent` | `Domain\Common\BuyerConsent` |
+| `Model\Checkout\Checkout` | `Domain\Checkout\Checkout`. Discounts go in `Checkout::$discounts` (`Domain\Cart\Discounts`, as on the cart); `Checkout` throws `\InvalidArgumentException` for a `discounts` member in `$extensions` |
+| `Model\Checkout\CheckoutCompleteRequest` | `Domain\Checkout\CheckoutCompleteCommand` |
+| `Model\Checkout\CheckoutCreateRequest` | `Domain\Checkout\CheckoutCreateCommand`. `$discountCodes` carries `discounts.codes` with the cart's `null` and `[]` meaning; `discounts` is no longer in `$extensions` |
+| `Model\Checkout\CheckoutUpdateRequest` | `Domain\Checkout\CheckoutUpdateCommand`, with the same `$discountCodes` meaning |
+| `Model\Checkout\ConsentPurpose` | `Domain\Common\ConsentPurpose` |
+| `Model\Checkout\DiscountCode` | Removed. Codes are `Domain\Cart\Discounts::$codes` |
+| `Model\Checkout\FulfillmentSelection` | Removed. Fulfillment travels in `Checkout::$extensions` under its wire name |
+| `Model\Checkout\OrderConfirmation` | `Domain\Checkout\OrderConfirmation` |
+| `Model\Checkout\PaymentInstrument` | `Domain\Checkout\PaymentInstrument` |
+| `Model\Common\Buyer` | `Domain\Common\Buyer` |
+| `Model\Common\LineItem` | `Domain\Common\LineItem` |
+| `Model\Common\Link` | `Domain\Common\Link` |
+| `Model\Common\Measure` | `Domain\Common\Measure` |
+| `Model\Common\Media` | `Domain\Common\Media` |
+| `Model\Common\Message` | `Domain\Common\Message` |
+| `Model\Common\MonetaryAmount` | `Domain\Common\Money` (`$amount` in minor units and `$currency`) |
+| `Model\Common\Money` | `Domain\Common\Total`: one totals entry (`$type`, signed `$amount` in minor units, `$displayText`). `Domain\Common\Money` is the price type that replaces `MonetaryAmount` |
+| `Model\Common\Signals` | `Domain\Common\Signals` |
+| `Model\Common\UcpErrorDescriptor` | `Error\ProtocolErrorCatalog::resolve()`, which returns an `Error\ProtocolError`; per code, `Error\ProtocolErrorDescriptor` |
+| `Model\Common\Unit` | `Domain\Common\Unit` |
+| `Model\Common\UnitPrice` | `Domain\Common\UnitPrice` |
+| `Model\Config\DiscoveryBudget` | `Config\DiscoveryBudget` |
+| `Model\Config\RuntimeConfiguration` | `Config\RuntimeConfig` (see [Runtime Configuration And Request Context](#runtime-configuration-and-request-context)) |
+| `Model\Http\HttpRequest` | `Domain\Http\HttpRequest` |
+| `Model\Http\HttpResponse` | `Domain\Http\HttpResponse` |
+| `Model\Http\HttpResponseChunkInterface` | Removed with `Service\HttpClientInterface` |
+| `Model\Http\HttpResponseInterface` | Removed with `Service\HttpClientInterface`. `Service\DiscoveryHttpClientInterface` returns a `Service\DiscoveryHttpResponse` |
+| `Model\IdempotencyRecord` | `Repository\Record\IdempotencyRecord` |
+| `Model\Identity\OAuthAuthorizationRequest` | `Domain\Capability\OAuthAuthorizationRequest` |
+| `Model\Identity\OAuthMetadata` | `Domain\Capability\OAuthServerMetadata` |
+| `Model\Identity\OAuthTokenRequest` | Removed. `Symfony\Controller\OAuthController` reads the token request and passes `Domain\Capability\OAuthGrant` to `Provider\IdentityLinkingAuthorizationInterface::issueTokens()` or `Domain\Capability\OAuthRefreshRequest` to `Provider\IdentityLinkingRefreshInterface::refreshTokens()` |
+| `Model\Identity\OAuthTokenResponse` | `Domain\Capability\OAuthTokenResponse` |
+| `Model\Negotiation\NegotiatedCapabilities` | `Domain\Negotiation\NegotiationResult` |
+| `Model\Negotiation\NegotiationSession` | Removed. Nothing read a stored session |
+| `Model\OAuthState` | `Repository\Record\OAuthStateRecord` |
+| `Model\Order\Adjustment` | `Domain\Order\OrderAdjustment` |
+| `Model\Order\AdjustmentLineItem` | `Domain\Order\OrderLineQuantity` |
+| `Model\Order\OrderView` | `Domain\Order\Order` |
+| `Model\Profile\CachedPlatformProfile` | `Repository\Record\CachedDocument` |
+| `Model\Profile\CapabilityDescriptor` | Removed. A module names its capability ids in `Kernel\Operation\CapabilityModuleInterface::capabilities()`; a published capability is a `Domain\Profile\ProfileEntity` |
+| `Model\Profile\CapabilityRequirements` | `Domain\Negotiation\VersionRequirements` |
+| `Model\Profile\PaymentHandlerDescriptor` | `Domain\Checkout\PaymentHandlerDescriptor` |
+| `Model\Profile\PlatformProfile` | `Domain\Profile\PlatformProfile` |
+| `Model\Profile\ProfileBuildInput` | Removed. `Service\ProfileBuilderInterface::build()` takes the `Config\RuntimeConfig` |
+| `Model\Profile\ServiceEndpoint` | Removed. A published service is a `Domain\Profile\ProfileEntity`; endpoints come from `transport.endpoints` |
+| `Model\Profile\VersionRange` | `Domain\Negotiation\VersionConstraint` |
+| `Model\Protocol\UcpEnvelope` | Removed. The protocol pack writes the `ucp` envelope into `Kernel\Operation\OperationResult::$body` |
+| `Model\Protocol\UcpOperationPayload` | Removed. Modules return `Domain` objects, which the protocol pack encodes |
+| `Model\Protocol\UcpOperationResponse` | `Kernel\Operation\OperationResult` |
+| `Model\RequestContext` | `Kernel\RequestContext` |
+| `Model\Security\AgentKeyDirectory` | `Domain\Security\AgentKeyDirectory` |
+| `Model\Security\ManagedSigningKey` | `Domain\Security\ManagedSigningKey` |
+| `Model\Security\MerchantAuthorizationVerificationResult` | `Domain\Security\MandateVerificationResult` |
+| `Model\Security\PublicSigningKey` | `Domain\Security\PublicSigningKey` |
+| `Model\Security\SignatureVerificationResult` | `Domain\Security\SignatureVerificationResult` |
+| `Model\Webhook\OrderWebhookPayload` | Removed. `Service\OrderWebhookPublisherInterface::publish()` takes the `Domain\Order\Order` |
+| `Model\Webhook\WebhookDispatchResult` | `Domain\Webhook\WebhookDispatchResult` |
+
+### Repository
+
+| 0.0.10 | 1.0.0 |
+|---|---|
+| `Repository\NegotiationSessionRepositoryInterface` | Removed with negotiation-session storage |
+| `Repository\RevalidatingPlatformProfileCacheRepositoryInterface` | `Repository\PlatformProfileCacheRepositoryInterface`, whose `Repository\Record\CachedDocument` carries the `etag` |
+| `Repository\TenantAwareManagedSigningKeyRepositoryInterface` | `Repository\ManagedSigningKeyRepositoryInterface`, whose methods take the tenant id |
+
+### Service
+
+| 0.0.10 | 1.0.0 |
+|---|---|
+| `Service\CapabilityRegistryInterface` | Removed. Capabilities come from the registered modules; `Kernel\Operation\OperationRegistry` holds their operations |
+| `Service\DeterministicJsonInterface` | `Security\JcsCanonicalizer` |
+| `Service\HttpClientInterface` | `Service\DiscoveryHttpClientInterface` for profile and key fetches, `Service\WebhookTransportInterface` for webhook delivery |
+| `Service\HttpRequestContextFactoryInterface` | Removed. The kernel builds `Kernel\RequestContext`; override the public request URI with `Service\PublicRequestUriResolverInterface` |
+| `Service\IdempotencyServiceInterface` | `Kernel\Pipeline\IdempotencyStage`, storing through `Repository\IdempotencyRepositoryInterface` |
+| `Service\MerchantAuthorizationServiceInterface` | Removed. AP2 runs through `Module\Ap2MandateModule` and `Security\SdJwtMandateVerifier` |
+| `Service\PaymentHandlerRegistryInterface` | Removed. Register each `Provider\PaymentHandlerInterface` as a service (tag `ucp_sdk.payment_handler`, autoconfigured) |
+| `Service\PolicyAwareAgentProfileFetcherInterface` | `Service\AgentProfileFetcherInterface`, whose `fetch()` takes the `Config\RuntimeConfig` |
+| `Service\ProtocolValidatorInterface` | Removed. The bus validates through `Service\SchemaValidatorInterface` |
+| `Service\RequestScopedAgentProfileFetcherInterface` | `Service\AgentProfileFetcherInterface` |
+| `Service\RequestSignatureServiceInterface` | `Security\SignatureVerificationService` with `Security\Rfc9421RequestVerifier`; signing with `Security\Rfc9421RequestSigner` |
+| `Service\ResponseSignatureServiceInterface` | `Security\Rfc9421ResponseSigner` |
+| `Service\RuntimeConfigurationResolverInterface` | `Service\RuntimeConfigResolverInterface` |
+| `Service\SignatureReplayGuardInterface` | `Repository\SignatureNonceRepositoryInterface::consume()` |
+
+### Symfony bundle
+
+| 0.0.10 | 1.0.0 |
+|---|---|
+| `Symfony\Command\DeleteSigningKeyCommand` | `Symfony\Command\SigningKeyDeleteCommand` |
+| `Symfony\Command\GenerateSigningKeyCommand` | `Symfony\Command\SigningKeyGenerateCommand` |
+| `Symfony\Command\InteractsWithSigningKeyTenant` | Removed |
+| `Symfony\Command\ListSigningKeysCommand` | `Symfony\Command\SigningKeyListCommand` |
+| `Symfony\Command\PurgeSignatureNoncesCommand` | Removed. `Symfony\Command\StorageCleanupCommand` purges nonces |
+| `Symfony\Command\RetireSigningKeyCommand` | `Symfony\Command\SigningKeyRetireCommand` |
+| `Symfony\Command\ShowPublicSigningKeysCommand` | `Symfony\Command\SigningKeyShowPublicCommand` |
+| `Symfony\Controller\CartController` | `Symfony\Controller\RestFrontController`, which serves every REST operation |
+| `Symfony\Controller\CatalogController` | `Symfony\Controller\RestFrontController` |
+| `Symfony\Controller\CheckoutController` | `Symfony\Controller\RestFrontController` |
+| `Symfony\Controller\OrderController` | `Symfony\Controller\RestFrontController` |
+| `Symfony\Controller\ProfileController` | `Symfony\Controller\DiscoveryController` |
+| `Symfony\Controller\TokenizationController` | `Symfony\Controller\RestFrontController` |
+| `Symfony\Operation\ShoppingOperationExecutor` | `Kernel\Operation\UcpOperationBus` |
+| `Symfony\Operation\ShoppingOperationRequest` | `Kernel\Operation\OperationCall` |
+| `Symfony\Operation\ShoppingOperationToolSchemas` | `Kernel\Operation\ToolDescriptorGenerator` |
+| `Symfony\UcpSdkConfiguration` | `Config\RuntimeConfig` |
+
+### Classes That Were Internal In 0.0.10
+
+0.0.10 marked `Ucp\Sdk\Internal`, `Ucp\Sdk\Symfony\Bridge`, `Ucp\Sdk\Symfony\EventListener` and
+`Ucp\Sdk\Symfony\Internal` internal. For code that referenced their classes anyway:
+
+| 0.0.10 | 1.0.0 |
+|---|---|
+| `Internal\Configuration\StaticRuntimeConfigurationResolver` | `Symfony\Bridge\StaticRuntimeConfigResolver`, the default `Service\RuntimeConfigResolverInterface` |
+| `Internal\Service\DefaultHttpRequestContextFactory` | Removed (see [Runtime Configuration And Request Context](#runtime-configuration-and-request-context)) |
+| `Internal\Security\DefaultJsonCanonicalization` | `Security\JcsCanonicalizer` |
+| `Internal\Security\ContentDigestService`, `DefaultSigningKeyManager`, `EcPublicKeyPem`, `EcdsaSignatureCodec`, `Ed25519KeyCodec`, `HttpMessageSigner`, `JwkThumbprint`, `SignatureComponentResolver`, `SpecialUseAddress` | Same names in `Ucp\Sdk\Security` |
+| `Internal\Service\UrlSafetyValidator`, `ValidatedProfileUri` | Same names in `Ucp\Sdk\Security` |
+| `Internal\Validation\GeneratedSchemaValidator`, `SchemaDirectoryLocator` | `Symfony\Validation\OpisSchemaValidator`, behind `Service\SchemaValidatorInterface` |
+| `Symfony\Bridge\HttpPayloadMapper` | The protocol packs' wire codecs in `Protocol\Version\*`, used by `Kernel\Operation\RestTransportBinding` |
+| `Symfony\Bridge\DoctrineDbal\*`, `Symfony\Bridge\DefaultStorage\*` | `Symfony\Storage\*`, for example `Symfony\Storage\SchemaBootstrapper` |
+| `Symfony\Bridge\DefaultStorage\DefaultPrivateKeyEncryptor` | `Symfony\Storage\DefaultSecretEncryptor` |
+| `Symfony\Bridge\SymfonyEventDispatcher` | `Symfony\Bridge\SymfonyEventDispatcherBridge` |
+| `Symfony\Bridge\SymfonyHttpClient` | `Symfony\Bridge\SymfonyDiscoveryHttpClient` and `Symfony\Bridge\SymfonyWebhookTransport` |
+| `Symfony\Bridge\UcpResponseFactory` | Removed |
+| `Symfony\EventListener\*` | Removed. Their work moved into kernel pipeline stages |
+| `Symfony\Internal\OriginMatcher` | `Symfony\Bridge\OriginMatcher` |
+
+For an MCP endpoint built on the kernel, see
+[ReferenceMcpController](../examples/merchant-symfony-app/src/Controller/ReferenceMcpController.php).
