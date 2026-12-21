@@ -157,4 +157,31 @@ final class DoctrineDbalIdempotencyRepositoryTest extends StorageTestCase
 
         self::assertNotNull($this->repository->find($this->key));
     }
+
+    #[Test]
+    public function anOperationWithAResourceIdLongerThanItsColumnIsKeyedOnItsDigest(): void
+    {
+        $operation = 'complete_checkout:' . str_repeat('c', 300);
+        $key = new IdempotencyKey('agent-hash', $operation, 'idem-1');
+
+        self::assertTrue($this->repository->claimPending($key, 'fp'));
+        $this->repository->save(new IdempotencyRecord($key, 'fp', IdempotencyStatus::Completed, 200, '{"id":"long"}'));
+
+        self::assertSame('{"id":"long"}', $this->repository->find($key)?->responseBody);
+        self::assertNull($this->repository->find(new IdempotencyKey('agent-hash', $operation . 'x', 'idem-1')), 'another long resource id is another key');
+        self::assertSame('sha256:' . hash('sha256', $operation), $this->connection->fetchOne('SELECT operation FROM ucp_idempotency'));
+    }
+
+    #[Test]
+    public function keyPartsThatFitTheirColumnsAreStoredUnchanged(): void
+    {
+        $key = new IdempotencyKey(str_repeat('a', 128), str_repeat('o', 128), str_repeat('k', 255));
+
+        $this->repository->claimPending($key, 'fp');
+
+        self::assertSame(
+            ['agent_profile_hash' => str_repeat('a', 128), 'operation' => str_repeat('o', 128), 'idempotency_key' => str_repeat('k', 255)],
+            $this->connection->fetchAssociative('SELECT agent_profile_hash, operation, idempotency_key FROM ucp_idempotency'),
+        );
+    }
 }

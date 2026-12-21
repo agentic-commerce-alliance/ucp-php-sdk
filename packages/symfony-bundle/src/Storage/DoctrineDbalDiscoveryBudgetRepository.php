@@ -8,6 +8,9 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Ucp\Sdk\Repository\DiscoveryBudgetRepositoryInterface;
 
+/**
+ * The backoff `uri` comes from the platform and is stored through `StorageKey::fit()`.
+ */
 final class DoctrineDbalDiscoveryBudgetRepository implements DiscoveryBudgetRepositoryInterface
 {
     public function __construct(
@@ -42,7 +45,7 @@ final class DoctrineDbalDiscoveryBudgetRepository implements DiscoveryBudgetRepo
     {
         $retryAfter = $this->connection->fetchOne(
             'SELECT retry_after FROM ucp_discovery_backoff WHERE tenant_id = :tenant AND uri = :uri',
-            ['tenant' => TenantKey::of($tenantId), 'uri' => $uri],
+            ['tenant' => TenantKey::of($tenantId), 'uri' => self::uriKey($uri)],
         );
 
         return $retryAfter === false ? null : Row::toInt($retryAfter);
@@ -51,12 +54,13 @@ final class DoctrineDbalDiscoveryBudgetRepository implements DiscoveryBudgetRepo
     public function recordFailure(string $uri, int $retryAfter, ?string $tenantId = null): int
     {
         $tenant = TenantKey::of($tenantId);
+        $key = self::uriKey($uri);
         $increment = 'UPDATE ucp_discovery_backoff SET failures = failures + 1, retry_after = :retry_after WHERE tenant_id = :tenant AND uri = :uri';
-        $parameters = ['tenant' => $tenant, 'uri' => $uri, 'retry_after' => $retryAfter];
+        $parameters = ['tenant' => $tenant, 'uri' => $key, 'retry_after' => $retryAfter];
 
         if ($this->connection->executeStatement($increment, $parameters) === 0) {
             try {
-                $this->connection->insert('ucp_discovery_backoff', ['tenant_id' => $tenant, 'uri' => $uri, 'failures' => 1, 'retry_after' => $retryAfter]);
+                $this->connection->insert('ucp_discovery_backoff', ['tenant_id' => $tenant, 'uri' => $key, 'failures' => 1, 'retry_after' => $retryAfter]);
 
                 return 1;
             } catch (UniqueConstraintViolationException) {
@@ -66,18 +70,18 @@ final class DoctrineDbalDiscoveryBudgetRepository implements DiscoveryBudgetRepo
 
         return Row::toInt($this->connection->fetchOne(
             'SELECT failures FROM ucp_discovery_backoff WHERE tenant_id = :tenant AND uri = :uri',
-            ['tenant' => $tenant, 'uri' => $uri],
+            ['tenant' => $tenant, 'uri' => $key],
         ));
     }
 
     public function extendBackoff(string $uri, int $retryAfter, ?string $tenantId = null): void
     {
-        $this->connection->update('ucp_discovery_backoff', ['retry_after' => $retryAfter], ['tenant_id' => TenantKey::of($tenantId), 'uri' => $uri]);
+        $this->connection->update('ucp_discovery_backoff', ['retry_after' => $retryAfter], ['tenant_id' => TenantKey::of($tenantId), 'uri' => self::uriKey($uri)]);
     }
 
     public function clearFailures(string $uri, ?string $tenantId = null): void
     {
-        $this->connection->delete('ucp_discovery_backoff', ['tenant_id' => TenantKey::of($tenantId), 'uri' => $uri]);
+        $this->connection->delete('ucp_discovery_backoff', ['tenant_id' => TenantKey::of($tenantId), 'uri' => self::uriKey($uri)]);
     }
 
     public function purgeExpired(int $olderThanUnixTimestamp): void
@@ -90,5 +94,10 @@ final class DoctrineDbalDiscoveryBudgetRepository implements DiscoveryBudgetRepo
             'DELETE FROM ucp_discovery_backoff WHERE retry_after < :threshold',
             ['threshold' => $olderThanUnixTimestamp],
         );
+    }
+
+    private static function uriKey(string $uri): string
+    {
+        return StorageKey::fit($uri, StorageSchemaDefinition::URI_LENGTH);
     }
 }

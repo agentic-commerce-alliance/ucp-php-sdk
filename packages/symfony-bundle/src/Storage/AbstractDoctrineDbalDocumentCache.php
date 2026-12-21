@@ -9,7 +9,8 @@ use Ucp\Sdk\Repository\Record\CachedDocument;
 
 /**
  * What the profile cache and the agent key directory cache share: one row per tenant and URI,
- * optionally bounded in size.
+ * optionally bounded in size. The URI comes from the platform and is stored through
+ * `StorageKey::fit()`.
  *
  * @internal
  */
@@ -31,17 +32,18 @@ abstract class AbstractDoctrineDbalDocumentCache
     public function save(CachedDocument $document, ?string $tenantId = null): void
     {
         $tenant = TenantKey::of($tenantId);
+        $uri = self::uriKey($document->uri);
 
         $inserted = Upsert::row($this->connection, $this->table, [
             'tenant_id' => $tenant,
-            'uri' => $document->uri,
+            'uri' => $uri,
             'payload' => $document->payload,
             'expires_at' => $document->expiresAt,
             'etag' => $document->etag,
         ], ['tenant_id', 'uri']);
 
         if ($inserted) {
-            $this->evictOverflow($tenant, $document->uri);
+            $this->evictOverflow($tenant, $uri);
         }
     }
 
@@ -49,7 +51,7 @@ abstract class AbstractDoctrineDbalDocumentCache
     {
         $row = $this->connection->fetchAssociative(
             'SELECT payload, expires_at, etag FROM ' . $this->table . ' WHERE tenant_id = :tenant AND uri = :uri',
-            ['tenant' => TenantKey::of($tenantId), 'uri' => $uri],
+            ['tenant' => TenantKey::of($tenantId), 'uri' => self::uriKey($uri)],
         );
         if ($row === false) {
             return null;
@@ -65,7 +67,7 @@ abstract class AbstractDoctrineDbalDocumentCache
 
     public function delete(string $uri, ?string $tenantId = null): bool
     {
-        return $this->connection->delete($this->table, ['tenant_id' => TenantKey::of($tenantId), 'uri' => $uri]) > 0;
+        return $this->connection->delete($this->table, ['tenant_id' => TenantKey::of($tenantId), 'uri' => self::uriKey($uri)]) > 0;
     }
 
     public function purgeExpired(int $olderThanUnixTimestamp): void
@@ -103,5 +105,10 @@ abstract class AbstractDoctrineDbalDocumentCache
         foreach ($evicted as $uri) {
             $this->connection->delete($this->table, ['tenant_id' => $tenant, 'uri' => Row::toString($uri)]);
         }
+    }
+
+    private static function uriKey(string $uri): string
+    {
+        return StorageKey::fit($uri, StorageSchemaDefinition::URI_LENGTH);
     }
 }
