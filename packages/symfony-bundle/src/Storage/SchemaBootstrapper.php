@@ -24,7 +24,11 @@ use Doctrine\DBAL\Types\Type;
  *
  * Columns added to a table that already holds rows are added as nullable, because a NOT NULL
  * column without a value cannot be added to populated tables on every platform. Changing a primary
- * key is not additive; that is a migration the host owns.
+ * key is not additive; that is a migration the host owns. Before it runs any statement, it compares
+ * the primary key of every existing SDK table with the one this version needs, ignoring order and
+ * case, and throws `IncompatibleStorageSchemaException` naming each table that differs or has
+ * none. A 0.0.x table therefore fails the bootstrap instead of the first request that depends on
+ * the new key.
  */
 final class SchemaBootstrapper
 {
@@ -36,12 +40,70 @@ final class SchemaBootstrapper
         $this->schemaDefinition = new StorageSchemaDefinition();
     }
 
+    /**
+     * @throws IncompatibleStorageSchemaException when an existing SDK table has another primary key
+     *                                            or none; no statement has run then
+     */
     public function ensureSchema(): void
     {
         $schemaManager = $this->connection->createSchemaManager();
 
+        $this->assertPrimaryKeys($schemaManager);
         $this->execute($this->tableAndColumnStatements($schemaManager));
         $this->execute($this->indexStatements($schemaManager));
+    }
+
+    /**
+     * @param AbstractSchemaManager<\Doctrine\DBAL\Platforms\AbstractPlatform> $schemaManager
+     *
+     * @throws IncompatibleStorageSchemaException when an existing SDK table has another primary key or none
+     */
+    private function assertPrimaryKeys(AbstractSchemaManager $schemaManager): void
+    {
+        $live = $this->introspectOwnedSchema($schemaManager);
+        $desired = $this->schemaDefinition->createSchema($schemaManager->createSchemaConfig(), $live->getNamespaces());
+
+        $mismatches = [];
+        foreach ($desired->getTables() as $desiredTable) {
+            $name = $this->unqualified($desiredTable->getName());
+            $liveTable = $this->findTable($live, $name);
+            if ($liveTable === null) {
+                continue;
+            }
+
+            $liveKey = $this->primaryKeyColumns($liveTable);
+            $expectedKey = $this->primaryKeyColumns($desiredTable);
+            if ($this->sorted($liveKey) !== $this->sorted($expectedKey)) {
+                $mismatches[$name] = ['live' => $liveKey, 'expected' => $expectedKey];
+            }
+        }
+
+        if ($mismatches !== []) {
+            throw IncompatibleStorageSchemaException::primaryKeys($mismatches);
+        }
+    }
+
+    /**
+     * @return list<string> lower-cased and unquoted, in key order
+     */
+    private function primaryKeyColumns(Table $table): array
+    {
+        return array_map(
+            static fn (string $column): string => strtolower(trim($column, '`"[]')),
+            $table->getPrimaryKey()?->getColumns() ?? [],
+        );
+    }
+
+    /**
+     * @param list<string> $columns
+     *
+     * @return list<string>
+     */
+    private function sorted(array $columns): array
+    {
+        sort($columns);
+
+        return $columns;
     }
 
     /**
