@@ -553,6 +553,7 @@ final class UcpSdkExtension extends Extension
             new Reference(SigningKeyManagerInterface::class),
             new Reference(ManagedSigningKeyRepositoryInterface::class),
             new Reference(ClockInterface::class),
+            new Reference(RuntimeConfig::class),
         ]))->addTag('console.command'));
 
         $container->setDefinition(SigningKeyListCommand::class, (new Definition(SigningKeyListCommand::class, [

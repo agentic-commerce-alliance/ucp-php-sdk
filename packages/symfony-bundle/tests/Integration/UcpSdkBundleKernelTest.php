@@ -1437,6 +1437,21 @@ final class UcpSdkBundleKernelTest extends TestCase
     }
 
     #[Test]
+    public function generateCommandDefaultsToTheConfiguredAlgorithm(): void
+    {
+        $kernel = $this->bootKernel(['signing_key_algorithm' => 'ES384']);
+        self::assertSame(0, $this->commandTester($kernel, StorageBootstrapCommand::class)->execute([]));
+
+        $generate = $this->commandTester($kernel, SigningKeyGenerateCommand::class);
+        self::assertSame(0, $generate->execute(['--kid' => 'k-384']));
+        self::assertStringContainsString('Generated signing key k-384 (ES384)', $generate->getDisplay());
+
+        $show = $this->commandTester($kernel, SigningKeyShowPublicCommand::class);
+        self::assertSame(0, $show->execute(['--kid' => 'k-384']));
+        self::assertStringContainsString('"P-384"', $show->getDisplay());
+    }
+
+    #[Test]
     public function allCliCommandsExecuteCleanly(): void
     {
         $kernel = $this->bootKernel();
@@ -1817,6 +1832,9 @@ final class BundleTestKernel extends Kernel
                 'enabled' => is_array($this->options['transports'] ?? null) ? $this->options['transports'] : ['rest', 'a2a', 'embedded'],
                 'allowed_embedded_origins' => ['https://host.example'],
                 'embedded_frame_ancestors' => is_array($this->options['embedded_frame_ancestors'] ?? null) ? $this->options['embedded_frame_ancestors'] : [],
+            ],
+            'signing_keys' => [
+                'algorithm' => is_string($this->options['signing_key_algorithm'] ?? null) ? $this->options['signing_key_algorithm'] : 'ES256',
             ],
             'storage' => [
                 'dsn' => 'sqlite:///:memory:',
