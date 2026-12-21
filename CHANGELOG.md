@@ -90,6 +90,12 @@
 - `composer phpstan` checks the v1 layering with [phpat](https://github.com/carlosas/phpat) rules in `tests/Architecture/`: core depends on nothing outside itself and PHP, `Enum` and `Event` only on `Enum`, the stable namespaces on neither `Kernel\Pipeline` nor `Module` and on `Internal` only through the listed helpers, protocol packs not on each other, and only the bundle's `Bridge`, `Controller` and `DependencyInjection` on `Symfony\Component\HttpFoundation`. A change that breaks one of them now fails `composer qa`.
 - `composer phpstan` fails on an untyped JSON bag (`array<string, mixed>`, or a native `array` without a value type) in a public or protected signature of a stable namespace, unless `tools/PHPStan/untyped-json-bag-allowlist.php` records it with the pinned schema or other reason that leaves it open. The 52 existing ones are recorded; 11 of them are closed in the schema and marked `TODO: type before 1.0`.
 - `composer phpstan` fails on `$_ENV` and `$_SERVER` reads outside the examples' environment resolvers, which consult `getenv()` first, and now also analyses the examples' `public/index.php` and `bin/console`. Under `php -S` an exported variable reaches neither superglobal.
+- `ucp:signing-keys:generate` takes its `--alg` default from `signing_keys.algorithm` again, as it did in 0.0.10; earlier v1 builds always defaulted to ES256. `SigningKeyGenerateCommand` takes the `RuntimeConfig` as an optional fourth constructor argument. `--kid` still defaults to a generated id, not to `signing_keys.default_kid`.
+- `docs/upgrading-to-v1.md` lists every class of the 0.0.10 stable surface that was removed or moved, with its replacement, and its storage migration sets a persistent `storage.dsn` before bootstrapping and generating a key.
+
+### Deprecated
+
+- `signing_keys.retire_after` and `Ucp\Sdk\Config\SigningKeyConfig::$retireAfter` are ignored: no key is rotated out automatically, so retire keys with `ucp:signing-keys:retire`. Setting the bundle option triggers a deprecation notice.
 
 ### Fixed
 

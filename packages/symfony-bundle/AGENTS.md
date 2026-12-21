@@ -68,7 +68,7 @@ Groups under `ucp_sdk` (see `DependencyInjection/Configuration.php`):
   `platform_profile_cache_max_entries`, `development_mode`, `budget.*`
 - `idempotency`: `required`, `ttl_seconds`, `max_stored_response_bytes`
 - `webhooks`: `timeout_seconds`, `max_response_body_bytes`, `max_retries`
-- `signing_keys`: `default_kid`, `algorithm`, `retire_after`, `retired_retention`
+- `signing_keys`: `default_kid`, `algorithm` (the default `--alg` of `ucp:signing-keys:generate`), `retired_retention`, and the deprecated, ignored `retire_after`
 - `oauth`: `authorization_code_ttl_seconds`, `issuer`
 - `storage`: `dsn`, `connection_service`, `encryption_secret`
 - `agent_card`: `name`, `description`
