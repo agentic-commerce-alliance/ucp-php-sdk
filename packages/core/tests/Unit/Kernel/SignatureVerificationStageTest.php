@@ -15,145 +15,162 @@ use Ucp\Sdk\Domain\Http\HttpResponse;
 use Ucp\Sdk\Domain\Http\TransportResponse;
 use Ucp\Sdk\Domain\Profile\PlatformProfile;
 use Ucp\Sdk\Domain\Security\AgentKeyDirectory;
+use Ucp\Sdk\Domain\Security\ManagedSigningKey;
+use Ucp\Sdk\Domain\Security\PublicSigningKey;
 use Ucp\Sdk\Domain\Security\SignatureVerificationResult;
+use Ucp\Sdk\Enum\SignatureAlgorithm;
 use Ucp\Sdk\Enum\SignaturePolicy;
 use Ucp\Sdk\Enum\Transport;
-use Ucp\Sdk\Error\ProtocolErrorCode;
-use Ucp\Sdk\Error\UcpProtocolException;
 use Ucp\Sdk\Kernel\Pipeline\SignatureVerificationStage;
 use Ucp\Sdk\Kernel\RequestContext;
+use Ucp\Sdk\Security\DefaultSigningKeyManager;
+use Ucp\Sdk\Security\Exception\KeyNotFoundException;
+use Ucp\Sdk\Security\Rfc9421RequestSigner;
 use Ucp\Sdk\Service\AgentKeyDirectoryFetcherInterface;
 use Ucp\Sdk\Service\ClockInterface;
 use Ucp\Sdk\Service\DiagnosticLoggerInterface;
 
+/**
+ * The request identity is the `UCP-Agent` profile, so its `keys[]` are the only keys a signature is
+ * verified against; a `Signature-Agent` member is an ordinary covered component (UCP overview,
+ * Identity Resolution Algorithm).
+ *
+ * The foreign key is the Ed25519 key of RFC 9421 B.1.4, whose RFC 7638 thumbprint the
+ * web-bot-auth architecture draft (appendix A.2) publishes as its keyid. The signature shape is
+ * pinned against published vectors in `WebBotAuthDraftVectorsTest` and `Rfc9421PublishedVectorsTest`;
+ * the question here is only which key source a signature is resolved through.
+ */
 #[CoversClass(SignatureVerificationStage::class)]
 final class SignatureVerificationStageTest extends TestCase
 {
+    private const PROFILE_URI = 'https://platform.example/.well-known/ucp';
+    private const FOREIGN_DIRECTORY = 'https://attacker.example/jwks.json';
+    private const FOREIGN_THUMBPRINT = 'poqkLGiymh_W0uP6PZFw-dvez3QJT5SolqXBCW38r0U';
+    private const FOREIGN_PRIVATE_PEM = "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIJ+DYvh6SEqVTm50DFtMDoQikTmiCqirVv9mWG9qfSnF\n-----END PRIVATE KEY-----\n";
+    private const FOREIGN_PUBLIC_PEM = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAJrQLj5P/89iXES9+vFgrIy29clF9CC/oPPsw3c5D0bs=\n-----END PUBLIC KEY-----\n";
+    private const FOREIGN_X = 'JrQLj5P_89iXES9-vFgrIy29clF9CC_oPPsw3c5D0bs';
+
     private AgentKeyDirectoryFetcherInterface&MockObject $fetcher;
 
     private DiagnosticLoggerInterface&MockObject $logger;
 
-    private SignaturePolicy $policy = SignaturePolicy::Log;
+    private ClockInterface&MockObject $clock;
 
-    private ?PlatformProfile $profile = null;
+    private SignaturePolicy $policy = SignaturePolicy::Strict;
+
+    private ManagedSigningKey $foreignKey;
+
+    private ManagedSigningKey $platformKey;
 
     /**
-     * @var array<string, string>
+     * @var list<PublicSigningKey>
      */
-    private array $headers = [];
+    private array $profileKeys = [];
 
     protected function setUp(): void
     {
         $this->fetcher = $this->createMock(AgentKeyDirectoryFetcherInterface::class);
+        // The stage never fetches a Signature-Agent key directory, whatever the request carries.
+        $this->fetcher->expects(self::never())->method('fetch');
         $this->logger = $this->createMock(DiagnosticLoggerInterface::class);
-        $this->headers = [
-            'Signature-Input' => 'sig1=("@method" "@authority" "@path" "signature-agent";key="sig1");created=1735689600;keyid="k1";alg="ecdsa-p256-sha256";tag="web-bot-auth"',
-            'Signature' => 'sig1=:AAAA:',
-        ];
+        $this->clock = $this->createMock(ClockInterface::class);
+        $this->clock->method('now')->willReturn((new \DateTimeImmutable())->setTimestamp(1_735_689_700));
+        $this->foreignKey = new ManagedSigningKey(self::FOREIGN_THUMBPRINT, SignatureAlgorithm::Ed25519, self::FOREIGN_PUBLIC_PEM, self::FOREIGN_PRIVATE_PEM);
+        $this->platformKey = (new DefaultSigningKeyManager())->generate('platform-1');
+        $this->profileKeys = [(new DefaultSigningKeyManager())->toPublicKey($this->platformKey)];
     }
 
     #[Test]
-    public function theMemberKeyedBySignatureLabelIsFetchedNotTheFirst(): void
+    public function anUntaggedSignatureWithAForeignSignatureAgentIsRejectedUnderStrict(): void
     {
-        $this->headers['Signature-Agent'] = 'other="https://elsewhere.example/jwks.json", sig1="https://agent.example/jwks.json";type=jwks_uri';
-        $this->fetcher->expects(self::once())->method('fetch')->with('https://agent.example/jwks.json')->willReturn(new AgentKeyDirectory('https://agent.example/jwks.json'));
+        $request = $this->signed($this->foreignKey, ['Signature-Agent' => 'sig1="' . self::FOREIGN_DIRECTORY . '"']);
 
-        $this->verify();
+        $this->expectException(KeyNotFoundException::class);
+
+        $this->verify($request);
     }
 
     #[Test]
-    public function theMemberNamedByTheCoveredKeyParameterWins(): void
+    public function aWebBotAuthSignatureKeyedOnlyInAForeignSignatureAgentDirectoryIsRejectedUnderStrict(): void
     {
-        // draft-meunier-web-bot-auth-architecture A.2.2 labels the signature sig2 and covers the member agent2.
-        $this->headers = [
-            'Signature-Agent' => 'sig2="https://elsewhere.example/jwks.json", agent2="https://signature-agent.test"',
-            'Signature-Input' => 'sig2=("@authority" "signature-agent";key="agent2");created=1735689600;keyid="k1";alg="ed25519";tag="web-bot-auth"',
-            'Signature' => 'sig2=:AAAA:',
-        ];
-        $this->fetcher->expects(self::once())->method('fetch')->with('https://signature-agent.test')->willReturn(new AgentKeyDirectory('https://signature-agent.test'));
+        $request = $this->signed($this->foreignKey, ['Signature-Agent' => 'sig1="' . self::FOREIGN_DIRECTORY . '";type=jwks_uri'], 'web-bot-auth');
 
-        $this->verify();
+        $this->expectException(KeyNotFoundException::class);
+
+        $this->verify($request);
     }
 
     #[Test]
-    public function aCoveredSignatureAgentWithoutKeyFallsBackToTheLabel(): void
+    public function aForeignSignatureAgentKeyLeavesTheRequestUnverifiedUnderLog(): void
     {
-        $this->headers['Signature-Agent'] = 'other="https://elsewhere.example/jwks.json", sig1="https://agent.example/jwks.json"';
-        $this->headers['Signature-Input'] = 'sig1=("@method" "signature-agent");created=1735689600;keyid="k1";alg="ecdsa-p256-sha256";tag="web-bot-auth"';
-        $this->fetcher->expects(self::once())->method('fetch')->with('https://agent.example/jwks.json')->willReturn(new AgentKeyDirectory('https://agent.example/jwks.json'));
+        $this->policy = SignaturePolicy::Log;
+        $request = $this->signed($this->foreignKey, ['Signature-Agent' => 'sig1="' . self::FOREIGN_DIRECTORY . '"'], 'web-bot-auth');
+        $this->logger->expects(self::once())->method('log')->with('warning', self::anything(), self::callback(static fn (array $fields): bool => $fields['error_code'] === 'key_not_found' && $fields['profile_uri'] === self::PROFILE_URI));
 
-        $this->verify();
-    }
-
-    #[Test]
-    public function aMemberPointingAtTheFetchedProfileReusesItsKeys(): void
-    {
-        $this->headers['Signature-Agent'] = 'sig1="https://agent.example/profile.json"';
-        $this->profile = new PlatformProfile('https://agent.example/profile.json', '2026-08-25');
-        $this->fetcher->expects(self::never())->method('fetch');
-
-        $this->verify();
-    }
-
-    #[Test]
-    public function noMemberForAnySignatureFetchesNothing(): void
-    {
-        $this->headers['Signature-Agent'] = 'other="https://elsewhere.example/jwks.json"';
-        $this->fetcher->expects(self::never())->method('fetch');
-
-        $result = $this->verify();
+        $result = $this->verify($request);
 
         self::assertFalse($result->verified);
+        self::assertSame('key_not_found', $result->failureCode);
     }
 
     #[Test]
-    public function anUnreachableKeyDirectoryIsLoggedAndPassesUnderLog(): void
+    public function aWebBotAuthSignatureWhoseSignatureAgentIsTheProfileVerifiesAgainstTheProfileKeys(): void
     {
-        $this->headers['Signature-Agent'] = 'sig1="https://agent.example/jwks.json"';
-        $this->fetcher->method('fetch')->willThrowException(new UcpProtocolException(ProtocolErrorCode::ProfileUnreachable, 'The profile server answered with HTTP 503.'));
-        $this->logger->expects(self::once())->method('log')->with('warning', self::anything(), self::callback(static fn (array $fields): bool => $fields['error_code'] === 'profile_unreachable' && $fields['keyid'] === 'k1'));
+        $this->profileKeys = [PublicSigningKey::fromJwk(['kid' => self::FOREIGN_THUMBPRINT, 'kty' => 'OKP', 'crv' => 'Ed25519', 'x' => self::FOREIGN_X])];
+        $request = $this->signed($this->foreignKey, ['Signature-Agent' => 'sig1="' . self::PROFILE_URI . '";type=jwks_uri'], 'web-bot-auth');
 
-        $result = $this->verify();
+        $result = $this->verify($request);
 
-        self::assertFalse($result->verified);
-        self::assertSame('profile_unreachable', $result->failureCode);
+        self::assertTrue($result->verified);
+        self::assertSame(self::FOREIGN_THUMBPRINT, $result->kid);
     }
 
     #[Test]
-    public function aMalformedSignatureAgentIsLoggedAndPassesUnderLog(): void
+    public function aSignatureByTheProfileKeyVerifiesWhateverSignatureAgentItCovers(): void
     {
-        $this->headers['Signature-Agent'] = 'sig1=https://agent.example/jwks.json';
-        $this->fetcher->expects(self::never())->method('fetch');
+        $request = $this->signed($this->platformKey, ['Signature-Agent' => 'sig1="' . self::FOREIGN_DIRECTORY . '"']);
 
-        $result = $this->verify();
+        $result = $this->verify($request);
 
-        self::assertFalse($result->verified);
-        self::assertSame('signature_invalid', $result->failureCode);
+        self::assertTrue($result->verified);
+        self::assertSame('platform-1', $result->kid);
     }
 
     #[Test]
-    public function anUnreachableKeyDirectoryIsAnErrorUnderStrict(): void
+    public function withoutAPlatformProfileNoKeyVerifiesUnderStrict(): void
     {
-        $this->policy = SignaturePolicy::Strict;
-        $this->headers['Signature-Agent'] = 'sig1="https://agent.example/jwks.json"';
-        $this->fetcher->method('fetch')->willThrowException(new UcpProtocolException(ProtocolErrorCode::ProfileUnreachable));
+        $request = $this->signed($this->platformKey, []);
 
-        $this->expectException(UcpProtocolException::class);
+        $this->expectException(KeyNotFoundException::class);
 
-        $this->verify();
+        $this->verify($request, withProfile: false);
     }
 
-    private function verify(): SignatureVerificationResult
+    /**
+     * @param array<string, string> $headers
+     */
+    private function signed(ManagedSigningKey $key, array $headers, ?string $tag = null): HttpRequest
     {
-        $clock = $this->createMock(ClockInterface::class);
-        $clock->method('now')->willReturn((new \DateTimeImmutable())->setTimestamp(1_735_689_700));
+        $request = new HttpRequest('POST', 'https://shop.example/ucp/carts', [
+            'Content-Type' => 'application/json',
+            'UCP-Agent' => 'profile="' . self::PROFILE_URI . '"',
+            'Idempotency-Key' => 'idem-1',
+        ] + $headers, [], '{}');
+        $signature = (new Rfc9421RequestSigner($this->clock))->sign($request, $key, expiresIn: $tag === null ? null : 300, tag: $tag);
+
+        return new HttpRequest('POST', $request->absoluteUri, $request->headers + $signature, [], '{}');
+    }
+
+    private function verify(HttpRequest $request, bool $withProfile = true): SignatureVerificationResult
+    {
         $config = RuntimeConfig::builder('https://shop.example')->withSecurity(new SecurityConfig($this->policy))->build();
-        $request = new HttpRequest('POST', 'https://shop.example/ucp/carts', $this->headers, [], '{}');
         $context = new RequestContext(Transport::Rest, $request, $config, 'req-1');
-        $context = $this->profile === null ? $context : $context->withAttribute(RequestContext::ATTR_PLATFORM_PROFILE, $this->profile);
+        if ($withProfile) {
+            $context = $context->withAttribute(RequestContext::ATTR_PLATFORM_PROFILE, new PlatformProfile(self::PROFILE_URI, '2026-08-25', keys: new AgentKeyDirectory(self::PROFILE_URI, $this->profileKeys)));
+        }
         $seen = null;
 
-        (new SignatureVerificationStage($clock, $this->logger, keyDirectoryFetcher: $this->fetcher))->process(
+        (new SignatureVerificationStage($this->clock, $this->logger, keyDirectoryFetcher: $this->fetcher))->process(
             $context,
             static function (RequestContext $context) use (&$seen): TransportResponse {
                 $seen = $context->attribute(RequestContext::ATTR_SIGNATURE_RESULT);

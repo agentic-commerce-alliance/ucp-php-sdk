@@ -268,50 +268,36 @@ final class UcpSdkBundleKernelTest extends TestCase
     }
 
     #[Test]
-    public function theSignatureAgentMemberTheSignatureCoversSuppliesItsKeyNotTheFirstMember(): void
+    public function aKeyPublishedOnlyInAForeignSignatureAgentDirectoryIsRefusedUnderStrict(): void
     {
+        // The directory would hand out the signing key; the UCP-Agent profile lists another one.
         $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
-        $otherKey = (new DefaultSigningKeyManager())->generate('other-1', SignatureAlgorithm::Es256);
-        $kernel = $this->bootKernel(['trust_local_proxy' => true, 'key_directories' => [
-            'https://agent.example/other.json' => [(new DefaultSigningKeyManager())->toPublicKey($otherKey)->toJwk()],
-            'https://agent.example/jwks.json' => [(new DefaultSigningKeyManager())->toPublicKey($agentKey)->toJwk()],
+        $profileKey = (new DefaultSigningKeyManager())->generate('profile-1', SignatureAlgorithm::Es256);
+        $kernel = $this->bootKernel(['agent_public_jwk' => (new DefaultSigningKeyManager())->toPublicKey($profileKey)->toJwk(), 'trust_local_proxy' => true, 'key_directories' => [
+            'https://attacker.example/jwks.json' => [(new DefaultSigningKeyManager())->toPublicKey($agentKey)->toJwk()],
         ]]);
         $this->bootstrapAndGenerateKey($kernel);
 
         $response = $kernel->handle($this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey, headers: [
-            'signature-agent' => 'other="https://agent.example/other.json", sig1="https://agent.example/jwks.json";type=jwks_uri',
-        ]));
-
-        self::assertSame(201, $response->getStatusCode(), (string) $response->getContent());
-    }
-
-    #[Test]
-    public function anUnreachableSignatureAgentDirectoryLetsTheRequestThroughUnderLog(): void
-    {
-        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
-        $kernel = $this->bootKernel(['trust_local_proxy' => true, 'signature_policy' => 'log']);
-        $this->bootstrapAndGenerateKey($kernel);
-
-        $response = $kernel->handle($this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey, headers: [
-            'signature-agent' => 'sig1="https://agent.example/jwks.json"',
-        ]));
-
-        self::assertSame(201, $response->getStatusCode(), (string) $response->getContent());
-    }
-
-    #[Test]
-    public function anUnreachableSignatureAgentDirectoryIsAnErrorUnderStrict(): void
-    {
-        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
-        $kernel = $this->bootKernel(['trust_local_proxy' => true]);
-        $this->bootstrapAndGenerateKey($kernel);
-
-        $response = $kernel->handle($this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey, headers: [
-            'signature-agent' => 'sig1="https://agent.example/jwks.json"',
+            'signature-agent' => 'sig1="https://attacker.example/jwks.json";type=jwks_uri',
         ]));
 
         self::assertNotSame(201, $response->getStatusCode());
-        self::assertStringContainsString('profile_unreachable', (string) $response->getContent());
+        self::assertStringContainsString('key_not_found', (string) $response->getContent());
+    }
+
+    #[Test]
+    public function aSignatureByTheProfileKeyPassesUnderStrictWhateverSignatureAgentItCovers(): void
+    {
+        $agentKey = (new DefaultSigningKeyManager())->generate('agent-1', SignatureAlgorithm::Es256);
+        $kernel = $this->bootKernel(['agent_public_jwk' => (new DefaultSigningKeyManager())->toPublicKey($agentKey)->toJwk(), 'trust_local_proxy' => true]);
+        $this->bootstrapAndGenerateKey($kernel);
+
+        $response = $kernel->handle($this->proxiedCartRequestSignedFor('https://shop.example/de/ucp/v1/carts', $agentKey, headers: [
+            'signature-agent' => 'sig1="https://unreachable.example/jwks.json"',
+        ]));
+
+        self::assertSame(201, $response->getStatusCode(), (string) $response->getContent());
     }
 
     #[Test]

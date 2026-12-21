@@ -65,10 +65,10 @@ final class SignatureVerificationService
     /**
      * Verifies against keys the closure resolves, under the same policy as the signature itself.
      *
-     * Fetching a `Signature-Agent` key directory, or reading a malformed `Signature-Agent` header,
-     * can fail before any signature is checked. Under {@see SignaturePolicy::Log} that failure is
-     * logged and the request goes through unverified, exactly like a signature that does not
-     * verify; only {@see SignaturePolicy::Strict} turns it into an error.
+     * Resolving the keys, for example fetching a key document, can fail before any signature is
+     * checked. Under {@see SignaturePolicy::Log} that failure is logged and the request goes
+     * through unverified, exactly like a signature that does not verify; only
+     * {@see SignaturePolicy::Strict} turns it into an error.
      *
      * @param \Closure(): AgentKeyDirectory $resolveKeys
      *

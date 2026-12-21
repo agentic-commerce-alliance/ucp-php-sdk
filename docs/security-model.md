@@ -42,11 +42,18 @@ locally and nowhere else.
   metadata (RFC 9530), so a bodyless `GET` has none. A request that carries a body whose covered
   components omit `content-digest` is refused — otherwise dropping it from the list would leave
   the body unattested while the signature still verified.
-- **A `Signature-Agent` member is chosen by the signature it vouches for**: the member the
-  covered `"signature-agent";key="<member>"` component names, or the one named like the
-  signature's label. The first member of the dictionary has no special standing. Fetching that
-  key directory is part of verification, so under the `log` policy a malformed header or an
-  unreachable directory is logged and the request continues unverified.
+- **Keys come from the `UCP-Agent` profile only.** Every signature, untagged or
+  `tag="web-bot-auth"`, is verified against the `keys[]` of the platform profile the `UCP-Agent`
+  header names, because that profile is the identity every later stage acts on (idempotency
+  scope, negotiated capabilities, the platform a host sees). A `Signature-Agent` key directory
+  is never fetched: the UCP overview (Identity Resolution Algorithm) says a key resolved through
+  it proves control of that key source, not of the `UCP-Agent` profile, and leaves it to policy
+  whether that distinct identity suffices. Here it does not, since otherwise anyone controlling a
+  key directory could sign requests the SDK attributes to another platform. When the member
+  names the profile itself, which is the dual-audience shape, its key set is the profile's
+  `keys[]` anyway. A covered `signature-agent` is verified as an ordinary component, and a
+  `web-bot-auth` signature must still name its key by RFC 7638 thumbprint. A platform that signs
+  with a key published only in a separate directory has to add it to its profile's `keys[]`.
 
 For one release, verification also accepts DER-encoded signatures and the JWA algorithm name,
 so a peer running an older build of this SDK keeps working.

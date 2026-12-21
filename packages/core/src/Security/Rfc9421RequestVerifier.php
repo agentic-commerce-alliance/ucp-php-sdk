@@ -28,8 +28,10 @@ use Ucp\Sdk\Service\ClockInterface;
  * `@signature-params` is taken verbatim. The ECDSA encoding accepted is fixed-width `r || s`
  * only. `created` and `expires` are optional; freshness is enforced for whichever is present.
  *
- * Fetching the key set is not done here. {@see self::signatures()} and
- * {@see SignatureAgentHeader::parse()} let a caller discover which URL to fetch first.
+ * Fetching the key set is not done here.
+ * {@see \Ucp\Sdk\Kernel\Pipeline\SignatureVerificationStage} passes the `keys[]` of the
+ * `UCP-Agent` profile; {@see self::signatures()} and {@see SignatureAgentHeader::parse()} stay for
+ * a caller that resolves keys some other way.
  */
 final class Rfc9421RequestVerifier
 {
