@@ -15,6 +15,9 @@ use Ucp\Sdk\Service\ClockInterface;
 /**
  * Keyed on tenant, agent profile hash, operation and key. The response body is sealed and holds the
  * exact bytes that were sent, so `{}` replays as `{}`.
+ *
+ * The key parts are stored through `StorageKey::fit()`: the operation carries the resource id the
+ * request named, which has no length limit. The sealing context keeps the unshortened parts.
  */
 final class DoctrineDbalIdempotencyRepository implements IdempotencyRepositoryInterface
 {
@@ -118,7 +121,9 @@ final class DoctrineDbalIdempotencyRepository implements IdempotencyRepositoryIn
      */
     private function keyParameters(string $tenant, IdempotencyKey $key): array
     {
-        return ['tenant' => $tenant, 'agent' => $key->agentProfileHash, 'operation' => $key->operation, 'idem' => $key->key];
+        $data = $this->keyData($tenant, $key);
+
+        return ['tenant' => $tenant, 'agent' => $data['agent_profile_hash'], 'operation' => $data['operation'], 'idem' => $data['idempotency_key']];
     }
 
     /**
@@ -128,9 +133,9 @@ final class DoctrineDbalIdempotencyRepository implements IdempotencyRepositoryIn
     {
         return [
             'tenant_id' => $tenant,
-            'agent_profile_hash' => $key->agentProfileHash,
-            'operation' => $key->operation,
-            'idempotency_key' => $key->key,
+            'agent_profile_hash' => StorageKey::fit($key->agentProfileHash, StorageSchemaDefinition::SHORT_KEY_LENGTH),
+            'operation' => StorageKey::fit($key->operation, StorageSchemaDefinition::SHORT_KEY_LENGTH),
+            'idempotency_key' => StorageKey::fit($key->key, StorageSchemaDefinition::IDEMPOTENCY_KEY_LENGTH),
         ];
     }
 

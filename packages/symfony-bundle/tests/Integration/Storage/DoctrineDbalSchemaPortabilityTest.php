@@ -24,6 +24,7 @@ use Ucp\Sdk\Symfony\Storage\DoctrineDbalOAuthStateRepository;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalPlatformProfileCacheRepository;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalSignatureNonceRepository;
 use Ucp\Sdk\Symfony\Storage\DoctrineDbalSigningKeyRepository;
+use Ucp\Sdk\Symfony\Storage\IncompatibleStorageSchemaException;
 use Ucp\Sdk\Symfony\Storage\SchemaBootstrapper;
 use Ucp\Sdk\Symfony\Storage\StorageSchemaDefinition;
 
@@ -187,6 +188,54 @@ final class DoctrineDbalSchemaPortabilityTest extends TestCase
         self::assertSame(2, $budget->countFetch(1_800_000_000));
         self::assertSame(1, $budget->recordFailure('https://p.example/ucp', 1_800_000_030));
         self::assertSame(1_800_000_030, $budget->retryAfter('https://p.example/ucp'));
+    }
+
+    #[Test]
+    #[DataProvider('platforms')]
+    public function itStoresKeyValuesLongerThanTheirColumnsOnThisPlatform(string $platform, string $dsn): void
+    {
+        // #338 review: a key URI over 128 characters was "Data too long" on MySQL and MariaDB and
+        // "value too long" on PostgreSQL. SQLite does not enforce the length, so only the other
+        // three prove this.
+        $this->connect($platform, $dsn);
+        $this->bootstrapper->ensureSchema();
+        $clock = $this->createMock(ClockInterface::class);
+        $clock->method('now')->willReturn(new \DateTimeImmutable('@1800000000'));
+        $longUri = 'https://platform.example/' . str_repeat('p', 600);
+
+        $nonces = new DoctrineDbalSignatureNonceRepository($this->connection, $clock);
+        self::assertTrue($nonces->consume($longUri, str_repeat('k', 300), str_repeat('n', 300), new \DateTimeImmutable('@1800000300')));
+        self::assertFalse($nonces->consume($longUri, str_repeat('k', 300), str_repeat('n', 300), new \DateTimeImmutable('@1800000300')));
+
+        $idempotency = new DoctrineDbalIdempotencyRepository($this->connection, new DefaultSecretEncryptor('portability-secret'), $clock);
+        $key = new IdempotencyKey('agent-hash', 'complete_checkout:' . str_repeat('c', 300), 'idem-1');
+        self::assertTrue($idempotency->claimPending($key, 'fingerprint'));
+        self::assertFalse($idempotency->claimPending($key, 'fingerprint'));
+
+        $profiles = new DoctrineDbalPlatformProfileCacheRepository($this->connection);
+        $profiles->save(new CachedDocument($longUri, '{}', 1_800_000_600));
+        self::assertSame('{}', $profiles->find($longUri)?->payload);
+
+        $budget = new DoctrineDbalDiscoveryBudgetRepository($this->connection);
+        self::assertSame(1, $budget->recordFailure($longUri, 1_800_000_030));
+        self::assertSame(1_800_000_030, $budget->retryAfter($longUri));
+    }
+
+    #[Test]
+    #[DataProvider('platforms')]
+    public function itRefusesAZeroZeroTenPrimaryKeyBeforeRunningAnyStatement(string $platform, string $dsn): void
+    {
+        $this->connect($platform, $dsn);
+        $this->connection->executeStatement('CREATE TABLE ucp_idempotency (idempotency_key VARCHAR(191) NOT NULL, fingerprint VARCHAR(255) NOT NULL, status VARCHAR(255) NOT NULL, response_body TEXT NULL, status_code INTEGER NULL, replayable INTEGER DEFAULT 1 NOT NULL, expires_at INTEGER NULL, PRIMARY KEY (idempotency_key))');
+
+        try {
+            $this->bootstrapper->ensureSchema();
+            self::fail('a 0.0.10 primary key must fail the bootstrap');
+        } catch (IncompatibleStorageSchemaException $e) {
+            self::assertStringContainsString('Table ucp_idempotency has the primary key (idempotency_key)', $e->getMessage());
+        }
+
+        self::assertFalse($this->connection->createSchemaManager()->tablesExist(['ucp_signing_keys']));
     }
 
     private function connect(string $platform, string $dsn): void

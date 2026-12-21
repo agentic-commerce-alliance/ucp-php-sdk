@@ -182,4 +182,58 @@ final class DoctrineDbalStateRepositoriesTest extends StorageTestCase
         self::assertNull($budget->retryAfter('old'));
         self::assertSame(500, $budget->retryAfter('new'));
     }
+
+    #[Test]
+    public function aNonceWhoseKeyUriKidAndNonceAreLongerThanTheirColumnsIsStoredAsTheirDigests(): void
+    {
+        // #338 review: a 168-character key URI was a driver error on MySQL, MariaDB and PostgreSQL.
+        $nonces = new DoctrineDbalSignatureNonceRepository($this->connection, $this->clock);
+        $expiresAt = new \DateTimeImmutable('@' . ($this->now + 300));
+        $keyUri = 'https://platform.example/' . str_repeat('p', 275);
+        $kid = str_repeat('k', 300);
+        $nonce = str_repeat('n', 300);
+
+        self::assertTrue($nonces->consume($keyUri, $kid, $nonce, $expiresAt));
+        self::assertFalse($nonces->consume($keyUri, $kid, $nonce, $expiresAt));
+        self::assertTrue($nonces->has($keyUri, $kid, $nonce));
+        self::assertFalse($nonces->has($keyUri, $kid . 'x', $nonce));
+        self::assertSame(
+            ['scope' => 'sha256:' . hash('sha256', $keyUri), 'kid' => 'sha256:' . hash('sha256', $kid), 'signature_hash' => 'sha256:' . hash('sha256', $nonce)],
+            $this->connection->fetchAssociative('SELECT scope, kid, signature_hash FROM ucp_signature_nonces'),
+        );
+    }
+
+    #[Test]
+    public function aNonceThatFitsItsColumnsIsStoredUnchangedSoEarlierRowsStillMatch(): void
+    {
+        $nonces = new DoctrineDbalSignatureNonceRepository($this->connection, $this->clock);
+        $this->connection->insert('ucp_signature_nonces', ['tenant_id' => '', 'scope' => str_repeat('s', 128), 'kid' => 'kid', 'signature_hash' => 'n-1', 'created_at' => $this->now]);
+
+        self::assertTrue($nonces->has(str_repeat('s', 128), 'kid', 'n-1'));
+        self::assertFalse($nonces->consume(str_repeat('s', 128), 'kid', 'n-1', new \DateTimeImmutable('@' . ($this->now + 300))));
+    }
+
+    #[Test]
+    public function aProfileUriLongerThanItsColumnIsCachedAndBackedOffUnderItsDigest(): void
+    {
+        $uri = 'https://platform.example/profiles/' . str_repeat('u', 600);
+        $profiles = new DoctrineDbalPlatformProfileCacheRepository($this->connection, 1);
+        $profiles->save(new CachedDocument($uri, '{}', $this->now + 60));
+        $budget = new DoctrineDbalDiscoveryBudgetRepository($this->connection);
+
+        self::assertSame($uri, $profiles->find($uri)?->uri);
+        self::assertSame('sha256:' . hash('sha256', $uri), $this->connection->fetchOne('SELECT uri FROM ucp_platform_profile_cache'));
+        self::assertSame(1, $budget->recordFailure($uri, $this->now + 30));
+        self::assertSame(2, $budget->recordFailure($uri, $this->now + 30));
+        $budget->extendBackoff($uri, $this->now + 90);
+        self::assertSame($this->now + 90, $budget->retryAfter($uri));
+        $budget->clearFailures($uri);
+        self::assertNull($budget->retryAfter($uri));
+
+        // The entry just written survives eviction even though it expires first.
+        $other = $uri . 'v';
+        $profiles->save(new CachedDocument($other, '{}', $this->now + 30));
+        self::assertNull($profiles->find($uri));
+        self::assertTrue($profiles->delete($other));
+    }
 }

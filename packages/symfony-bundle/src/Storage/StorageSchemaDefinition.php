@@ -16,10 +16,22 @@ use Doctrine\DBAL\Schema\Table;
  * byte InnoDB limit at four bytes per character: the idempotency key is the widest at
  * (128 + 128 + 128 + 255) characters.
  *
+ * A key column that receives a value a peer chose (a key URI, a kid, a nonce, a resource id, a
+ * profile URI) holds it through `StorageKey::fit()` with the column's length below, so an
+ * overlong value is stored as its digest instead of failing the insert.
+ *
  * @internal
  */
 final class StorageSchemaDefinition
 {
+    /** `ucp_signature_nonces` key columns and `ucp_idempotency.agent_profile_hash` and `operation`. */
+    public const SHORT_KEY_LENGTH = 128;
+
+    public const IDEMPOTENCY_KEY_LENGTH = 255;
+
+    /** `uri` of the two document caches and of `ucp_discovery_backoff`. */
+    public const URI_LENGTH = 500;
+
     /**
      * @param list<string> $namespaces
      */
@@ -77,9 +89,9 @@ final class StorageSchemaDefinition
     {
         $table = $schema->createTable('ucp_idempotency');
         $this->tenant($table);
-        $table->addColumn('agent_profile_hash', 'string', ['length' => 128]);
-        $table->addColumn('operation', 'string', ['length' => 128]);
-        $table->addColumn('idempotency_key', 'string', ['length' => 255]);
+        $table->addColumn('agent_profile_hash', 'string', ['length' => self::SHORT_KEY_LENGTH]);
+        $table->addColumn('operation', 'string', ['length' => self::SHORT_KEY_LENGTH]);
+        $table->addColumn('idempotency_key', 'string', ['length' => self::IDEMPOTENCY_KEY_LENGTH]);
         $table->addColumn('fingerprint', 'string', ['length' => 255]);
         $table->addColumn('status', 'string', ['length' => 16]);
         $table->addColumn('status_code', 'integer', ['notnull' => false]);
@@ -125,9 +137,10 @@ final class StorageSchemaDefinition
     {
         $table = $schema->createTable('ucp_signature_nonces');
         $this->tenant($table);
-        $table->addColumn('scope', 'string', ['length' => 128]);
-        $table->addColumn('kid', 'string', ['length' => 128]);
-        $table->addColumn('signature_hash', 'string', ['length' => 128]);
+        // The verified key URI, the kid and the signature's nonce, each through StorageKey::fit().
+        $table->addColumn('scope', 'string', ['length' => self::SHORT_KEY_LENGTH]);
+        $table->addColumn('kid', 'string', ['length' => self::SHORT_KEY_LENGTH]);
+        $table->addColumn('signature_hash', 'string', ['length' => self::SHORT_KEY_LENGTH]);
         $table->addColumn('created_at', 'bigint');
         $table->addColumn('expires_at', 'bigint', ['notnull' => false]);
         $table->setPrimaryKey(['tenant_id', 'scope', 'kid', 'signature_hash']);
@@ -148,7 +161,7 @@ final class StorageSchemaDefinition
     {
         $table = $schema->createTable('ucp_discovery_backoff');
         $this->tenant($table);
-        $table->addColumn('uri', 'string', ['length' => 500]);
+        $table->addColumn('uri', 'string', ['length' => self::URI_LENGTH]);
         $table->addColumn('failures', 'integer', ['default' => 0]);
         $table->addColumn('retry_after', 'bigint');
         $table->setPrimaryKey(['tenant_id', 'uri']);
@@ -163,7 +176,7 @@ final class StorageSchemaDefinition
     private function cachedDocument(Table $table): void
     {
         $this->tenant($table);
-        $table->addColumn('uri', 'string', ['length' => 500]);
+        $table->addColumn('uri', 'string', ['length' => self::URI_LENGTH]);
         $table->addColumn('payload', 'text');
         $table->addColumn('expires_at', 'bigint');
         $table->addColumn('etag', 'string', ['length' => 255, 'notnull' => false]);
