@@ -26,7 +26,6 @@ use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Security\DefaultSigningKeyManager;
 use Ucp\Sdk\Security\Exception\KeyNotFoundException;
 use Ucp\Sdk\Security\Rfc9421RequestSigner;
-use Ucp\Sdk\Service\AgentKeyDirectoryFetcherInterface;
 use Ucp\Sdk\Service\ClockInterface;
 use Ucp\Sdk\Service\DiagnosticLoggerInterface;
 
@@ -50,8 +49,6 @@ final class SignatureVerificationStageTest extends TestCase
     private const FOREIGN_PUBLIC_PEM = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAJrQLj5P/89iXES9+vFgrIy29clF9CC/oPPsw3c5D0bs=\n-----END PUBLIC KEY-----\n";
     private const FOREIGN_X = 'JrQLj5P_89iXES9-vFgrIy29clF9CC_oPPsw3c5D0bs';
 
-    private AgentKeyDirectoryFetcherInterface&MockObject $fetcher;
-
     private DiagnosticLoggerInterface&MockObject $logger;
 
     private ClockInterface&MockObject $clock;
@@ -69,9 +66,6 @@ final class SignatureVerificationStageTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->fetcher = $this->createMock(AgentKeyDirectoryFetcherInterface::class);
-        // The stage never fetches a Signature-Agent key directory, whatever the request carries.
-        $this->fetcher->expects(self::never())->method('fetch');
         $this->logger = $this->createMock(DiagnosticLoggerInterface::class);
         $this->clock = $this->createMock(ClockInterface::class);
         $this->clock->method('now')->willReturn((new \DateTimeImmutable())->setTimestamp(1_735_689_700));
@@ -170,7 +164,7 @@ final class SignatureVerificationStageTest extends TestCase
         }
         $seen = null;
 
-        (new SignatureVerificationStage($this->clock, $this->logger, keyDirectoryFetcher: $this->fetcher))->process(
+        (new SignatureVerificationStage($this->clock, $this->logger))->process(
             $context,
             static function (RequestContext $context) use (&$seen): TransportResponse {
                 $seen = $context->attribute(RequestContext::ATTR_SIGNATURE_RESULT);

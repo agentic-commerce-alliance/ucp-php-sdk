@@ -11,7 +11,6 @@ use Ucp\Sdk\Kernel\RequestContext;
 use Ucp\Sdk\Repository\SignatureNonceRepositoryInterface;
 use Ucp\Sdk\Security\Rfc9421RequestVerifier;
 use Ucp\Sdk\Security\SignatureVerificationService;
-use Ucp\Sdk\Service\AgentKeyDirectoryFetcherInterface;
 use Ucp\Sdk\Service\ClockInterface;
 use Ucp\Sdk\Service\DiagnosticLoggerInterface;
 use Ucp\Sdk\Service\NullDiagnosticLogger;
@@ -31,17 +30,10 @@ use Ucp\Sdk\Service\SystemClock;
  */
 final class SignatureVerificationStage implements PipelineStageInterface
 {
-    /**
-     * @param AgentKeyDirectoryFetcherInterface|null $keyDirectoryFetcher deprecated and ignored: keys
-     *                                                                    are resolved through `UCP-Agent`
-     *                                                                    only; kept so existing callers
-     *                                                                    still construct the stage
-     */
     public function __construct(
         private readonly ClockInterface $clock = new SystemClock(),
         private readonly DiagnosticLoggerInterface $logger = new NullDiagnosticLogger(),
         private readonly ?SignatureNonceRepositoryInterface $nonces = null,
-        ?AgentKeyDirectoryFetcherInterface $keyDirectoryFetcher = null,
     ) {
     }
 
