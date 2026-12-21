@@ -7,11 +7,11 @@ Package name: `ucp-php-sdk/core`
 It contains:
 
 - immutable UCP models and enums
-- capability, payment handler, and adapter contracts
+- provider, payment handler, and extension contracts
 - request context, security, negotiation, validation, and webhook service interfaces
 - repository interfaces for SDK infrastructure state
-- optional adapter-backed capability implementations for platform integrations
-- committed schema artifacts for UCP `2026-08-25`
+- capability modules that serve each capability from the provider a platform integration implements
+- one protocol pack per supported UCP version (`2026-08-25` and `2026-04-08`), with the upstream schemas pinned and compiled for each
 
 ## How To Use It
 
@@ -20,36 +20,36 @@ Use this package when you want to build UCP support without taking a dependency 
 Install:
 
 ```bash
-composer require ucp-php-sdk/core:^0.0.1
+composer require ucp-php-sdk/core:^1.0
 ```
 
 Recommended integration pattern:
 
-1. Either implement capability interfaces directly, or implement platform adapters such as `CatalogAdapterInterface` or `CheckoutAdapterInterface`.
-2. If you use adapters, return the public SDK DTOs from those adapters.
-3. Wrap the adapters with the provided adapter-backed capabilities only if you want to keep descriptor wiring separate from your platform code.
-4. Expose those capabilities through the Symfony bundle or your own transport layer.
+1. Implement the provider interfaces in `Ucp\Sdk\Provider`, such as `CatalogProviderInterface` or `CheckoutProviderInterface`.
+2. Return the public `Ucp\Sdk\Domain\*` objects from those providers.
+3. Wrap each provider in its capability module from `Ucp\Sdk\Module`. The Symfony bundle does this automatically for every provider service it finds; without the bundle, construct the module yourself.
+4. Dispatch operations through `Ucp\Sdk\Kernel\Operation\UcpOperationBus`, either from the Symfony bundle or from your own transport layer.
 
 Example:
 
 ```php
-$capability = new AdapterBackedOrderCapability(
-    new CapabilityDescriptor('dev.ucp.shopping.order', UcpProtocolVersion::current()->value, 'https://ucp.dev/specification/order/', 'https://ucp.dev/schemas/shopping/order.json'),
-    $orderAdapter,
-);
+$module = new OrderModule($orderProvider);
 ```
+
+A fully custom capability implements `Ucp\Sdk\Kernel\Operation\CapabilityModuleInterface` directly.
+
+Upgrading from 0.0.x: see [docs/upgrading-to-v1.md](../../docs/upgrading-to-v1.md).
 
 This package must stay shop-agnostic. Do not put Shopware or other platform entity classes here.
 
 Use `ManagedSigningKey`, `PublicSigningKey`, and `ManagedSigningKeyRepositoryInterface` for signing-key lifecycle work.
 
-SDK-local canonical JSON is exposed through `DeterministicJsonInterface`.
+SDK-local canonical JSON (RFC 8785) is produced by `Ucp\Sdk\Security\JcsCanonicalizer`.
 
 Schema layout notes:
 
-- `resources/schema/pinned` contains the committed upstream schema snapshot with its original folder layout.
-- `resources/schema/generated` contains the flattened request and response validator files the runtime loads directly.
-- See [resources/schema/README.md](resources/schema/README.md) for the exact split.
+- `resources/schema/pinned/<version>` contains the committed upstream schema snapshot for each servable version, with its original folder layout. Each protocol pack points at its own version's root.
+- It is the only schema source in the repository. `resources/schema/compiled/<version>` is generated from it by upstream's `ucp-schema generate-types`, one type per direction and operation, and is what `Ucp\Sdk\Symfony\Validation\OpisSchemaValidator` validates against; `resources/schema/ucp-lock.json` pins the generator and both trees. See [resources/schema/README.md](resources/schema/README.md) for how a release is pinned and compiled.
 
 Internal runtime code under `src/Internal` is covered by the dead-code and coverage QA gates. Public contracts and DTOs are not treated as dead code just because the repo does not instantiate them directly.
 

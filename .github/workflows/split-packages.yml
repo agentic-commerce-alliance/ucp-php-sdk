@@ -46,6 +46,10 @@ jobs:
         uses: danharrin/monorepo-split-github-action@v2.4.5
         with:
           tag: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          # The action commits the package onto this mirror branch before it pushes the tag. A
+          # prerelease (a version with '-') is cut from the v1 integration branch, so it goes to
+          # the mirrors' v1 branch and their main keeps serving the 0.0.x line as dev-main.
+          branch: ${{ github.ref_type == 'tag' && contains(github.ref_name, '-') && 'v1' || 'main' }}
           package_directory: ${{ matrix.local_path }}
           repository_organization: agentic-commerce-alliance
           repository_name: ${{ matrix.split_repository }}

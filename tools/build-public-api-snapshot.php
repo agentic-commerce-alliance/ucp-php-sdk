@@ -16,12 +16,12 @@ $directories = [
     $root . '/packages/core/src' => 'Ucp\\Sdk\\',
 ];
 $namespaces = [
-    'Ucp\\Sdk\\Adapter\\',
-    'Ucp\\Sdk\\Contract\\',
-    'Ucp\\Sdk\\Model\\',
+    'Ucp\\Sdk\\Config\\',
+    'Ucp\\Sdk\\Domain\\',
     'Ucp\\Sdk\\Enum\\',
-    'Ucp\\Sdk\\Exception\\',
+    'Ucp\\Sdk\\Error\\',
     'Ucp\\Sdk\\Event\\',
+    'Ucp\\Sdk\\Provider\\',
     'Ucp\\Sdk\\Repository\\',
     'Ucp\\Sdk\\Service\\',
 ];

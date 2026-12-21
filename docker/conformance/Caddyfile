@@ -1,0 +1,23 @@
+{
+	local_certs
+	auto_https disable_redirects
+}
+
+https://merchant.ucp.test {
+	tls internal
+	reverse_proxy 127.0.0.1:8081 {
+		header_up X-Forwarded-Proto https
+		header_up X-Forwarded-Host merchant.ucp.test
+	}
+}
+
+https://localhost {
+	tls internal
+	root * /srv/agent
+	file_server
+}
+
+https://webhook.ucp.test {
+	tls internal
+	reverse_proxy webhook-inbox:8089
+}

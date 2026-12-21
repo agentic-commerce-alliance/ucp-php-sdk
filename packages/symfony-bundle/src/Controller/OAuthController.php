@@ -6,98 +6,150 @@ namespace Ucp\Sdk\Symfony\Controller;
 
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\Routing\Attribute\Route;
-use Ucp\Sdk\Contract\CapabilityInterface;
-use Ucp\Sdk\Contract\IdentityLinkingCapabilityInterface;
-use Ucp\Sdk\Exception\UnsupportedCapabilityException;
-use Ucp\Sdk\Model\RequestContext;
-use Ucp\Sdk\Service\CapabilityRegistryInterface;
-use Ucp\Sdk\Service\RuntimeConfigurationResolverInterface;
-use Ucp\Sdk\Symfony\Bridge\HttpPayloadMapper;
-use Ucp\Sdk\Symfony\Bridge\UcpResponseFactory;
-use Ucp\Sdk\Symfony\Internal\SymfonyHttpRequest;
+use Ucp\Sdk\Enum\Transport;
+use Ucp\Sdk\Enum\UcpCapability;
+use Ucp\Sdk\Error\ProtocolErrorCode;
+use Ucp\Sdk\Error\RestErrorRenderer;
+use Ucp\Sdk\Error\UcpProtocolException;
+use Ucp\Sdk\Internal\Json;
+use Ucp\Sdk\Kernel\RequestContext;
+use Ucp\Sdk\Module\IdentityLinkingModule;
+use Ucp\Sdk\Protocol\ProtocolPackRegistry;
+use Ucp\Sdk\Service\RuntimeConfigResolverInterface;
+use Ucp\Sdk\Symfony\Bridge\OAuthAuthorizationFlow;
+use Ucp\Sdk\Symfony\Bridge\SymfonyHttpBridge;
 
-/** @internal */
+/**
+ * Identity Linking: OAuth 2.0 authorization code flow with mandatory PKCE (`S256`).
+ * - `GET /.well-known/oauth-protected-resource` (RFC 9728)
+ * - `GET /.well-known/oauth-authorization-server` (RFC 8414)
+ * - `GET|POST /ucp/v1/oauth/authorize`
+ * - `POST /ucp/v1/oauth/token`
+ * - `POST /ucp/v1/oauth/revoke` (RFC 7009)
+ *
+ * The metadata documents exist only while identity linking is served: an
+ * {@see IdentityLinkingModule} is registered and `enabledCapabilities` does not exclude it. The
+ * authorize, token and revocation endpoints additionally need the host's
+ * `Ucp\Sdk\Provider\IdentityLinkingAuthorizationInterface`, which knows the clients and the buyer and
+ * mints the tokens. Anything not served answers `404`.
+ */
 final class OAuthController
 {
     public function __construct(
-        private readonly CapabilityRegistryInterface $capabilityRegistry,
-        private readonly HttpPayloadMapper $payloadMapper,
-        private readonly UcpResponseFactory $responseFactory,
-        private readonly RuntimeConfigurationResolverInterface $runtimeConfigurationResolver,
+        private readonly RuntimeConfigResolverInterface $configs,
+        private readonly ProtocolPackRegistry $packs,
+        private readonly RestErrorRenderer $restErrors,
+        private readonly SymfonyHttpBridge $bridge,
+        private readonly ?IdentityLinkingModule $identityLinking = null,
+        private readonly ?OAuthAuthorizationFlow $flow = null,
     ) {
     }
 
-    #[Route(path: '/.well-known/oauth-authorization-server', methods: ['GET'])]
-    public function metadata(Request $request): Response
+    public function protectedResourceMetadata(Request $request): Response
     {
-        $context = $this->publicContext($request);
+        $context = $this->requestContext($request);
 
-        // The root well-known path is shared with every other OAuth server on the host, and
-        // clients probing RFC 8414 candidates move on only after a 404. A 501 here would stop
-        // their discovery for a server this merchant does not run.
-        try {
-            $capability = $this->requireCapability($context);
-        } catch (UnsupportedCapabilityException $exception) {
-            throw new NotFoundHttpException('OAuth authorization server metadata is not available.', $exception);
+        if ($context instanceof Response) {
+            return $context;
         }
 
-        return $this->responseFactory->success($capability->getMetadata($context)->toArray(), context: $context, operation: 'oauth.metadata');
+        if ($this->identityLinking === null || ! $this->served($context)) {
+            return $this->notFound();
+        }
+
+        return $this->metadata($this->identityLinking->protectedResourceMetadata($context));
     }
 
-    #[Route(path: '/ucp/v1/oauth/authorize', methods: ['GET'])]
+    public function authorizationServerMetadata(Request $request): Response
+    {
+        $context = $this->requestContext($request);
+
+        if ($context instanceof Response) {
+            return $context;
+        }
+
+        if ($this->identityLinking === null || ! $this->served($context)) {
+            return $this->notFound();
+        }
+
+        return $this->metadata($this->identityLinking->authorizationServerMetadata($context));
+    }
+
     public function authorize(Request $request): Response
     {
-        $context = $request->attributes->get('ucp_request_context');
-        $result = $this->requireCapability($context)->authorize($this->payloadMapper->toOAuthAuthorizationRequest($request), $context);
+        $context = $this->requestContext($request);
 
-        return $this->responseFactory->success($result, context: $context, operation: 'oauth.authorize');
+        if ($context instanceof Response) {
+            return $context;
+        }
+
+        return $this->flow !== null && $this->served($context) ? $this->flow->authorize($request, $context) : $this->notFound();
     }
 
-    #[Route(path: '/ucp/v1/oauth/token', methods: ['POST'])]
     public function token(Request $request): Response
     {
-        $payload = $this->payloadMapper->decode($request);
-        $context = $request->attributes->get('ucp_request_context');
-        $result = $this->requireCapability($context)->issueToken($this->payloadMapper->toOAuthTokenRequest($payload), $context);
+        $context = $this->requestContext($request);
 
-        return $this->responseFactory->success($result->toArray(), context: $context, operation: 'oauth.token');
-    }
-
-    private function requireCapability(mixed $context): IdentityLinkingCapabilityInterface
-    {
-        $capability = $this->capabilityRegistry->firstImplementing(IdentityLinkingCapabilityInterface::class);
-        if (! $capability instanceof IdentityLinkingCapabilityInterface) {
-            throw new UnsupportedCapabilityException('Identity linking capability is not registered.');
+        if ($context instanceof Response) {
+            return $context;
         }
 
-        $this->assertCapabilityEnabled($capability, $context);
-
-        return $capability;
-    }
-
-    private function publicContext(Request $request): RequestContext
-    {
-        $httpRequest = SymfonyHttpRequest::withoutBody($request);
-
-        return new RequestContext(
-            parse_url($request->getUri(), PHP_URL_HOST) ?: '',
-            $httpRequest->headers,
-            runtimeConfiguration: $this->runtimeConfigurationResolver->resolve($httpRequest),
-        );
-    }
-
-    private function assertCapabilityEnabled(CapabilityInterface $capability, mixed $context): void
-    {
-        if (
-            ! $context instanceof RequestContext
-            || $context->runtimeConfiguration === null
-            || $context->runtimeConfiguration->isCapabilityEnabled($capability->describe()->name)
-        ) {
-            return;
+        if ($this->flow === null || $this->identityLinking === null || ! $this->served($context)) {
+            return $this->notFound();
         }
 
-        throw new UnsupportedCapabilityException('Identity linking capability is disabled by runtime configuration.');
+        return $this->flow->token($request, $context, $this->identityLinking->authorizationServer($context));
+    }
+
+    public function revoke(Request $request): Response
+    {
+        $context = $this->requestContext($request);
+
+        if ($context instanceof Response) {
+            return $context;
+        }
+
+        if ($this->flow === null || $this->identityLinking === null || ! $this->served($context)) {
+            return $this->notFound();
+        }
+
+        return $this->flow->revoke($request, $context, $this->identityLinking->authorizationServer($context));
+    }
+
+    /**
+     * The request's context, or the error response when the runtime configuration resolver refused it.
+     */
+    private function requestContext(Request $request): RequestContext|Response
+    {
+        $resolved = ResolvedRequest::resolve($request, null, null, $this->bridge, $this->configs);
+
+        if (! $resolved instanceof ResolvedRequest) {
+            return ResolvedRequest::error($this->restErrors, $resolved);
+        }
+
+        return new RequestContext(Transport::Rest, $resolved->http, $resolved->config, bin2hex(random_bytes(8)), $resolved->version, $this->packs->get($resolved->version));
+    }
+
+    private function served(RequestContext $context): bool
+    {
+        $enabled = $context->config->protocol->enabledCapabilities;
+
+        return $this->identityLinking !== null && ($enabled === [] || in_array(UcpCapability::IdentityLinking->value, $enabled, true));
+    }
+
+    /**
+     * @param array<string, mixed> $document
+     */
+    private function metadata(array $document): Response
+    {
+        return new Response(Json::encode($document), Response::HTTP_OK, [
+            'Content-Type' => 'application/json',
+            'Cache-Control' => 'public, max-age=300',
+        ]);
+    }
+
+    private function notFound(): Response
+    {
+        return ResolvedRequest::error($this->restErrors, new UcpProtocolException(ProtocolErrorCode::EndpointNotFound));
     }
 }

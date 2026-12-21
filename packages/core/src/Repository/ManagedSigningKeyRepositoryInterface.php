@@ -4,25 +4,34 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Repository;
 
-use Ucp\Sdk\Model\Security\ManagedSigningKey;
+use Ucp\Sdk\Repository\Record\SigningKeyRecord;
 
+/**
+ * The merchant's own signing keys. Every method is scoped to `$tenantId`; null is the single
+ * default tenant, and a record of one tenant is never visible to another.
+ */
 interface ManagedSigningKeyRepositoryInterface
 {
-    public function saveManaged(ManagedSigningKey $key): void;
+    public function save(SigningKeyRecord $key, ?string $tenantId = null): void;
 
-    public function findManaged(string $kid): ?ManagedSigningKey;
+    public function find(string $kid, ?string $tenantId = null): ?SigningKeyRecord;
 
-    public function deleteManaged(string $kid): bool;
-
-    /**
-     * @return list<ManagedSigningKey>
-     */
-    public function allManaged(): array;
+    public function delete(string $kid, ?string $tenantId = null): bool;
 
     /**
-     * @return list<ManagedSigningKey>
+     * @return list<SigningKeyRecord> every key of the tenant, ordered by `kid`
      */
-    public function active(): array;
+    public function all(?string $tenantId = null): array;
 
-    public function purgeRetired(string $olderThanIso8601): void;
+    /**
+     * The keys that are still published: active and retiring ones.
+     *
+     * @return list<SigningKeyRecord> ordered by `kid`
+     */
+    public function active(?string $tenantId = null): array;
+
+    /**
+     * Deletes retired keys whose `retireAt` lies before the timestamp, for every tenant.
+     */
+    public function purgeRetired(int $olderThanUnixTimestamp): void;
 }

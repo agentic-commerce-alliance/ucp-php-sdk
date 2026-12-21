@@ -29,13 +29,17 @@ flowchart TD
 
 | If you are adding... | Put it here | Why |
 | --- | --- | --- |
-| Public DTOs | `packages/core/src/Model` | Shared protocol model |
-| Public capability or adapter contracts | `packages/core/src/Contract` or `packages/core/src/Adapter` | Stable extension surface |
+| Public domain objects | `packages/core/src/Domain` | Version-neutral canonical model |
+| Public provider interfaces | `packages/core/src/Provider` | Stable platform extension surface |
+| Capability modules | `packages/core/src/Module` | Operation definitions and provider calls per capability |
+| Kernel, pipeline stages, operation bus | `packages/core/src/Kernel` | Request handling and dispatch |
+| Per-version wire codecs and protocol packs | `packages/core/src/Protocol` | Wire mapping per UCP version |
 | Public service interfaces | `packages/core/src/Service` | Replaceable integration hooks |
 | Public repository interfaces | `packages/core/src/Repository` | Replaceable storage contracts |
+| Signing, verification, canonicalization | `packages/core/src/Security` | Security-critical code |
 | Default runtime implementations | `packages/core/src/Internal` | Internal shared behavior |
-| Symfony controllers, listeners, commands | `packages/symfony-bundle/src` | Bundle-owned HTTP and framework wiring |
-| Default DBAL storage adapters | `packages/symfony-bundle/src/Bridge/DoctrineDbal` | Default Symfony storage only |
+| Symfony controllers, routing, commands | `packages/symfony-bundle/src` | Bundle-owned HTTP and framework wiring |
+| Default DBAL storage adapters | `packages/symfony-bundle/src/Storage` | Default Symfony storage only |
 | Example merchant logic | `examples/merchant-symfony-app/src` | Demo code, not shared SDK |
 | Tiny integration sample code | `examples/bootstrap-symfony-app/src` | Minimal reference |
 | Cross-cutting docs | `docs` | Repo-wide explanation |
@@ -47,8 +51,8 @@ flowchart TD
 flowchart TD
     A["New code"] --> B{"Is it public SDK API?"}
     B -- "Yes" --> C{"Is it protocol model or contract?"}
-    C -- "DTO or enum" --> D["packages/core/src/Model or Enum"]
-    C -- "Capability, adapter, or service contract" --> E["packages/core/src/Contract, Adapter, Service, or Repository"]
+    C -- "Domain object or enum" --> D["packages/core/src/Domain or Enum"]
+    C -- "Provider, service, or repository contract" --> E["packages/core/src/Provider, Service, or Repository"]
     B -- "No" --> F{"Is it shared runtime behavior?"}
     F -- "Yes" --> G["packages/core/src/Internal"]
     F -- "No" --> H{"Is it Symfony-only wiring?"}
@@ -62,24 +66,33 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A["packages/core/src"] --> B["Adapter"]
-    A --> C["Contract"]
+    A["packages/core/src"] --> B["Config"]
+    A --> C["Domain"]
     A --> D["Enum"]
-    A --> E["Event"]
-    A --> F["Exception"]
+    A --> E["Error"]
+    A --> F["Event"]
     A --> G["Internal"]
-    A --> H["Model"]
-    A --> I["Repository"]
-    A --> J["Service"]
+    A --> H["Kernel"]
+    A --> I["Module"]
+    A --> J["Protocol"]
+    A --> K["Provider"]
+    A --> L["Repository"]
+    A --> M["Security"]
+    A --> N["Service"]
 ```
 
 Use these rules:
 
-- `Adapter`: platform adapter contracts and adapter-backed capabilities
-- `Contract`: public business capability and extension contracts
+- `Config`: `RuntimeConfig` and its typed sections
+- `Domain`: immutable, version-neutral domain objects
+- `Error`: protocol exceptions, error codes, and error renderers
 - `Internal`: default implementations and runtime helpers
-- `Model`: immutable public DTOs
+- `Kernel`: `UcpKernel`, pipeline stages, `RequestContext`, and the operation bus
+- `Module`: capability modules that bind operations to providers
+- `Protocol`: protocol packs and wire codecs per UCP version
+- `Provider`: public platform provider and extension interfaces
 - `Repository`: public storage contracts
+- `Security`: RFC 9421 signing and verification, JCS, URL safety, SD-JWT mandates
 - `Service`: public service interfaces
 
 ## Symfony Bundle Structure
@@ -90,16 +103,20 @@ flowchart TD
     A --> C["Command"]
     A --> D["Controller"]
     A --> E["DependencyInjection"]
-    A --> F["EventListener"]
+    A --> F["Routing"]
+    A --> G["Storage"]
+    A --> H["Validation"]
 ```
 
 Use these rules:
 
-- `Bridge`: framework or storage adapters, not platform-domain mapping
-- `Command`: operator commands such as signing-key helpers
-- `Controller`: HTTP transport endpoints for REST, A2A, embedded, OAuth, and discovery
-- `DependencyInjection`: bundle registration and service wiring
-- `EventListener`: request or response listeners
+- `Bridge`: Symfony adapters for HTTP, events, logging, and runtime config, not platform-domain mapping
+- `Command`: operator commands such as signing-key and storage helpers
+- `Controller`: HTTP transport endpoints for REST, A2A, embedded, OAuth, permalinks, and discovery
+- `DependencyInjection`: bundle configuration, service wiring, and capability-module registration
+- `Routing`: the versioned route loader
+- `Storage`: default DBAL repositories, schema bootstrapper, and secret encryption
+- `Validation`: JSON Schema validation
 
 ## What Must Stay Out Of This Repo Area
 
@@ -134,8 +151,8 @@ flowchart LR
 
 ## Quick Examples
 
-- New shared checkout DTO: `packages/core/src/Model/Checkout`
-- New default RFC 9421 helper: `packages/core/src/Internal/Security`
+- New shared checkout domain object: `packages/core/src/Domain/Checkout`
+- New default RFC 9421 helper: `packages/core/src/Security`
 - New bundle route: `packages/symfony-bundle/src/Controller`
-- New default DBAL repository: `packages/symfony-bundle/src/Bridge/DoctrineDbal`
+- New default DBAL repository: `packages/symfony-bundle/src/Storage`
 - New Shopware-specific cart mapping: not in this repo area, put it in the Shopware plugin

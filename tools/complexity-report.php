@@ -20,12 +20,13 @@ require_once __DIR__ . '/ComplexityReport.php';
 use Ucp\Sdk\Tools\ComplexityReport;
 
 $repoRoot = dirname(__DIR__);
-$options = getopt('', ['enforce', 'update-baseline', 'baseline:', 'json:', 'markdown:', 'top:', 'max-cognitive:', 'max-parameters:', 'max-lines:']);
+$options = getopt('', ['enforce', 'update-baseline', 'baseline:', 'json:', 'markdown:', 'top:', 'max-cognitive:', 'max-cyclomatic:', 'max-parameters:', 'max-lines:']);
 
 $option = static fn (string $name, string $default): string => is_string($options[$name] ?? null) ? $options[$name] : $default;
 
 $limits = [
     'cognitive' => (int) $option('max-cognitive', '15'),
+    'cyclomatic' => (int) $option('max-cyclomatic', '10'),
     'parameters' => (int) $option('max-parameters', '5'),
     'lines' => (int) $option('max-lines', '80'),
 ];
@@ -72,9 +73,9 @@ fwrite(STDOUT, "\nComplexity gate passed: no hotspot is new or worse than the ba
 
 /**
  * @param array{functions: list<array<string, mixed>>, clones: list<array{lines: int, tokens: int, occurrences: list<array{file: string, start: int, end: int}>}>, duplicated_lines: int} $report
- * @param array{cognitive: int, parameters: int, lines: int} $limits
+ * @param array{cognitive: int, cyclomatic: int, parameters: int, lines: int} $limits
  *
- * @return array{cognitive: list<array<string, mixed>>, parameters: list<array<string, mixed>>, lines: list<array<string, mixed>>}
+ * @return array{cognitive: list<array<string, mixed>>, cyclomatic: list<array<string, mixed>>, parameters: list<array<string, mixed>>, lines: list<array<string, mixed>>}
  */
 function hotspots(array $report, array $limits): array
 {
@@ -88,11 +89,11 @@ function hotspots(array $report, array $limits): array
         return $rows;
     };
 
-    return ['cognitive' => $over('cognitive'), 'parameters' => $over('parameters'), 'lines' => $over('lines')];
+    return ['cognitive' => $over('cognitive'), 'cyclomatic' => $over('cyclomatic'), 'parameters' => $over('parameters'), 'lines' => $over('lines')];
 }
 
 /**
- * @param array{cognitive: list<array<string, mixed>>, parameters: list<array<string, mixed>>, lines: list<array<string, mixed>>} $hotspots
+ * @param array{cognitive: list<array<string, mixed>>, cyclomatic: list<array<string, mixed>>, parameters: list<array<string, mixed>>, lines: list<array<string, mixed>>} $hotspots
  * @param array{functions: list<array<string, mixed>>, clones: list<array{lines: int, tokens: int, occurrences: list<array{file: string, start: int, end: int}>}>, duplicated_lines: int} $report
  *
  * @return array<string, mixed>
@@ -113,7 +114,7 @@ function baselineOf(array $hotspots, array $report): array
 }
 
 /**
- * @param array{cognitive: list<array<string, mixed>>, parameters: list<array<string, mixed>>, lines: list<array<string, mixed>>} $hotspots
+ * @param array{cognitive: list<array<string, mixed>>, cyclomatic: list<array<string, mixed>>, parameters: list<array<string, mixed>>, lines: list<array<string, mixed>>} $hotspots
  * @param array{functions: list<array<string, mixed>>, clones: list<array{lines: int, tokens: int, occurrences: list<array{file: string, start: int, end: int}>}>, duplicated_lines: int} $report
  * @param array<string, mixed> $baseline
  *
@@ -149,6 +150,7 @@ function hint(string $metric, array $row): string
 
     return match ($metric) {
         'cognitive' => 'Name the steps: extract nested branches into private methods and turn the outer conditions into guard clauses.',
+        'cyclomatic' => 'Too many paths to test one by one: move each branch into its own method, or replace a long condition chain with a lookup table or polymorphism.',
         'parameters' => match (true) {
             str_ends_with($row['symbol'], '::__construct') && $free => 'Many collaborators usually means several responsibilities. Split the class, or group arguments that always travel together into one object.',
             str_ends_with($row['symbol'], '::__construct') => 'Published constructor: changing it breaks BC. Add a named constructor or parameter object next to it and deprecate later.',
@@ -161,16 +163,16 @@ function hint(string $metric, array $row): string
 
 /**
  * @param array{functions: list<array<string, mixed>>, clones: list<array{lines: int, tokens: int, occurrences: list<array{file: string, start: int, end: int}>}>, duplicated_lines: int} $report
- * @param array{cognitive: list<array<string, mixed>>, parameters: list<array<string, mixed>>, lines: list<array<string, mixed>>} $hotspots
- * @param array{cognitive: int, parameters: int, lines: int} $limits
+ * @param array{cognitive: list<array<string, mixed>>, cyclomatic: list<array<string, mixed>>, parameters: list<array<string, mixed>>, lines: list<array<string, mixed>>} $hotspots
+ * @param array{cognitive: int, cyclomatic: int, parameters: int, lines: int} $limits
  * @param list<string>                                        $regressions
  */
 function markdown(array $report, array $hotspots, array $limits, int $top, array $regressions): string
 {
     $out = "## Complexity report\n\n";
-    $out .= sprintf("Analysed %d functions. Cognitive complexity follows SonarSource's definition.\n\n", count($report['functions']));
+    $out .= sprintf("Analysed %d functions. Cognitive complexity follows SonarSource's definition, cyclomatic complexity pdepend's `ccn2` plus `match` arms.\n\n", count($report['functions']));
     $out .= "| Check | Limit | Over the limit |\n|---|---|---|\n";
-    foreach (['cognitive' => 'Cognitive complexity', 'parameters' => 'Parameters', 'lines' => 'Body lines'] as $metric => $label) {
+    foreach (['cognitive' => 'Cognitive complexity', 'cyclomatic' => 'Cyclomatic complexity', 'parameters' => 'Parameters', 'lines' => 'Body lines'] as $metric => $label) {
         $out .= sprintf("| %s | %d | %d |\n", $label, $limits[$metric], count($hotspots[$metric]));
     }
     $out .= sprintf("| Duplicated lines | | %d in %d clones |\n\n", $report['duplicated_lines'], count($report['clones']));
@@ -181,6 +183,7 @@ function markdown(array $report, array $hotspots, array $limits, int $top, array
 
     $sections = [
         'cognitive' => ['Cognitive complexity', 'Simplifying a body never breaks backward compatibility, whatever the visibility.'],
+        'cyclomatic' => ['Cyclomatic complexity', 'Each point is one more independent path a test has to cover. Simplifying a body never breaks backward compatibility.'],
         'parameters' => ['Parameter count', 'A signature can change freely when the surface is private or internal. A public-api signature is checked by the BC gate.'],
         'lines' => ['Body length', 'Simplifying a body never breaks backward compatibility, whatever the visibility.'],
     ];

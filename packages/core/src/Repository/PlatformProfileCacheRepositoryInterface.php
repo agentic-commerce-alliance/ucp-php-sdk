@@ -4,20 +4,28 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Repository;
 
-use Ucp\Sdk\Model\Profile\PlatformProfile;
+use Ucp\Sdk\Repository\Record\CachedDocument;
 
+/**
+ * Cache of platform profiles, keyed by profile URI.
+ *
+ * `find()` returns stale entries too and leaves the freshness decision to the caller
+ * ({@see CachedDocument::isFresh()}): the fetcher needs the stale entry's validator to
+ * revalidate with `If-None-Match`, and may serve it when the platform is unreachable.
+ */
 interface PlatformProfileCacheRepositoryInterface
 {
-    public function save(string $uri, PlatformProfile $profile): void;
+    /**
+     * Stores the entry. An adapter may bound the cache and evict the entries that expire first.
+     */
+    public function save(CachedDocument $document, ?string $tenantId = null): void;
 
-    public function find(string $uri, bool $allowExpired = false): ?PlatformProfile;
+    public function find(string $uri, ?string $tenantId = null): ?CachedDocument;
+
+    public function delete(string $uri, ?string $tenantId = null): bool;
 
     /**
-     * @return array<string, PlatformProfile>
+     * Deletes entries that expired before the timestamp, for every tenant.
      */
-    public function all(bool $allowExpired = false): array;
-
-    public function delete(string $uri): bool;
-
     public function purgeExpired(int $olderThanUnixTimestamp): void;
 }
