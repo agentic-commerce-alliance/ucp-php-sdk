@@ -242,8 +242,10 @@ drops a table, so an existing one stays behind; drop it by hand once you no long
 `SchemaBootstrapper::ensureSchema()` and `ucp:storage:bootstrap` are additive only. They create
 missing tables, add missing columns, and add missing indexes. They never change a primary key and
 refuse to run any statement that contains `DROP`
-([#260](https://github.com/agentic-commerce-alliance/ucp-php-sdk/issues/260)). Running them
-against 0.0.x tables therefore leaves the old primary keys in place.
+([#260](https://github.com/agentic-commerce-alliance/ucp-php-sdk/issues/260)). Against 0.0.x
+tables they therefore stop before any statement: `IncompatibleStorageSchemaException` names every
+table whose primary key differs from the table above, and `ucp:storage:bootstrap` exits with
+status 1. Migrate first (see [Migration](#migration)).
 
 Stored secrets are also sealed with a new key:
 

@@ -92,6 +92,20 @@ schema and applies the necessary changes. Tables outside the SDK schema are left
 untouched. It never drops anything or changes a primary key, so tables created by 0.0.x need
 the manual migration in [upgrading-to-v1.md](upgrading-to-v1.md#storage).
 
+Before it runs any statement, `ensureSchema()` compares the primary key of every existing SDK
+table with the one the SDK needs (column order and case do not matter). A table with another
+primary key, or none, makes it throw `Ucp\Sdk\Symfony\Storage\IncompatibleStorageSchemaException`,
+naming each such table with its live and its expected key; nothing has changed then.
+`ucp:storage:bootstrap` prints the same message and exits with status 1. Every 0.0.x table fails
+this check, so a skipped migration fails the deployment instead of the first request that relies
+on the new key.
+
+Key columns that receive a value a platform chose (the signature's key URI, kid and nonce in
+`ucp_signature_nonces`, the operation and resource id in `ucp_idempotency`, the profile and key
+directory URIs in the caches and in `ucp_discovery_backoff`) store it unchanged when it fits the
+column and as `sha256:` plus its hex SHA-256 digest when it does not. A replacement repository
+whose storage has length limits needs the same rule.
+
 ## Retention And Cleanup
 
 The default storage adapter keeps TTL-based records for:
