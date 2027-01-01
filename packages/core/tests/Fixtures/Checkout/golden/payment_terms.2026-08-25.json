@@ -1,0 +1,79 @@
+{
+  "id": "chk_1",
+  "status": "incomplete",
+  "currency": "EUR",
+  "line_items": [
+    {
+      "id": "li_1",
+      "item": {
+        "id": "sku-1",
+        "title": "Shoe",
+        "price": 1250,
+        "image_url": "https://shop.example/shoe.png"
+      },
+      "quantity": 2,
+      "totals": [
+        {
+          "type": "subtotal",
+          "amount": 2500
+        }
+      ]
+    }
+  ],
+  "totals": [
+    {
+      "type": "subtotal",
+      "amount": 2500
+    },
+    {
+      "type": "total",
+      "amount": 2500
+    }
+  ],
+  "links": [
+    {
+      "type": "terms_of_service",
+      "url": "https://shop.example/tos"
+    }
+  ],
+  "expires_at": "2026-12-01T10:00:00Z",
+  "continue_url": "https://shop.example/checkout/chk_1",
+  "payment": {
+    "instruments": [],
+    "terms": [
+      {
+        "id": "now",
+        "title": "Pay now",
+        "schedules": [
+          {
+            "id": "s1",
+            "type": "immediate",
+            "description": {
+              "plain": "Charged at once"
+            },
+            "amount": 2500
+          }
+        ]
+      },
+      {
+        "id": "net30",
+        "title": "Net 30",
+        "description": {
+          "plain": "Invoice due in 30 days"
+        },
+        "schedules": [
+          {
+            "id": "s2",
+            "type": "net",
+            "description": {
+              "plain": "Due in 30 days"
+            },
+            "due_at": "2026-12-30T00:00:00Z",
+            "amount": 2500
+          }
+        ]
+      }
+    ],
+    "selected_term_id": "net30"
+  }
+}

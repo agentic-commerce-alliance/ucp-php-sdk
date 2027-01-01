@@ -1,15 +1,16 @@
 name: conformance
 
-# Deliberately its own workflow rather than a job in ci.yml: it boots a server, clones an
-# upstream repository and installs a Python toolchain, none of which the four-way PHP matrix
-# should wait on.
+# Deliberately its own workflow rather than a job in ci.yml: it boots the HTTPS merchant stack,
+# clones the conformance agent and installs a Python toolchain, none of which the four-way PHP
+# matrix should wait on.
 on:
   pull_request:
   push:
-    branches: [main]
+    # v1 is the integration branch for the 1.0 rework; drop it once v1 is merged into main.
+    branches: [main, v1]
   schedule:
-    # Upstream publishes no tags, so the pin in .conformance-version is a commit SHA and moves
-    # only when someone bumps it. A weekly run still catches our own drift against it.
+    # The agent is pinned by commit in .conformance-agent-version and moves only when someone
+    # bumps it. A weekly run still catches our own drift against it.
     - cron: '17 4 * * 1'
   workflow_dispatch:
 
@@ -21,8 +22,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  conformance:
-    name: upstream conformance suite
+  conformance-agent:
+    name: conformance agent (grade A)
+    # Not skipped on `v1`: this oracle targets the HTTPS merchant stack the v1 example brought back
+    # (H11), and grade A on both releases is the v1 acceptance bar (H12).
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -31,90 +34,66 @@ jobs:
       - name: Install PHP dependencies
         run: docker compose run --rm php composer install --no-interaction --no-progress
 
-      - name: Boot the merchant example
-        run: docker compose up -d --wait merchant
-
-      # Blocking. The allowlist is the set of modules this SDK is expected to pass; anything in
-      # it turning red is a regression. It starts empty on purpose -- one test passes today, and
-      # promoting a module before it is green would make the gate meaningless. See
-      # docs/conformance.md for the promotion procedure.
-      - name: Enforced modules
-        id: enforced
+      # Blocking. Fails unless every release in UCP_AGENT_VERSIONS grades A; the agent's own exit
+      # code is 0 for grade B too, so the script reads the grade from the verdicts file.
+      # shopware/ucp-conformance-agent is private, so the clone needs UCP_AGENT_TOKEN. Pull requests
+      # from forks get no secrets; the step says so instead of failing on a clone it cannot do.
+      # Every other run has the secret, so a missing token there fails rather than passing green
+      # without grading anything.
+      - name: Grade the HTTPS merchant
+        env:
+          UCP_AGENT_TOKEN: ${{ secrets.UCP_AGENT_TOKEN }}
+          FROM_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
-          modules="$(grep -vE "^\s*(#|$)" tests/conformance/enforced-modules.txt | tr "\n" " ")"
-          if [ -z "${modules}" ]; then
-            echo "No modules are enforced yet; see docs/conformance.md." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+          if [ -z "${UCP_AGENT_TOKEN}" ]; then
+            if [ "${FROM_FORK}" = "true" ]; then
+              echo "::warning::UCP_AGENT_TOKEN is not available to a pull request from a fork; the conformance agent did not run."
+              exit 0
+            fi
+            echo "::error::UCP_AGENT_TOKEN is not set; the conformance agent cannot run."
+            exit 1
           fi
-          UCP_CONFORMANCE_MODULES="${modules}" docker compose run --rm \
-            -e UCP_CONFORMANCE_MODULES="${modules}" conformance
-
-      # Blocking, and small enough to be. The default suite runs with `signature_policy: log`,
-      # which exercises zero signature verification code -- the blind spot that let this SDK
-      # ship DER signatures no conformant peer could verify while every check was green. The
-      # upstream suite cannot cover this: it sends `request-signature: test` and
-      # conformance_input.json has no slot for a signing key, so a strict run of it would
-      # refuse all 77 tests. This client signs with its own key and its own signature base.
-      - name: Strict signature pass
-        run: docker compose run --rm strict-signature
-
-      - name: Stop the strict merchant
-        if: always()
-        run: docker compose stop merchant-strict
-
-      # Advisory, exactly like the PHP 8.5 lane and the BC-since-release comment in ci.yml. The
-      # point is to publish where we actually stand against a suite we did not write, not to
-      # block on a number that is not yet close to green.
-      - name: Full suite (advisory)
-        id: full
-        continue-on-error: true
-        run: docker compose run --rm conformance
+          docker compose run --rm conformance-agent
 
       - name: Summarise
         if: always()
         run: |
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import xml.etree.ElementTree as ET
+          import json
           from pathlib import Path
-          report = Path("var/reports/conformance/junit.xml")
-          if not report.exists():
-              print("## Conformance\n\nNo report was produced; the suite did not run.")
+          print("## Conformance agent\n")
+          reports = sorted(Path("var/reports/conformance-agent").glob("verdicts-*.json"))
+          if not reports:
+              print("No verdicts were produced; the agent did not run.")
               raise SystemExit(0)
-          root = ET.parse(report).getroot()
-          suite = root if root.tag == "testsuite" else root[0]
-          modules = {}
-          for case in suite.iter("testcase"):
-              name = (case.get("classname") or "").split(".")[0]
-              bucket = modules.setdefault(name, {"pass": 0, "fail": 0, "skip": 0})
-              if case.find("failure") is not None or case.find("error") is not None:
-                  bucket["fail"] += 1
-              elif case.find("skipped") is not None:
-                  bucket["skip"] += 1
-              else:
-                  bucket["pass"] += 1
-          print("## Conformance\n")
-          print(f"`{suite.get('tests')}` tests — "
-                f"**{suite.get('failures')} failed**, "
-                f"{suite.get('skipped')} skipped\n")
-          print("| Module | Passed | Failed | Skipped |")
-          print("| --- | ---: | ---: | ---: |")
-          for name in sorted(modules):
-              b = modules[name]
-              print(f"| `{name}` | {b['pass']} | {b['fail']} | {b['skip']} |")
+          print("| Release | Grade | Passed | Required failures | Recommended not met | Blocked | N/A |")
+          print("| --- | :---: | ---: | ---: | ---: | ---: | ---: |")
+          notes = []
+          for path in reports:
+              report = json.loads(path.read_text())
+              s = report["summary"]
+              version = report.get("spec_version") or path.stem.removeprefix("verdicts-")
+              print(f"| `{version}` | **{s['grade']}** | {s['passed']} | {s['required_failures']} "
+                    f"| {s['recommended_not_met']} | {s['blocked']} | {s['not_applicable']} |")
+              for j in report["journeys"]:
+                  if j["verdict"] not in ("CONFORMS", "N-A"):
+                      notes.append(f"- `{version}` {j['verdict']} `{j['step']}`: {str(j.get('observed'))[:160]}")
+          if notes:
+              print("\n" + "\n".join(notes))
           PY
 
-      - name: Upload report
+      - name: Upload verdicts
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: conformance-report
-          path: var/reports/conformance/
+          name: conformance-agent-verdicts
+          path: var/reports/conformance-agent/
           if-no-files-found: warn
 
       - name: Merchant log on failure
         if: failure()
-        run: docker compose logs merchant | tail -50
+        run: docker compose logs merchant-https-app merchant-https | tail -80
 
-      - name: Stop the merchant
+      - name: Stop the stack
         if: always()
         run: docker compose down --remove-orphans

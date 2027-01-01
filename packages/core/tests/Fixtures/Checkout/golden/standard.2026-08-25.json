@@ -1,0 +1,73 @@
+{
+  "id": "chk_1",
+  "status": "incomplete",
+  "currency": "EUR",
+  "line_items": [
+    {
+      "id": "li_1",
+      "item": {
+        "id": "sku-1",
+        "title": "Shoe",
+        "price": 1250,
+        "image_url": "https://shop.example/shoe.png"
+      },
+      "quantity": 2,
+      "totals": [
+        {
+          "type": "subtotal",
+          "amount": 2500
+        }
+      ]
+    }
+  ],
+  "totals": [
+    {
+      "type": "subtotal",
+      "amount": 2500
+    },
+    {
+      "type": "total",
+      "amount": 2500
+    }
+  ],
+  "links": [
+    {
+      "type": "terms_of_service",
+      "url": "https://shop.example/tos"
+    }
+  ],
+  "expires_at": "2026-12-01T10:00:00Z",
+  "continue_url": "https://shop.example/checkout/chk_1",
+  "messages": [
+    {
+      "type": "error",
+      "code": "out_of_stock",
+      "path": "$.line_items[0]",
+      "content": "Only 2 left.",
+      "severity": "recoverable"
+    }
+  ],
+  "buyer": {
+    "first_name": "Ada",
+    "last_name": "Lovelace",
+    "email": "ada@example.com",
+    "consent": {
+      "dev.ucp.consent.analytics": {
+        "granted": true,
+        "source": "platform",
+        "description": "Usage analytics to improve the shop",
+        "links": [
+          {
+            "type": "privacy_policy",
+            "url": "https://shop.example/privacy"
+          }
+        ]
+      },
+      "dev.ucp.consent.marketing": {
+        "granted": false,
+        "source": "business",
+        "description": "Promotional communications across all channels"
+      }
+    }
+  }
+}

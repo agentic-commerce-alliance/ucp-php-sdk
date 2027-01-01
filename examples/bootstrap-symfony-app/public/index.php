@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
-use BootstrapSymfonyApp\Kernel;
 use Symfony\Component\HttpFoundation\Request;
+use Ucp\Example\Bootstrap\Kernel;
 
-require dirname(__DIR__, 3) . '/vendor/autoload.php';
+require \dirname(__DIR__, 3) . '/vendor/autoload.php';
 
-$kernel = new Kernel('dev', false);
+$env = Kernel::env('APP_ENV', 'prod');
+$debug = Kernel::env('APP_DEBUG', '0') === '1';
+
+$kernel = new Kernel($env, $debug);
 $request = Request::createFromGlobals();
 $response = $kernel->handle($request);
 $response->send();

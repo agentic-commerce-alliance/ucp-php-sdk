@@ -28,110 +28,124 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+      mariadb:
+        condition: service_healthy
       postgres:
         condition: service_healthy
+    # The names DoctrineDbalSchemaPortabilityTest reads, the same ones the `storage-platforms`
+    # job in ci.yml sets. With REQUIRE_PLATFORMS a missing or unreachable database fails the
+    # run instead of skipping it, so `composer test:storage-platforms` here proves all three.
     environment:
       <<: *php-environment
-      UCP_SDK_TEST_MYSQL_DSN: mysql://ucp:ucp@mysql:3306/ucp
-      UCP_SDK_TEST_POSTGRES_DSN: postgres://ucp:ucp@postgres:5432/ucp
+      UCP_STORAGE_MYSQL_DSN: mysql://ucp:ucp@mysql:3306/ucp
+      UCP_STORAGE_MARIADB_DSN: mariadb://ucp:ucp@mariadb:3306/ucp
+      UCP_STORAGE_POSTGRES_DSN: postgres://ucp:ucp@postgres:5432/ucp
+      UCP_STORAGE_REQUIRE_PLATFORMS: '1'
 
-  # The merchant example served over HTTP, as the conformance target.
-  merchant:
+  # Real HTTPS conformance stack (zero dev-mode relaxations):
+  # Caddy terminates TLS with its internal CA for merchant.ucp.test, agent.ucp.test, and webhook.ucp.test.
+  webhook-inbox:
+    image: python:3.12-alpine
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+    command: ["python3", "docker/conformance/webhook_inbox.py"]
+    healthcheck:
+      # busybox wget, not `python3 -c "..."`: Podman splits exec-form arguments on spaces, so
+      # the inline script reached Python as a bare `import` and the check never passed.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8089/health"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
+  merchant-https-app:
     <<: *php-base
     environment:
       <<: *php-environment
       APP_ENV: prod
       APP_DEBUG: '0'
-      UCP_MERCHANT_BASE_URI: http://127.0.0.1:8081
-      UCP_MERCHANT_STATE_DIR: /tmp/ucp-conformance-state
-      # Off the bind mount and distinct per service: the compiled container bakes in the state
-      # directory, and these two services differ by exactly that. Sharing one cache under the
-      # mounted repository let each recompile the other's container out from under it.
-      UCP_MERCHANT_CACHE_DIR: /tmp/ucp-conformance-cache
-      # The suite serves its mock agent profile over plain http on loopback and cannot serve
-      # https, while the SDK refuses plain-http profile fetching outside this mode. Set here
-      # rather than inherited from APP_ENV=dev so this one relaxation is the only one in play.
-      UCP_PROFILE_FETCHING_DEV_MODE: '1'
+      UCP_MERCHANT_BASE_URI: https://merchant.ucp.test
+      UCP_MERCHANT_STATE_DIR: /tmp/ucp-https-state
+      UCP_MERCHANT_CACHE_DIR: /tmp/ucp-https-cache
+      UCP_SIGNATURE_POLICY: strict
+      UCP_PLATFORM_POLICY: listed
+      # Caddy shares this network namespace and proxies from loopback.
+      UCP_TRUSTED_PROXIES: 127.0.0.1
+      # The agent profile is fetched from https://localhost, which is Caddy in this container's
+      # network namespace. Any name Docker DNS answers resolves to a 172.x bridge address, which
+      # the SSRF validator refuses as it must; loopback on the allow list is the one target it
+      # accepts without development mode.
+      UCP_ALLOWED_PROFILE_HOSTS: localhost
+      UCP_ALLOWED_EMBEDDED_ORIGINS: https://agent.ucp.test,https://host.ucp.test
+      UCP_PROFILE_FETCHING_DEV_MODE: '0'
+      UCP_RESPONSE_SIGNING: '1'
+      UCP_CA_BUNDLE: /caddy-data/caddy/pki/authorities/local/root.crt
       SIMULATION_SECRET: ${SIMULATION_SECRET:-ucp-conformance-simulation-secret}
-    # The trailing index.php is the router script. Without it PHP's built-in server answers 404
-    # for every UCP path before the application is reached, because it only falls back to a
-    # front controller for requests that map to a directory.
+    volumes:
+      - .:/workspace
+      - caddy-data:/caddy-data:ro
+    networks:
+      default:
+        aliases:
+          - merchant.ucp.test
+          - webhook.ucp.test
     command:
       - sh
       - -c
       - >-
-        rm -rf /tmp/ucp-conformance-state /tmp/ucp-conformance-cache &&
-        mkdir -p /tmp/ucp-conformance-state &&
-        php examples/merchant-symfony-app/bin/console ucp:signing-keys:generate &&
-        php -S 127.0.0.1:8081 -t examples/merchant-symfony-app/public
+        rm -rf /tmp/ucp-https-state /tmp/ucp-https-cache &&
+        mkdir -p /tmp/ucp-https-state &&
+        php examples/merchant-symfony-app/bin/console ucp:storage:bootstrap &&
+        php examples/merchant-symfony-app/bin/console ucp:signing-keys:generate --alg=ES256 &&
+        php examples/merchant-symfony-app/bin/console ucp:signing-keys:generate --alg=ES384 &&
+        php examples/merchant-symfony-app/bin/console ucp:signing-keys:generate --alg=Ed25519 &&
+        php -S 0.0.0.0:8081 -t examples/merchant-symfony-app/public
         examples/merchant-symfony-app/public/index.php
     healthcheck:
-      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8081/.well-known/ucp') === false ? 1 : 0);"]
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8081/.well-known/ucp')===false?1:0);"]
       interval: 2s
       timeout: 5s
       retries: 40
 
-  # Shares the merchant's network namespace on purpose. The suite runs its mock agent-profile
-  # and webhook servers on localhost and hardcodes `http://localhost:<port>` into the UCP-Agent
-  # header it sends, so the merchant has to resolve the same localhost the suite does.
-  # The same merchant with signatures enforced. Its own service rather than a flag on the one
-  # above, because the two runs answer different questions and the default suite cannot pass
-  # against strict: it sends `request-signature: test` and has nowhere to put a real key.
-  merchant-strict:
-    <<: *php-base
-    environment:
-      <<: *php-environment
-      APP_ENV: prod
-      APP_DEBUG: '0'
-      UCP_MERCHANT_BASE_URI: http://127.0.0.1:8091
-      UCP_MERCHANT_STATE_DIR: /tmp/ucp-strict-state
-      UCP_MERCHANT_CACHE_DIR: /tmp/ucp-strict-cache
-      UCP_PROFILE_FETCHING_DEV_MODE: '1'
-      UCP_SIGNATURE_POLICY: strict
-    command:
-      - sh
-      - -c
-      - >-
-        rm -rf /tmp/ucp-strict-state /tmp/ucp-strict-cache &&
-        mkdir -p /tmp/ucp-strict-state &&
-        php examples/merchant-symfony-app/bin/console ucp:signing-keys:generate &&
-        php -S 127.0.0.1:8091 -t examples/merchant-symfony-app/public
-        examples/merchant-symfony-app/public/index.php
+  # Runs in the app's network namespace so the merchant reaches the agent profile on loopback.
+  merchant-https:
+    image: caddy:2-alpine
+    network_mode: "service:merchant-https-app"
+    depends_on:
+      merchant-https-app:
+        condition: service_healthy
+      webhook-inbox:
+        condition: service_healthy
+    volumes:
+      - ./docker/conformance/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./var/ucp-agent:/srv/agent:ro
+      - caddy-data:/data
     healthcheck:
-      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8091/.well-known/ucp') === false ? 1 : 0);"]
+      # By name, not 127.0.0.1 plus a Host header: wget sends no SNI for an IP literal, Caddy then
+      # has no certificate to offer, and the check could never pass.
+      test: ["CMD", "wget", "--no-check-certificate", "-q", "-O", "/dev/null", "https://merchant.ucp.test/.well-known/ucp"]
       interval: 2s
       timeout: 5s
       retries: 30
 
-  strict-signature:
+  # shopware/ucp-conformance-agent at the pin in .conformance-agent-version, grading the HTTPS
+  # merchant on every release it supports. It trusts Caddy's internal CA through the shared
+  # volume, and publishes its profile under var/ucp-agent, which Caddy serves to the merchant
+  # as https://localhost.
+  conformance-agent:
     image: python:3.12
-    network_mode: "service:merchant-strict"
     working_dir: /workspace
+    depends_on:
+      merchant-https:
+        condition: service_healthy
     volumes:
       - .:/workspace
+      - caddy-data:/caddy:ro
     environment:
-      SERVER_URL: http://127.0.0.1:8091
-      UCP_STRICT_SKIP_SERVER: '1'
+      # The agent repository is private; see scripts/run-conformance-agent.sh.
+      UCP_AGENT_TOKEN: ${UCP_AGENT_TOKEN:-}
       PIP_DISABLE_PIP_VERSION_CHECK: '1'
-    depends_on:
-      merchant-strict:
-        condition: service_healthy
-    command: ["bash", "scripts/run-strict-signature-pass.sh"]
-
-  conformance:
-    image: python:3.12
-    network_mode: "service:merchant"
-    working_dir: /workspace
-    volumes:
-      - .:/workspace
-    environment:
-      SERVER_URL: http://127.0.0.1:8081
-      UCP_CONFORMANCE_SKIP_SERVER: '1'
-      PIP_DISABLE_PIP_VERSION_CHECK: '1'
-    depends_on:
-      merchant:
-        condition: service_healthy
-    command: ["bash", "scripts/run-conformance.sh"]
+    command: ["sh", "scripts/run-conformance-agent.sh"]
 
   mysql:
     image: mysql:8.4
@@ -142,6 +156,19 @@ services:
       MYSQL_ROOT_PASSWORD: root
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uucp", "-pucp"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  mariadb:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: ucp
+      MARIADB_USER: ucp
+      MARIADB_PASSWORD: ucp
+      MARIADB_ROOT_PASSWORD: root
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 2s
       timeout: 5s
       retries: 30
@@ -157,3 +184,6 @@ services:
       interval: 2s
       timeout: 5s
       retries: 30
+
+volumes:
+  caddy-data:

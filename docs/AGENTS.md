@@ -5,7 +5,7 @@ This folder stores cross-cutting architecture notes.
 ## What Belongs Here
 
 - stable extension rules
-- adapter architecture
+- provider and capability module architecture
 - protocol-to-platform mapping explanations
 - storage boundary notes
 - security model summaries
@@ -22,12 +22,15 @@ This folder stores cross-cutting architecture notes.
 
 - `extension-contract.md`
 - `concepts-and-flows.md`
-- `full-ucp-parity-plan.md`
+- `transport-model.md`
 - `platform-adapters.md`
 - `mapping-flow.md`
 - `repo-layout.md`
 - `release-process.md`
 - `ucp-version-support-policy.md`
+- `upgrading-to-v1.md`
+- `getting-started.md`
+- `conformance.md`
 - `production-operator-checklist.md`
 - `storage-adapters.md`
 - `security-model.md`

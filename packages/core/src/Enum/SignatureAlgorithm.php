@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Ucp\Sdk\Enum;
 
-use Ucp\Sdk\Exception\SignatureException;
-
 /**
  * A signature algorithm, under both names it goes by.
  *
@@ -52,7 +50,7 @@ enum SignatureAlgorithm: string
         return match ($this) {
             self::Es256 => 32,
             self::Es384 => 48,
-            self::Ed25519 => throw new SignatureException('Ed25519 signatures are not a coordinate pair.'),
+            self::Ed25519 => throw new \InvalidArgumentException('Ed25519 signatures are not a coordinate pair.'),
         };
     }
 
@@ -96,7 +94,7 @@ enum SignatureAlgorithm: string
             }
         }
 
-        throw new SignatureException(sprintf('Unsupported signature algorithm "%s".', $identifier));
+        throw new \InvalidArgumentException(sprintf('Unsupported signature algorithm "%s".', $identifier));
     }
 
     public static function tryFromIdentifier(string $identifier): ?self

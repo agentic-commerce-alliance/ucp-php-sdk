@@ -1,0 +1,95 @@
+{
+  "generator": "sd-jwt (openwallet-foundation-labs/sd-jwt-python) 0.10.4 + jwcrypto 1.6.2",
+  "minted_at": 1700000000,
+  "exp": 1700003600,
+  "nbf": 1699999990,
+  "audience": "https://shop.example",
+  "nonce": "checkout-nonce-123",
+  "cases": {
+    "es256": {
+      "alg": "ES256",
+      "issuer_jwk": {
+        "crv": "P-256",
+        "kid": "issuer-es256",
+        "kty": "EC",
+        "x": "AcWfn-_NYgS5J4Ex8chD_eHBTKqgqs4tdPpQhzdJW6w",
+        "y": "0OJw2OQJiED7eMdLcGNpKZ9G6zHGC3ra0LVX8p4reT8"
+      },
+      "holder_jwk": {
+        "crv": "P-256",
+        "kid": "holder-es256",
+        "kty": "EC",
+        "x": "ifb_y2rZKfYc3_izoRvXAu96qj5tmd8DYwtijxEL5ws",
+        "y": "xbG4Xth_8mPcQ2303hV-fnOF8E8xVK6Esa-bBUZnovA"
+      },
+      "presentation": "eyJhbGciOiAiRVMyNTYiLCAidHlwIjogImRjK3NkLWp3dCJ9.eyJfc2QiOiBbIjI0X2lzbFNIRXBoTFlnbGJQV3BSbklwUjV1MXYwdnJ1NUpQSkdya2RzXzAiLCAiT25xYXgwZGNzRU9HTXhHTVdISXBGX3lZWng4eUZMTjd1RnFta1A5QnJPdyIsICJmOFgyVjlHUWFtWTdKM3kyOG94bHBCUnNrWlItSVFPbzd2VzBKMUZvTTBjIiwgImhqQ2M2bWlmNnZyYURsT3dsVGkwNXZRUFdSTDF6bm50MGFhanZaVHlIa28iLCAibHo2Z0kzZ2ZycjVSZW42a2RjdVk2VGZNazEwRERJWWRUQk45YV9ibzlNcyIsICJvdzZlS1pfaU5oallhNTlFeGtGS3ZUQ29UMmxkdEhvMUhyZ2dHT1NwRlRNIiwgInNZSnhCczNXUV9KeWtITnkyaDVCdnRfUGE3eDBUTTNJaVlCbU1rWWFuSEEiXSwgImlzcyI6ICJodHRwczovL2FnZW50LmV4YW1wbGUiLCAiZXhwIjogMTcwMDAwMzYwMCwgIm5iZiI6IDE2OTk5OTk5OTAsICJzY29wZXMiOiBbImNoZWNrb3V0IiwgeyIuLi4iOiAicjVDcThUVXVnUzE5dlptRTlpaFZDS2VZc0Z1UEstMlpobFp0SldtWlFwcyJ9XSwgIl9zZF9hbGciOiAic2hhLTI1NiIsICJjbmYiOiB7Imp3ayI6IHsia3R5IjogIkVDIiwgImtpZCI6ICJob2xkZXItZXMyNTYiLCAiY3J2IjogIlAtMjU2IiwgIngiOiAiaWZiX3kyclpLZlljM19pem9SdlhBdTk2cWo1dG1kOERZd3RpanhFTDV3cyIsICJ5IjogInhiRzRYdGhfOG1QY1EyMzAzaFYtZm5PRjhFOHhWSzZFc2EtYkJVWm5vdkEifX19.Uc-Uw8LNJ6PAuX4FYE9WzoY8SDHV6TZKsbn1COzXZgNx3T_H4TQ8Tjd8zzRvqbJB4QZ773Kx-2m8XMg_7zewSQ~WyJlV3lyRkZ0dEttODZxT1FxLVdlY2VBIiwgImNoZWNrb3V0X2hhc2giLCAic2hhLTI1NjphYmMxMjMiXQ~WyJfWlkySWJJRUpGNDhpR25aXzRocl9BIiwgIm1heF9hbW91bnQiLCB7Il9zZCI6IFsiQ0hYbko2a2paWE5fUzF4RDJ4QWoyZTQ1b2YtbHE1VGJWcjFjT29ZS2Q1ZyIsICJtT192UDdzQXh3QnNQRWgwQUpVaW5UYXVIcmhCZDhUVXhWazJSaUV3MWhZIiwgIm85SGRpWktCb3lHUnR3NS1OZGlpWHdLZllBUE9XbDd4WnotM2hxbWZ3eXciLCAieDFRdXVsTDZtSVpIZEMyQy01Y3V6WlBzMGpkM3hvX1dsOGMyckx0SXNfQSJdLCAiY3VycmVuY3kiOiAiRVVSIn1d~WyJmaFJ4dDBiTHhzZEMybVczUV9sa093IiwgInZhbHVlIiwgNDk5OV0~WyJzVHBVQlpkRXdINTA4WU5EX253bjlRIiwgInBheW1lbnQiXQ~eyJhbGciOiAiRVMyNTYiLCAidHlwIjogImtiK2p3dCJ9.eyJub25jZSI6ICJjaGVja291dC1ub25jZS0xMjMiLCAiYXVkIjogImh0dHBzOi8vc2hvcC5leGFtcGxlIiwgImlhdCI6IDE3MDAwMDAwMDAsICJzZF9oYXNoIjogIkhwTGc0TGdiVzRaSTNmZGRXNkVMYnl6SVlWZ09PNzQ5TVJGYkRzU0V6OEEifQ._jJw-ibTUOTrYX7wOW_nByyokS1WgM-CQ5g-7pplLFQfwnNAVtBsMDvA5x2yIx61-M-By6REhRREvp8G30lgBg",
+      "disclosed": {
+        "checkout_hash": "sha-256:abc123",
+        "max_amount": {
+          "currency": "EUR",
+          "value": 4999
+        },
+        "scopes": [
+          "checkout",
+          "payment"
+        ]
+      }
+    },
+    "es384": {
+      "alg": "ES384",
+      "issuer_jwk": {
+        "crv": "P-384",
+        "kid": "issuer-es384",
+        "kty": "EC",
+        "x": "D2YMC-lwtvGRHSeUM7KgPFqfpQgZeYZJhyicDw3w57EzY4AA9qhHLuJ6FcwYIumO",
+        "y": "zeTKum1mUGWuwR_yz0zUJYqdRKj9ix_zkWF-xludHaggC5lEPtjnlSg5H9Fy95te"
+      },
+      "holder_jwk": {
+        "crv": "P-384",
+        "kid": "holder-es384",
+        "kty": "EC",
+        "x": "VS6GQi7L3vG5-XW5DYD1geiNFJrYH3z_WadP73v3Gu_KnYrFS5MuFV4bi8AuZCtD",
+        "y": "ISy0xE-toVNK5XA5Hhwij3ucjRcpC5d7sRlI_rBZu482gkcyXgzy-08p3wHpEW6J"
+      },
+      "presentation": "eyJhbGciOiAiRVMzODQiLCAidHlwIjogImRjK3NkLWp3dCJ9.eyJfc2QiOiBbIjM1SWdOUmpTVmhYR2NsSW1rM3F0T1V0alF3VzI5OGhyVG1FM3ZIbzBzWjgiLCAiQVhWVjRJWGxjLV8ydnkwdDVLd1lPS1hGN0dGR1VpMXNfcXdsY25UanJ0cyIsICJMdTFMVmktc0xXczhMWTl0dkdGdXJOM283dnZ2cnp6VGFmbDljY0lDY0RjIiwgImlNdWJReDZmWW83NWJuTDNvNmVCS0gzeUl5RHoyVTlVcm81bW1ZWUVNN3MiXSwgImlzcyI6ICJodHRwczovL2FnZW50LmV4YW1wbGUiLCAiZXhwIjogMTcwMDAwMzYwMCwgIm5iZiI6IDE2OTk5OTk5OTAsICJzY29wZXMiOiBbImNoZWNrb3V0IiwgeyIuLi4iOiAiQTBkNGZEVmNJUUVsRUlyTm5aUXdsY1J6QzZaMmhnWF9UTnZOQUZxeTBTZyJ9XSwgIl9zZF9hbGciOiAic2hhLTI1NiIsICJjbmYiOiB7Imp3ayI6IHsia3R5IjogIkVDIiwgImtpZCI6ICJob2xkZXItZXMzODQiLCAiY3J2IjogIlAtMzg0IiwgIngiOiAiVlM2R1FpN0wzdkc1LVhXNURZRDFnZWlORkpyWUgzel9XYWRQNzN2M0d1X0tuWXJGUzVNdUZWNGJpOEF1WkN0RCIsICJ5IjogIklTeTB4RS10b1ZOSzVYQTVIaHdpajN1Y2pSY3BDNWQ3c1JsSV9yQlp1NDgyZ2tjeVhnenktMDhwM3dIcEVXNkoifX19.-O0GkK7Y_FVRosF_AjEjDAN9SAT52p0wsPk3rRd_Om1b6176e_PqxlyxKsSWW978vh7WgOfcM8ZtnuaDcHD7bKQdnp1QP1ea3Y91xwcpUNya4uWmeMxyaXmVb2AmRL3K~WyJDUVl0Q3pqTUxRdWd1RnhaV0tZWmtBIiwgImNoZWNrb3V0X2hhc2giLCAic2hhLTI1NjphYmMxMjMiXQ~WyJEaUVuTlliaXN1WHNKSGloeHU1Y1BBIiwgIm1heF9hbW91bnQiLCB7Il9zZCI6IFsiTHVjeHEwc1pnbWpSeHdmTVJ4T2dWMkFYdTJETGRicjNBVzJ0a3ZQUTNHcyIsICJOM0NDenltbXRMQkphcHVRR1N0bWtELUJHOW1Sb013Ym5zTGN3TTNmYnFNIiwgIlhYaTRFVnVVZGo4MlhqUjJST09QQ3g2cHZVd0lKU01teGI3Mjhld2U2cFkiXSwgImN1cnJlbmN5IjogIkVVUiJ9XQ~WyJtTFk1aW1rWWx6WnlGbHYxUGswU2VnIiwgInZhbHVlIiwgNDk5OV0~WyJFYVJYZjFqOHlOWXU5SlVYdDNwZmNBIiwgInBheW1lbnQiXQ~eyJhbGciOiAiRVMzODQiLCAidHlwIjogImtiK2p3dCJ9.eyJub25jZSI6ICJjaGVja291dC1ub25jZS0xMjMiLCAiYXVkIjogImh0dHBzOi8vc2hvcC5leGFtcGxlIiwgImlhdCI6IDE3MDAwMDAwMDAsICJzZF9oYXNoIjogInRvdEJ6c3BjUzVaeGx0eWREWHNiaGd0WWVMMGktc3JwdGg3Um5LeWtNd0EifQ.CqrrjK0JXL-erNrWy-agNp0c1Y6BuP-rjNaW0d4NFBzubHzZMiD0sKdT4MCnRs6DpFNnqnkBDsFbahuW-G0yzD7AslsosdHvtuzBO7hjVRKx89Fp2nUqXNV2KG20SCpE",
+      "disclosed": {
+        "checkout_hash": "sha-256:abc123",
+        "max_amount": {
+          "currency": "EUR",
+          "value": 4999
+        },
+        "scopes": [
+          "checkout",
+          "payment"
+        ]
+      }
+    },
+    "ed25519": {
+      "alg": "EdDSA",
+      "issuer_jwk": {
+        "crv": "Ed25519",
+        "kid": "issuer-ed25519",
+        "kty": "OKP",
+        "x": "Qsai7NDohU8uM_y5f2Of8dbwqiexMktX14vHsQeYRCw"
+      },
+      "holder_jwk": {
+        "crv": "Ed25519",
+        "kid": "holder-ed25519",
+        "kty": "OKP",
+        "x": "BKROBkduhH2-2coC9Pj5F4nkWyxWgdVxSDO9tPa-x_A"
+      },
+      "presentation": "eyJhbGciOiAiRWREU0EiLCAidHlwIjogImRjK3NkLWp3dCJ9.eyJfc2QiOiBbIjFwS1NrdUZIRWJFLUt2TGpPUVFjelF5am1hTkp6Wkp4WUJzWHRaWmVWR2ciLCAiNHlWZE1EZTFsQnUxcnQxWDR1NHFUSzF4dDgtb3Y5b3NSUjJuMXlQMHJ1WSIsICJWUVB5Z0t4amV6d245dGVibS1hX3FRWXBvOElIWERUbU52dEpyMWlMMHo4IiwgInMzSlNxN2VaU0V5OXB5cjd5TlJBSnF3ZjAyZGF3Z0c5dFVEZDVIQnc5djAiLCAidjZmVzdoYmxoOEJUOGhFelptc3dRdC02OUJ5WDVJWm5wbmNYSHBjX0tWRSIsICJ6M0syak83aVFwUzQzeXJlSnVsOE9DZkNmVjVkRVJCbkt0VHJfdUl4OFI0Il0sICJpc3MiOiAiaHR0cHM6Ly9hZ2VudC5leGFtcGxlIiwgImV4cCI6IDE3MDAwMDM2MDAsICJuYmYiOiAxNjk5OTk5OTkwLCAic2NvcGVzIjogWyJjaGVja291dCIsIHsiLi4uIjogIndKb1ZYVDJfWTJNQWRKUi1tLXBoc2xSVTJ2aXdxSTM0NTVkbHVFSGF1VFkifV0sICJfc2RfYWxnIjogInNoYS0yNTYiLCAiY25mIjogeyJqd2siOiB7Imt0eSI6ICJPS1AiLCAia2lkIjogImhvbGRlci1lZDI1NTE5IiwgImNydiI6ICJFZDI1NTE5IiwgIngiOiAiQktST0JrZHVoSDItMmNvQzlQajVGNG5rV3l4V2dkVnhTRE85dFBhLXhfQSJ9fX0.4jzVXK51Nu071mV76G-qf1Wcm5fR6Yw_kzqAZZ5tZwk79f9dSDOq6XZdCWJfFuSo_Mfe1zjHXSn6z0qEAFbaCw~WyI1MENHTlMyTnhGcDdDeHV5VmtkWEV3IiwgIm1heF9hbW91bnQiLCB7Il9zZCI6IFsiMmEzXzJfQm5WbzU3cUMxckJ5VTN6WFYwV2FVVjJ1VzI1UjQtOHV2aTB4dyIsICJJRV94eHBYM1N1U3o5S3ljZDJYQTBvdVpUUzhtUm1DWHNTRkYtVjg3NjRjIiwgInNrV0xjVnFjVDlGMzNWb0JzZ2Vxa29wSmxyOXJBYWp6aUZKWG1Lc1gwc3MiXSwgImN1cnJlbmN5IjogIkVVUiJ9XQ~WyJlUXRvYXN0LV9JTVJIM0RjN2Z3Z2NnIiwgInZhbHVlIiwgNDk5OV0~WyJOZEFnT2IwQnVtSzdQVG4xTU00T2pnIiwgImNoZWNrb3V0X2hhc2giLCAic2hhLTI1NjphYmMxMjMiXQ~WyI3UlFTLUVSN0dxMmt4Q0M2NWM5blFBIiwgInBheW1lbnQiXQ~eyJhbGciOiAiRWREU0EiLCAidHlwIjogImtiK2p3dCJ9.eyJub25jZSI6ICJjaGVja291dC1ub25jZS0xMjMiLCAiYXVkIjogImh0dHBzOi8vc2hvcC5leGFtcGxlIiwgImlhdCI6IDE3MDAwMDAwMDAsICJzZF9oYXNoIjogImR2b09FbmYtRkVSTzFVWmE1bHBWOXd5LXJQM3hNVXU2dDRHcmZiRFN3MjgifQ.PiT5g9Tgu7A8INoYZZ9cijJmltN3U1c81pNGi33UB8VGdzfdWY-bUb1w3zvvyEOch7LLINvVMUSAhdriIWWtDw",
+      "disclosed": {
+        "checkout_hash": "sha-256:abc123",
+        "max_amount": {
+          "currency": "EUR",
+          "value": 4999
+        },
+        "scopes": [
+          "checkout",
+          "payment"
+        ]
+      }
+    }
+  }
+}
