@@ -15,7 +15,7 @@
     "2026-08-25": {
       "branch": "release/2026-08-25",
       "commit": "cfba1e743f3ef364657b9d4e414f973cadc76f9d",
-      "compiled_sha256": "d167c9ccbd0718588b112c4738a2ad74bed1b02525349c48170d0bb073d739e8",
+      "compiled_sha256": "c86c8b1367f6d512e5cede09d94800086ac46bb370dcad698c3da07b466dd99f",
       "excluded_extensions": {
         "dev.ucp.shopping.checkout": [
           "dev.ucp.common.payment.split_payments"

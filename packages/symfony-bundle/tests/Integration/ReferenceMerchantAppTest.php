@@ -362,6 +362,12 @@ final class ReferenceMerchantAppTest extends TestCase
             self::assertIsArray($locations['locations']);
             self::assertCount(1, $locations['locations']);
 
+            $answer = $this->jsonRequest($kernel, 'POST', 'https://merchant.ucp.test/ucp/v1/ask', 200, ['query' => 'Do you ship to Austria?']);
+            self::assertSame(['plain' => 'We ship within Germany and Austria.'], $answer['answer']);
+
+            $answer08 = $this->jsonRequest($kernel, 'POST', 'https://merchant.ucp.test/ucp/2026-04-08/v1/ask', 404, ['query' => 'Do you ship to Austria?'], 'https://127.0.0.1/.well-known/ucp/2026-04-08');
+            self::assertSame('endpoint_not_found', $answer08['code'] ?? null);
+
             // Location exists only in 2026-08-25: every 2026-04-08 surface leaves it out, and a
             // request for it is a route nobody registered, not a negotiation failure.
             $locations08 = $this->jsonRequest(

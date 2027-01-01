@@ -93,6 +93,12 @@ class Ucp\Sdk\Config\TransportConfig
   - withVersionEndpoints(array $versionEndpoints): self
 class Ucp\Sdk\Config\WebhookConfig
   - __construct(int $timeoutSeconds = 10, int $maxResponseBodyBytes = 262144, int $maxRetries = 3)
+class Ucp\Sdk\Domain\Capability\AskConversation
+  - __construct(string $id, ?string $expiresAt = null)
+class Ucp\Sdk\Domain\Capability\AskRequest
+  - __construct(string $query, ?Ucp\Sdk\Domain\Capability\AskConversation $conversation = null, array $ids = [], ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null)
+class Ucp\Sdk\Domain\Capability\AskResult
+  - __construct(Ucp\Sdk\Domain\Common\Description $answer, ?Ucp\Sdk\Domain\Capability\AskConversation $conversation = null, array $links = [], array $messages = [])
 class Ucp\Sdk\Domain\Capability\BuyerIdentity
   - __construct(string $subject, string $clientId, array $scopes)
   - hasScope(string $scope): bool
@@ -337,7 +343,7 @@ class Ucp\Sdk\Domain\Common\JsonObject
 class Ucp\Sdk\Domain\Common\LineItem
   - __construct(?string $id, Ucp\Sdk\Domain\Common\Item $item, int $quantity, array $totals = [], ?string $parentId = null)
 class Ucp\Sdk\Domain\Common\Link
-  - __construct(string $type, string $url, ?string $title = null)
+  - __construct(string $type, string $url, ?string $title = null, ?string $id = null)
 class Ucp\Sdk\Domain\Common\Measure
   - __construct(Ucp\Sdk\Domain\Common\Unit $unit, int $value)
 class Ucp\Sdk\Domain\Common\Media
@@ -559,6 +565,8 @@ class Ucp\Sdk\Event\SignatureVerificationFailedEvent
   - __construct(string $errorCode, string $reason, ?string $keyId, string $requestId)
 class Ucp\Sdk\Event\VersionNegotiationObservedEvent
   - __construct(string $requestedVersion, string $servedVersion, Ucp\Sdk\Enum\VersionNegotiationOutcome $outcome, string $requestId)
+interface Ucp\Sdk\Provider\AskProviderInterface
+  - ask(Ucp\Sdk\Domain\Capability\AskRequest $request, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Capability\AskResult
 interface Ucp\Sdk\Provider\CartProviderInterface
   - cancel(Ucp\Sdk\Domain\Cart\CartReference $reference, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Cart\Cart
   - create(Ucp\Sdk\Domain\Cart\CartCreateCommand $command, Ucp\Sdk\Kernel\RequestContext $context): Ucp\Sdk\Domain\Cart\Cart

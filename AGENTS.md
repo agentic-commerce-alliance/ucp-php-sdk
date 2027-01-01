@@ -204,7 +204,7 @@ final class PlatformCatalogProvider implements CatalogProviderInterface
 
 Service wiring. Defining the provider is enough: `RegisterCapabilityModulesPass` registers
 `CatalogModule` for any `CatalogProviderInterface` service, and the same holds for the cart,
-discount, checkout, order, location, loyalty, permalink, identity-linking and AP2 keys
+discount, checkout, order, location, ask, loyalty, permalink, identity-linking and AP2 keys
 providers. `TokenizationModule` is the exception and must be defined by hand.
 
 ```php

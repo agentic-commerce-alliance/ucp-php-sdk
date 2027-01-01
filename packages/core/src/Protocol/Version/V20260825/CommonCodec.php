@@ -25,4 +25,9 @@ final class CommonCodec extends AbstractCommonCodec
     {
         return true;
     }
+
+    protected function carriesLinkId(): bool
+    {
+        return true;
+    }
 }

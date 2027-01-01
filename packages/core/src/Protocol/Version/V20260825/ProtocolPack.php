@@ -26,6 +26,7 @@ final class ProtocolPack extends AbstractProtocolPack
         'complete_checkout' => 'shopping/checkout.json',
         'search_locations' => 'common/location_search.json#/$defs/search_request',
         'lookup_locations' => 'common/location_lookup.json#/$defs/lookup_request',
+        'ask_business' => 'common/ask.json#/$defs/ask_request',
     ];
 
     private const RESPONSE_SCHEMAS = [
@@ -44,6 +45,7 @@ final class ProtocolPack extends AbstractProtocolPack
         'get_order' => 'shopping/order.json',
         'search_locations' => 'common/location_search.json#/$defs/search_response',
         'lookup_locations' => 'common/location_lookup.json#/$defs/lookup_response',
+        'ask_business' => 'common/ask.json#/$defs/ask_response',
     ];
 
     public function __construct(?string $schemaRoot = null)
@@ -54,12 +56,13 @@ final class ProtocolPack extends AbstractProtocolPack
         $checkout = new CheckoutCodec();
         $order = new OrderCodec();
         $location = new LocationCodec($common);
+        $ask = new AskCodec($common);
 
         parent::__construct(
             SpecMetadata::create(),
             new ProfileCodec(),
-            new CompositeWireDecoder([$catalog, $cart, $checkout, $location]),
-            new CompositeWireEncoder([$catalog, $cart, $checkout, $order, $location]),
+            new CompositeWireDecoder([$catalog, $cart, $checkout, $location, $ask]),
+            new CompositeWireEncoder([$catalog, $cart, $checkout, $order, $location, $ask]),
             $schemaRoot ?? \dirname(__DIR__, 4) . '/resources/schema/pinned/2026-08-25',
         );
     }
