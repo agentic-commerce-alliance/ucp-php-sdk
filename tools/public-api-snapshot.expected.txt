@@ -713,7 +713,7 @@ class Ucp\Sdk\Service\NullDiagnosticLogger
 class Ucp\Sdk\Service\NullEventDispatcher
   - dispatch(object $event): object
 interface Ucp\Sdk\Service\OrderWebhookPublisherInterface
-  - publish(Ucp\Sdk\Domain\Order\Order $order, string $targetUrl, Ucp\Sdk\Config\RuntimeConfig $config, ?string $eventId = null, ?Ucp\Sdk\Enum\UcpProtocolVersion $targetVersion = null): Ucp\Sdk\Domain\Webhook\WebhookDispatchResult
+  - publish(Ucp\Sdk\Domain\Order\Order $order, string $targetUrl, Ucp\Sdk\Config\RuntimeConfig $config, ?string $eventId = null, ?Ucp\Sdk\Enum\UcpProtocolVersion $targetVersion = null, ?DateTimeImmutable $occurredAt = null): Ucp\Sdk\Domain\Webhook\WebhookDispatchResult
 interface Ucp\Sdk\Service\ProfileBuilderInterface
   - build(Ucp\Sdk\Config\RuntimeConfig $config, Ucp\Sdk\Protocol\ProtocolPackInterface $pack, Ucp\Sdk\Domain\Security\AgentKeyDirectory $keys = \Ucp\Sdk\Domain\Security\AgentKeyDirectory::__set_state(array(
    'uri' => '',
