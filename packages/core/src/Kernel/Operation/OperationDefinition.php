@@ -68,10 +68,6 @@ final class OperationDefinition
             throw new \InvalidArgumentException(sprintf('Operation "%s" path must start with "/".', $name));
         }
 
-        if ($mcpRequiresIdempotencyKey && $idempotencyKeyOptional) {
-            throw new \InvalidArgumentException(sprintf('Operation "%s" cannot both require an idempotency key and leave it optional.', $name));
-        }
-
         if ($mcpRequiresIdempotencyKey && ! $idempotent) {
             throw new \InvalidArgumentException(sprintf('Operation "%s" can only require an idempotency key when it is idempotent.', $name));
         }

@@ -38,7 +38,7 @@
         "Ucp\\Sdk\\Error\\ProtocolErrorDescriptor::__construct": 7,
         "Ucp\\Sdk\\Error\\UcpProtocolException::__construct": 6,
         "Ucp\\Sdk\\Internal\\Webhook\\DefaultOrderWebhookPublisher::publish": 6,
-        "Ucp\\Sdk\\Kernel\\Operation\\OperationDefinition::__construct": 16,
+        "Ucp\\Sdk\\Kernel\\Operation\\OperationDefinition::__construct": 17,
         "Ucp\\Sdk\\Kernel\\UcpKernel::__construct": 7,
         "Ucp\\Sdk\\Module\\Ap2MandateModule::__construct": 6,
         "Ucp\\Sdk\\Security\\Rfc9421RequestSigner::sign": 7,

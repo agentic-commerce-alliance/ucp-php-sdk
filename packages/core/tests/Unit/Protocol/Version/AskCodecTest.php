@@ -150,7 +150,7 @@ final class AskCodecTest extends TestCase
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<array-key, mixed>
      */
     private function encode(AskResult $result): array
     {
