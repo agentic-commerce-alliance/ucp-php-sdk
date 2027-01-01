@@ -77,15 +77,48 @@ final class CheckoutSplitPaymentsExtensionTest extends TestCase
     }
 
     #[Test]
-    public function itRequiresAnAmountOnEveryInstrumentOfASplitPayment(): void
+    public function itAcceptsInstrumentsWithoutAnAmount(): void
     {
-        $exception = $this->refusal(new CheckoutSplitPaymentsExtension(), $this->complete($this->card(2500), $this->gift(null)), $this->negotiated);
+        $this->expectNotToPerformAssertions();
 
-        self::assertSame('/payment/instruments/1/amount', $exception->details[0]['path'] ?? null);
+        (new CheckoutSplitPaymentsExtension())->guard($this->complete($this->gift(null), $this->card(null)), StoredCheckout::fromWire($this->session), $this->negotiated);
     }
 
     #[Test]
-    public function itRefusesAmountsThatDoNotAddUpToTheCheckoutTotal(): void
+    public function itLeavesTheRemainderToAnOpenAmountInstrument(): void
+    {
+        $this->expectNotToPerformAssertions();
+
+        (new CheckoutSplitPaymentsExtension())->guard($this->complete($this->gift(500), $this->card(null)), StoredCheckout::fromWire($this->session), $this->negotiated);
+    }
+
+    #[Test]
+    public function itAcceptsAnOpenAmountInstrumentWithNothingLeftToPay(): void
+    {
+        $this->expectNotToPerformAssertions();
+
+        (new CheckoutSplitPaymentsExtension())->guard($this->complete($this->card(2500), $this->gift(null)), StoredCheckout::fromWire($this->session), $this->negotiated);
+    }
+
+    #[Test]
+    public function itRefusesStatedAmountsAboveTheTotalNextToAnOpenAmountInstrument(): void
+    {
+        $exception = $this->refusal(new CheckoutSplitPaymentsExtension(), $this->complete($this->card(2501), $this->gift(null)), $this->negotiated);
+
+        self::assertSame('/payment/instruments', $exception->details[0]['path'] ?? null);
+        self::assertStringContainsString('2501', $exception->getMessage());
+    }
+
+    #[Test]
+    public function itRefusesStatedAmountsAboveTheTotal(): void
+    {
+        $exception = $this->refusal(new CheckoutSplitPaymentsExtension(), $this->complete($this->card(2000), $this->gift(501)), $this->negotiated);
+
+        self::assertStringContainsString('2501', $exception->getMessage());
+    }
+
+    #[Test]
+    public function itRefusesStatedAmountsThatDoNotReachTheTotal(): void
     {
         $exception = $this->refusal(new CheckoutSplitPaymentsExtension(), $this->complete($this->card(2000), $this->gift(400)), $this->negotiated);
 

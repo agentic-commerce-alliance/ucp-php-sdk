@@ -18,9 +18,13 @@ use Ucp\Sdk\Kernel\RequestContext;
  * Enforces the shape of a payment that uses more than one instrument.
  *
  * One instrument is always fine. Several need `dev.ucp.common.payment.split_payments` to have been
- * negotiated; then each carries its `amount`, the amounts add up to the checkout total (when the
- * stored session is known) and, if the business publishes `allowed_combinations`, the instrument
- * types fit one of them.
+ * negotiated and, if the business publishes `allowed_combinations`, the instrument types have to fit
+ * one of them. When the stored session is known, the stated amounts must not exceed the checkout
+ * total, and must reach it when every instrument states one.
+ *
+ * An instrument without an `amount` is an open-amount instrument: the provider works out its
+ * contribution in array order, up to what remains of the total, and reports it as the response
+ * `amount`. Zero is a valid contribution.
  */
 final class CheckoutSplitPaymentsExtension implements CheckoutExtensionInterface
 {
@@ -39,13 +43,7 @@ final class CheckoutSplitPaymentsExtension implements CheckoutExtensionInterface
             throw $this->invalid('Several payment instruments need the split_payments capability to be negotiated.');
         }
 
-        foreach ($payment->instruments as $index => $instrument) {
-            if ($instrument->amount === null) {
-                throw $this->invalid(sprintf('Instrument "%s" needs an amount when the payment is split.', $instrument->id), '/payment/instruments/' . $index . '/amount');
-            }
-        }
-
-        $this->assertSum($payment, $stored);
+        $this->assertStatedAmounts($payment, $stored);
 
         if ($this->config !== null && ! $this->config->allows($payment->instruments)) {
             throw $this->invalid('The instrument types are not an allowed combination.', '/payment/instruments');
@@ -62,15 +60,21 @@ final class CheckoutSplitPaymentsExtension implements CheckoutExtensionInterface
     /**
      * Reads the stored session only here, so a single-instrument payment never loads it.
      */
-    private function assertSum(Payment $payment, ?StoredCheckout $stored): void
+    private function assertStatedAmounts(Payment $payment, ?StoredCheckout $stored): void
     {
         $total = $stored === null ? null : $this->total($stored->wire());
         if ($total === null) {
             return;
         }
 
-        $sum = array_sum(array_map(static fn ($instrument): int => $instrument->amount ?? 0, $payment->instruments));
-        if ($sum !== $total) {
+        $sum = 0;
+        $hasOpenAmount = false;
+        foreach ($payment->instruments as $instrument) {
+            $sum += $instrument->amount ?? 0;
+            $hasOpenAmount = $hasOpenAmount || $instrument->amount === null;
+        }
+
+        if ($sum > $total || ($sum < $total && ! $hasOpenAmount)) {
             throw $this->invalid(sprintf('The instrument amounts add up to %d, the checkout total is %d.', $sum, $total), '/payment/instruments');
         }
     }
