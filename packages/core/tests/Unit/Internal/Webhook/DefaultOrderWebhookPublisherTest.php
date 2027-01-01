@@ -188,6 +188,16 @@ final class DefaultOrderWebhookPublisherTest extends TestCase
     }
 
     #[Test]
+    public function aCallerSuppliedEventTimeBecomesTheWebhookTimestamp(): void
+    {
+        $occurredAt = new \DateTimeImmutable('2026-02-28T08:30:00Z');
+
+        $this->publisher()->publish(OrderFixtures::order(), self::URL, $this->config(), occurredAt: $occurredAt);
+
+        self::assertSame((string) $occurredAt->getTimestamp(), $this->posts[0]['headers']['Webhook-Timestamp']);
+    }
+
+    #[Test]
     public function publishingWithoutAnActiveSigningKeyFailsAndSendsNothing(): void
     {
         $this->activeKeys = [];

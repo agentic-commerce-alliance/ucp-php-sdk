@@ -156,7 +156,9 @@ $publisher->publish($order, $webhookUrl, $runtimeConfig);
 ```
 
 The full signature is `publish(Order $order, string $targetUrl, RuntimeConfig $config,
-?string $eventId = null, ?UcpProtocolVersion $targetVersion = null): WebhookDispatchResult`.
+?string $eventId = null, ?UcpProtocolVersion $targetVersion = null,
+?\DateTimeImmutable $occurredAt = null): WebhookDispatchResult`. To send an event again later, pass
+its original `$eventId` and `$occurredAt`.
 Pass the sales channel's `RuntimeConfig` so tenant scoping and signing keys match the
 channel.
 

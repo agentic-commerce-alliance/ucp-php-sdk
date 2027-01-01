@@ -4,6 +4,7 @@
 
 ### Changed (breaking)
 
+- `OrderWebhookPublisherInterface::publish()` takes an optional last parameter `?\DateTimeImmutable $occurredAt`, sent as `Webhook-Timestamp`. Pass it together with the original `$eventId` to send an event again later: the platform then sees the same event with its original time. Callers need no change; classes that implement the interface must add the parameter.
 - `Ucp\Sdk\Kernel\Pipeline\SignatureVerificationStage::__construct()` no longer takes `$keyDirectoryFetcher`: the stage resolves keys through the `UCP-Agent` profile only (see the `Signature-Agent` entry under Fixed). Drop the fourth argument; a named `keyDirectoryFetcher:` argument is now an error. The bundle constructs the stage itself, so only a host that builds the pipeline by hand is affected.
 - `Ucp\Sdk\Domain\Order\OrderExpectation::$destination` is a `Ucp\Sdk\Domain\Common\Address` instead of a `JsonObject`, written as `postal_address.json` in both protocol versions. Build it with `new Address(streetAddress: ..., addressCountry: ...)` instead of the wire keys.
 - `Ucp\Sdk\Protocol\Version\V20260825\LocationCodec::OPERATION_SEARCH` and `OPERATION_LOOKUP` are removed. Use `Ucp\Sdk\Module\LocationModule::SEARCH` and `LOOKUP`.
