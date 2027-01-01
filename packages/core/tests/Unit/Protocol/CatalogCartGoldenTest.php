@@ -96,7 +96,7 @@ final class CatalogCartGoldenTest extends TestCase
     {
         $cart = new Cart(
             'cart_1',
-            [new LineItem('li_1', new Item('sku_1', 'Mug', 1250), 2, [new Total('subtotal', 2500), new Total('total', 2250)])],
+            [new LineItem('li_1', new Item('sku_1', 'Mug', 1250, listPrice: 1500), 2, [new Total('subtotal', 2500), new Total('total', 2250)])],
             'EUR',
             [new Total('subtotal', 2500), new Total('discount', -250, 'Spring', [new \Ucp\Sdk\Domain\Common\TotalLine('Spring', -250)]), new Total('total', 2250)],
             attribution: new Attribution(['utm_source' => 'newsletter', 'utm_campaign' => 'spring']),
@@ -111,6 +111,7 @@ final class CatalogCartGoldenTest extends TestCase
         $body = WireJson::object($json);
 
         self::assertSame([], PinnedSchema::violations($version->value, 'shopping/cart.json', $json));
+        self::assertSame(1500, WireJson::at($body, 'line_items', 0, 'item', 'list_price'));
         self::assertSame(['SPRING10'], WireJson::at($body, 'discounts', 'codes'));
         self::assertSame(250, WireJson::at($body, 'discounts', 'applied', 0, 'amount'));
         self::assertSame('newsletter', WireJson::at($body, 'attribution', 'utm_source'));
@@ -137,6 +138,8 @@ final class CatalogCartGoldenTest extends TestCase
         self::assertCount(2, $variants);
         self::assertSame(1500, WireJson::at($product, 'price_range', 'min', 'amount'));
         self::assertSame(1900, WireJson::at($product, 'price_range', 'max', 'amount'));
+        self::assertSame(['used', 'refurbished'], WireJson::at($product, 'variants', 0, 'condition'));
+        self::assertFalse(WireJson::has($product, 'variants', 1, 'condition'));
     }
 
     #[Test]
@@ -323,6 +326,7 @@ final class CatalogCartGoldenTest extends TestCase
             metadata: ['origin' => 'PT'],
             seller: new Seller('Mug Co', [new Link('about', 'https://shop.example/about')]),
             inputs: [new \Ucp\Sdk\Domain\Catalog\InputCorrelation('var_s', 'exact')],
+            condition: ['used', 'refurbished'],
         );
         $large = new ProductVariant('var_l', 'Mug L', new Description(null, '<p>Large mug</p>'), new Money(1900, 'EUR'), options: [new SelectedOption('Size', 'L', 'l')], availability: new Availability(false, 'out_of_stock'), inputs: [new \Ucp\Sdk\Domain\Catalog\InputCorrelation('var_l', 'featured')]);
 

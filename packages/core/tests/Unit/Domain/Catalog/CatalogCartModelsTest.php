@@ -90,6 +90,9 @@ final class CatalogCartModelsTest extends TestCase
         yield 'product without variants' => [static fn (): object => new Product('p', 'T', Description::plain('d'), [])];
         yield 'variant without an id' => [static fn (): object => self::variant('', 100)];
         yield 'variant with a list price in another currency' => [static fn (): object => new ProductVariant('v', 'T', Description::plain('d'), new Money(1, 'EUR'), listPrice: new Money(2, 'USD'))];
+        yield 'variant with a repeated condition' => [static fn (): object => new ProductVariant('v', 'T', Description::plain('d'), new Money(1, 'EUR'), condition: ['used', 'used'])];
+        yield 'variant with an empty condition' => [static fn (): object => new ProductVariant('v', 'T', Description::plain('d'), new Money(1, 'EUR'), condition: [''])];
+        yield 'item with a negative list price' => [static fn (): object => new Item('v', listPrice: -1)];
         yield 'rating with a negative value' => [static fn (): object => new Rating(-1, 5)];
         yield 'rating with a negative scale minimum' => [static fn (): object => new Rating(1, 5, -1)];
         yield 'rating with a zero scale maximum' => [static fn (): object => new Rating(0, 0)];

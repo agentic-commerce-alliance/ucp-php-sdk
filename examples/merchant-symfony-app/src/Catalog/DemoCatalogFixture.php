@@ -96,46 +96,7 @@ final class DemoCatalogFixture
      */
     public function withInputs(Product $product, array $inputs): Product
     {
-        $variants = array_map(
-            static fn (ProductVariant $v): ProductVariant => new ProductVariant(
-                $v->id,
-                $v->title,
-                $v->description,
-                $v->price,
-                $v->sku,
-                $v->barcodes,
-                $v->handle,
-                $v->url,
-                $v->categories,
-                $v->listPrice,
-                $v->quantityUnit,
-                $v->unitPrice,
-                $v->availability,
-                $v->options,
-                $v->media,
-                $v->rating,
-                $v->tags,
-                $v->metadata,
-                $v->seller,
-                $inputs,
-            ),
-            $product->variants,
-        );
-
-        return new Product(
-            $product->id,
-            $product->title,
-            $product->description,
-            $variants,
-            $product->handle,
-            $product->url,
-            $product->categories,
-            $product->media,
-            $product->options,
-            $product->rating,
-            $product->tags,
-            $product->metadata,
-        );
+        return $product->withVariants(array_map(static fn (ProductVariant $variant): ProductVariant => $variant->withInputs($inputs), $product->variants));
     }
 
     private function trailJacket(string $base): Product
@@ -199,6 +160,7 @@ final class DemoCatalogFixture
                 media: [$heroImage],
                 rating: new Rating(4.8, 5, 1, 142),
                 tags: ['jacket', 'outdoor', 'waterproof'],
+                condition: ['new'],
             );
         }
 

@@ -9,6 +9,10 @@ namespace Ucp\Sdk\Domain\Common;
  */
 final class Address
 {
+    /**
+     * @param string|null $company company or organization at the address; the next UCP version defines it, and both released
+     *                             versions allow it
+     */
     public function __construct(
         public readonly ?string $streetAddress = null,
         public readonly ?string $extendedAddress = null,
@@ -19,6 +23,7 @@ final class Address
         public readonly ?string $firstName = null,
         public readonly ?string $lastName = null,
         public readonly ?string $phoneNumber = null,
+        public readonly ?string $company = null,
     ) {
     }
 }

@@ -386,7 +386,7 @@ final class CheckoutCodecTest extends TestCase
                 'id' => 'pi_1', 'handler_id' => 'psp', 'type' => 'card', 'selected' => true, 'network' => 'visa',
                 'credential' => ['token' => 't'],
                 'display' => ['brand' => 'visa', 'last_digits' => '4242', 'expiry_month' => 12, 'expiry_year' => 2030, 'card_art' => 'x', 'future' => 1],
-                'billing_address' => ['street_address' => '1 Main', 'address_country' => 'DE', 'postal_code' => '10115'],
+                'billing_address' => ['street_address' => '1 Main', 'address_country' => 'DE', 'postal_code' => '10115', 'company' => 'Mug Co'],
                 'vendor_extra' => 'kept',
             ]]],
             'discounts' => ['codes' => ['SAVE10']],
@@ -411,6 +411,7 @@ final class CheckoutCodecTest extends TestCase
         self::assertSame('x', $instrument->display->cardArt);
         self::assertNotNull($instrument->billingAddress);
         self::assertSame('10115', $instrument->billingAddress->postalCode);
+        self::assertSame('Mug Co', $instrument->billingAddress->company);
         self::assertSame(['vendor_extra' => 'kept'], $instrument->extra);
         self::assertSame(['SAVE10'], $command->discountCodes);
         self::assertSame([], $command->extensions);

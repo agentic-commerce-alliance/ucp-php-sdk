@@ -24,6 +24,7 @@ use Ucp\Sdk\Domain\Capability\LocationSearchResult;
 use Ucp\Sdk\Domain\Capability\LocationServes;
 use Ucp\Sdk\Domain\Common\Address;
 use Ucp\Sdk\Domain\Common\Context;
+use Ucp\Sdk\Domain\Common\Media;
 use Ucp\Sdk\Domain\Common\Message;
 use Ucp\Sdk\Domain\Common\MessageType;
 use Ucp\Sdk\Error\ProtocolErrorCode;
@@ -266,6 +267,15 @@ final class LocationCodecTest extends TestCase
     }
 
     #[Test]
+    public function aLocationAddressCarriesItsCompany(): void
+    {
+        $body = $this->codec->encode($this->search, new LocationSearchResult([new Location('s1', 'Store', new Address(addressCountry: 'DE', company: 'Mug Co'))]));
+
+        self::assertSame(['address_country' => 'DE', 'company' => 'Mug Co'], WireJson::at($body, 'locations', 0, 'address'));
+        self::assertSame([], PinnedSchema::violations('2026-08-25', 'common/location_search.json#/$defs/search_response', $this->json($body)));
+    }
+
+    #[Test]
     public function exceptionHoursCarryTheirTimesAndTitleOnlyWhenSet(): void
     {
         $location = new Location('s1', 'Store', exceptionHours: [new ExceptionHour('2026-12-24', '2026-12-24', '10:00', '14:00', 'Christmas Eve'), new ExceptionHour('2026-12-25', '2026-12-26')], timezone: 'Europe/Berlin');
@@ -288,6 +298,20 @@ final class LocationCodecTest extends TestCase
 
         self::assertSame('x', WireJson::at($body, 'locations', 0, 'com.example.note'));
         self::assertSame('Store', WireJson::at($body, 'locations', 0, 'name'));
+    }
+
+    #[Test]
+    public function locationMediaIsWrittenInOrderAndReplacesAnExtensionOfTheSameName(): void
+    {
+        $location = new Location('s1', 'Store', extensions: ['media' => 'replaced'], media: [new Media('image', 'https://cdn.example/front.jpg', 'Front'), new Media('image', 'https://cdn.example/logo.png')]);
+
+        $body = $this->codec->encode($this->search, new LocationSearchResult([$location]));
+
+        self::assertSame([
+            ['type' => 'image', 'url' => 'https://cdn.example/front.jpg', 'alt_text' => 'Front'],
+            ['type' => 'image', 'url' => 'https://cdn.example/logo.png'],
+        ], WireJson::at($body, 'locations', 0, 'media'));
+        self::assertSame([], PinnedSchema::violations('2026-08-25', 'common/location_search.json#/$defs/search_response', $this->json($body)));
     }
 
     #[Test]

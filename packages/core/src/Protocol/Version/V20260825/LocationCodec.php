@@ -127,6 +127,10 @@ final class LocationCodec implements WireDecoderInterface, WireEncoderInterface
             $wire['timezone'] = $location->timezone;
         }
 
+        if ($location->media !== []) {
+            $wire['media'] = array_map($this->common->encodeMedia(...), $location->media);
+        }
+
         return [...$location->extensions, ...$wire];
     }
 

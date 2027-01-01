@@ -105,6 +105,10 @@ final class OrderDocumentEncoder
 
         $wire = ['id' => $item->id, 'title' => $item->title, 'price' => $item->price];
 
+        if ($item->listPrice !== null) {
+            $wire['list_price'] = $item->listPrice;
+        }
+
         if ($item->imageUrl !== null) {
             $wire['image_url'] = $item->imageUrl;
         }

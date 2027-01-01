@@ -38,6 +38,7 @@ final class CatalogWithersTest extends TestCase
             tags: ['tag'],
             metadata: ['k' => 'v'],
             seller: new Seller('Seller'),
+            condition: ['used'],
         );
         $inputs = [new InputCorrelation('p1', 'featured'), new InputCorrelation('v1', 'exact')];
 

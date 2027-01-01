@@ -111,6 +111,7 @@ final class CheckoutPaymentReader
             WireInput::optionalString($address, 'first_name', $path),
             WireInput::optionalString($address, 'last_name', $path),
             WireInput::optionalString($address, 'phone_number', $path),
+            WireInput::optionalString($address, 'company', $path),
         );
     }
 }
