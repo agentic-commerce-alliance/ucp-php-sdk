@@ -45,13 +45,13 @@ final class DefaultOrderWebhookPublisher implements OrderWebhookPublisherInterfa
     ) {
     }
 
-    public function publish(Order $order, string $targetUrl, RuntimeConfig $config, ?string $eventId = null, ?UcpProtocolVersion $targetVersion = null): WebhookDispatchResult
+    public function publish(Order $order, string $targetUrl, RuntimeConfig $config, ?string $eventId = null, ?UcpProtocolVersion $targetVersion = null, ?\DateTimeImmutable $occurredAt = null): WebhookDispatchResult
     {
         $version = $targetVersion ?? $config->protocol->primaryVersion;
         $json = Json::encode($this->document($order, $targetUrl, $config, $version));
         $this->assertValid($version, $json);
 
-        $result = $this->deliverer->deliver($targetUrl, $json, $eventId, $config);
+        $result = $this->deliverer->deliver($targetUrl, $json, $eventId, $config, $occurredAt);
         $this->events->dispatch(new OrderWebhookDispatchedEvent($order->id, 'order.snapshot', $targetUrl, $result->delivered, $result->attempts));
 
         return $result;

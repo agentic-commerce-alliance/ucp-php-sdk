@@ -460,6 +460,7 @@
 [BC] ADDED: Parameter config was added to Method publish() of class Ucp\Sdk\Service\OrderWebhookPublisherInterface
 [BC] ADDED: Parameter eventId was added to Method publish() of class Ucp\Sdk\Service\OrderWebhookPublisherInterface
 [BC] ADDED: Parameter targetVersion was added to Method publish() of class Ucp\Sdk\Service\OrderWebhookPublisherInterface
+[BC] ADDED: Parameter occurredAt was added to Method publish() of class Ucp\Sdk\Service\OrderWebhookPublisherInterface
 [BC] CHANGED: The return type of Ucp\Sdk\Service\OrderWebhookPublisherInterface#publish() changed from Ucp\Sdk\Model\Webhook\WebhookDispatchResult to the non-covariant Ucp\Sdk\Domain\Webhook\WebhookDispatchResult
 [BC] CHANGED: The return type of Ucp\Sdk\Service\OrderWebhookPublisherInterface#publish() changed from Ucp\Sdk\Model\Webhook\WebhookDispatchResult to Ucp\Sdk\Domain\Webhook\WebhookDispatchResult
 [BC] CHANGED: The parameter $targetUrl of Ucp\Sdk\Service\OrderWebhookPublisherInterface#publish() changed from string to a non-contravariant Ucp\Sdk\Domain\Order\Order

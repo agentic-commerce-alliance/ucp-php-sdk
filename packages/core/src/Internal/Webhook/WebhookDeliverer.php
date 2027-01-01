@@ -49,7 +49,7 @@ final class WebhookDeliverer
      * @throws \Ucp\Sdk\Security\Exception\SecurityException when the target is not a safe place to POST to
      * @throws UcpProtocolException                          when no active signing key exists, or `$webhookId` is not a UUID
      */
-    public function deliver(string $targetUrl, string $body, ?string $webhookId, RuntimeConfig $config): WebhookDispatchResult
+    public function deliver(string $targetUrl, string $body, ?string $webhookId, RuntimeConfig $config, ?\DateTimeImmutable $occurredAt = null): WebhookDispatchResult
     {
         $target = (new UrlSafetyValidator($config->security, $config->discovery->developmentMode, $this->dnsResolver))
             ->validate($targetUrl, $config->security->allowedAgentDomains, $config->security->platformPolicy);
@@ -66,7 +66,7 @@ final class WebhookDeliverer
             'Content-Type' => 'application/json',
             'UCP-Agent' => sprintf('profile="%s/.well-known/ucp"', rtrim($config->protocol->baseUri, '/')),
             'Webhook-Id' => $webhookId,
-            'Webhook-Timestamp' => (string) $now->getTimestamp(),
+            'Webhook-Timestamp' => (string) ($occurredAt ?? $now)->getTimestamp(),
         ];
         $signer = new Rfc9421RequestSigner($this->clock);
         $components = $this->components($targetUrl);

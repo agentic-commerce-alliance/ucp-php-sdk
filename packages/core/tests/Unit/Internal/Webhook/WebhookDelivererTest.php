@@ -354,7 +354,22 @@ final class WebhookDelivererTest extends TestCase
         $this->deliver('{}', 'https://notagent.example/hook');
     }
 
-    private function deliver(string $body, string $url = self::URL, ?string $webhookId = null, string $resolvesTo = '93.184.216.34'): WebhookDispatchResult
+    #[Test]
+    public function aSuppliedEventTimeIsSentInsteadOfTheCurrentTimeWhileTheSignatureStaysFresh(): void
+    {
+        $occurredAt = new \DateTimeImmutable('2026-02-28T08:30:00Z');
+
+        $this->deliver('{}', occurredAt: $occurredAt);
+
+        $headers = $this->posts[0]['headers'];
+        self::assertSame((string) $occurredAt->getTimestamp(), $headers['Webhook-Timestamp']);
+        self::assertStringContainsString(
+            ';created=' . (new \DateTimeImmutable('2026-03-01T12:00:00Z'))->getTimestamp(),
+            $headers['Signature-Input'],
+        );
+    }
+
+    private function deliver(string $body, string $url = self::URL, ?string $webhookId = null, string $resolvesTo = '93.184.216.34', ?\DateTimeImmutable $occurredAt = null): WebhookDispatchResult
     {
         $config = new RuntimeConfig(
             new ProtocolConfig('https://shop.example'),
@@ -373,7 +388,7 @@ final class WebhookDelivererTest extends TestCase
             static fn (string $host): array => [$resolvesTo],
         );
 
-        return $deliverer->deliver($url, $body, $webhookId, $config);
+        return $deliverer->deliver($url, $body, $webhookId, $config, $occurredAt);
     }
 
     private function record(string $kid, SigningKeyStatus $status = SigningKeyStatus::Active): SigningKeyRecord
