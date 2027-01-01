@@ -16,7 +16,10 @@ final class PaymentInstrument
 {
     /**
      * @param array<string, mixed>|null $credential the credential object as sent (`type` is always present)
-     * @param int|null                  $amount     minor units this instrument covers; only with split payments
+     * @param int|null                  $amount     minor units this instrument covers; only with split payments. On a
+     *                                              request `null` leaves the contribution to the business
+     *                                              (open amount); on a response it is the amount actually
+     *                                              authorized or charged
      * @param array<string, mixed>      $extra      type-specific members (`additionalProperties: true`)
      */
     public function __construct(
