@@ -27,6 +27,8 @@ final class ProductVariant
      * @param list<string>           $tags
      * @param array<string, mixed>   $metadata
      * @param list<InputCorrelation> $inputs
+     * @param list<string>           $condition distinct labels for the item as sold, such as `new`, `used`, `refurbished` or
+     *                                          `secondhand`; the next UCP version defines it, and both released versions allow it
      */
     public function __construct(
         public readonly string $id,
@@ -49,6 +51,7 @@ final class ProductVariant
         public readonly array $metadata = [],
         public readonly ?Seller $seller = null,
         public readonly array $inputs = [],
+        public readonly array $condition = [],
     ) {
         if (trim($id) === '') {
             throw new \InvalidArgumentException('A variant needs an id.');
@@ -56,6 +59,10 @@ final class ProductVariant
 
         if ($listPrice !== null && $listPrice->currency !== $price->currency) {
             throw new \InvalidArgumentException('A variant list price is in the same currency as its price.');
+        }
+
+        if (in_array('', $condition, true) || count(array_unique($condition)) !== count($condition)) {
+            throw new \InvalidArgumentException('Variant condition labels are distinct and not empty.');
         }
     }
 
@@ -89,6 +96,7 @@ final class ProductVariant
             $this->metadata,
             $this->seller,
             $inputs,
+            $this->condition,
         );
     }
 }

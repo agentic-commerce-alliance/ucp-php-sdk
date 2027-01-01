@@ -235,6 +235,19 @@ final class OrderCodecTest extends TestCase
         self::assertNotSame([], PinnedSchema::violations($version->value, 'shopping/order.json', Json::encode($wire)));
     }
 
+    #[Test]
+    #[DataProvider('codecs')]
+    public function anOrderItemKeepsTheListPriceItWasBoughtAgainst(UcpProtocolVersion $version, WireEncoderInterface $codec): void
+    {
+        $line = new OrderLineItem('li_1', new Item('sku_1', 'Mug', 1250, listPrice: 1500), new OrderQuantity(1, 1, 0), [new Total('subtotal', 1250), new Total('total', 1250)]);
+        $order = new Order('o1', 'c1', 'https://shop.example/o1', 'EUR', [$line], [new Total('subtotal', 1250), new Total('total', 1250)]);
+
+        $json = Json::encode($this->envelope($version, $codec, $order));
+
+        self::assertSame(1500, WireJson::at(WireJson::object($json), 'line_items', 0, 'item', 'list_price'));
+        self::assertSame([], PinnedSchema::violations($version->value, 'shopping/order.json', $json));
+    }
+
     private function settledApples(): Order
     {
         $pound = new Unit('LBR', 'lb');

@@ -154,6 +154,7 @@ abstract class AbstractCommonCodec
             'id' => $item->id,
             'title' => $item->title,
             'price' => $item->price,
+            'list_price' => $item->listPrice,
             'quantity_unit' => $item->quantityUnit !== null && $this->carriesStructuredUnits() ? $this->encodeQuantityUnit($item->quantityUnit) : null,
             'unit_price' => $item->unitPrice === null ? null : $this->encodeUnitPrice($item->unitPrice),
             'image_url' => $item->imageUrl,

@@ -113,6 +113,7 @@ abstract class AbstractCatalogCodec implements WireEncoderInterface, WireDecoder
             'list_price' => $variant->listPrice === null ? null : $this->common->encodeMoney($variant->listPrice),
             'unit_price' => $variant->unitPrice === null ? null : $this->common->encodeUnitPrice($variant->unitPrice),
             'availability' => $variant->availability === null ? null : self::compact(['available' => $variant->availability->available, 'status' => $variant->availability->status]),
+            'condition' => self::nonEmpty($variant->condition),
             'options' => self::nonEmpty(array_map($this->encodeSelectedOption(...), $variant->options)),
             'media' => self::nonEmpty(array_map($this->common->encodeMedia(...), $variant->media)),
             'rating' => $variant->rating === null ? null : $this->encodeRating($variant->rating),
@@ -300,12 +301,31 @@ abstract class AbstractCatalogCodec implements WireEncoderInterface, WireDecoder
         }
 
         $price = WireInput::optionalObject($filters, 'price', '/filters');
+        $condition = self::conditionLabels($filters['condition'] ?? null);
 
         return new SearchFilters(
             WireInput::stringList($filters, 'categories', '/filters'),
             $price === null ? null : new PriceFilter(WireInput::optionalInt($price, 'min', '/filters/price'), WireInput::optionalInt($price, 'max', '/filters/price')),
-            WireInput::remainder($filters, ['categories', 'price']),
+            WireInput::remainder($filters, $condition === [] ? ['categories', 'price'] : ['categories', 'price', 'condition']),
+            $condition,
         );
+    }
+
+    /**
+     * Both released versions leave a `condition` filter open, so one of another shape is a business's
+     * own filter and no error.
+     *
+     * @return list<string>
+     */
+    private static function conditionLabels(mixed $condition): array
+    {
+        if (!is_array($condition) || !array_is_list($condition)) {
+            return [];
+        }
+
+        $labels = array_values(array_filter($condition, static fn (mixed $label): bool => is_string($label) && $label !== ''));
+
+        return count($labels) === count($condition) ? $labels : [];
     }
 
     /**

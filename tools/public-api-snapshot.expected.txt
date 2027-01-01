@@ -113,7 +113,7 @@ class Ucp\Sdk\Domain\Capability\GeoPoint
 class Ucp\Sdk\Domain\Capability\Locality
   - __construct(?string $addressCountry = null, ?string $addressRegion = null, ?string $postalCode = null, array $extensions = [])
 class Ucp\Sdk\Domain\Capability\Location
-  - __construct(string $id, string $name, ?Ucp\Sdk\Domain\Common\Address $address = null, ?Ucp\Sdk\Domain\Capability\GeoPoint $geo = null, array $amenities = [], array $hours = [], array $exceptionHours = [], ?string $timezone = null, array $extensions = [])
+  - __construct(string $id, string $name, ?Ucp\Sdk\Domain\Common\Address $address = null, ?Ucp\Sdk\Domain\Capability\GeoPoint $geo = null, array $amenities = [], array $hours = [], array $exceptionHours = [], ?string $timezone = null, array $extensions = [], array $media = [])
 class Ucp\Sdk\Domain\Capability\LocationDistance
   - __construct(Ucp\Sdk\Domain\Capability\GeoPoint $center, float $maxMeters)
 class Ucp\Sdk\Domain\Capability\LocationFilter
@@ -232,12 +232,12 @@ class Ucp\Sdk\Domain\Catalog\ProductOption
 class Ucp\Sdk\Domain\Catalog\ProductQuery
   - __construct(string $id, array $selected = [], array $preferences = [], ?Ucp\Sdk\Domain\Catalog\SearchFilters $filters = null, ?Ucp\Sdk\Domain\Common\Context $context = null, ?Ucp\Sdk\Domain\Common\Signals $signals = null, ?Ucp\Sdk\Domain\Common\Attribution $attribution = null)
 class Ucp\Sdk\Domain\Catalog\ProductVariant
-  - __construct(string $id, string $title, Ucp\Sdk\Domain\Common\Description $description, Ucp\Sdk\Domain\Common\Money $price, ?string $sku = null, array $barcodes = [], ?string $handle = null, ?string $url = null, array $categories = [], ?Ucp\Sdk\Domain\Common\Money $listPrice = null, ?Ucp\Sdk\Domain\Common\QuantityUnit $quantityUnit = null, ?Ucp\Sdk\Domain\Common\UnitPrice $unitPrice = null, ?Ucp\Sdk\Domain\Catalog\Availability $availability = null, array $options = [], array $media = [], ?Ucp\Sdk\Domain\Catalog\Rating $rating = null, array $tags = [], array $metadata = [], ?Ucp\Sdk\Domain\Catalog\Seller $seller = null, array $inputs = [])
+  - __construct(string $id, string $title, Ucp\Sdk\Domain\Common\Description $description, Ucp\Sdk\Domain\Common\Money $price, ?string $sku = null, array $barcodes = [], ?string $handle = null, ?string $url = null, array $categories = [], ?Ucp\Sdk\Domain\Common\Money $listPrice = null, ?Ucp\Sdk\Domain\Common\QuantityUnit $quantityUnit = null, ?Ucp\Sdk\Domain\Common\UnitPrice $unitPrice = null, ?Ucp\Sdk\Domain\Catalog\Availability $availability = null, array $options = [], array $media = [], ?Ucp\Sdk\Domain\Catalog\Rating $rating = null, array $tags = [], array $metadata = [], ?Ucp\Sdk\Domain\Catalog\Seller $seller = null, array $inputs = [], array $condition = [])
   - withInputs(array $inputs): self
 class Ucp\Sdk\Domain\Catalog\Rating
   - __construct(int|float $value, int|float $scaleMax, int|float $scaleMin = 1, ?int $count = null)
 class Ucp\Sdk\Domain\Catalog\SearchFilters
-  - __construct(array $categories = [], ?Ucp\Sdk\Domain\Catalog\PriceFilter $price = null, array $extensions = [])
+  - __construct(array $categories = [], ?Ucp\Sdk\Domain\Catalog\PriceFilter $price = null, array $extensions = [], array $condition = [])
 class Ucp\Sdk\Domain\Catalog\SelectedOption
   - __construct(string $name, string $label, ?string $id = null)
 class Ucp\Sdk\Domain\Catalog\Seller
@@ -308,7 +308,7 @@ class Ucp\Sdk\Domain\Common\Actions
   - isEmpty(): bool
   - static threeDsChallenge(string $id, string $paymentInstrumentId, string $url): self
 class Ucp\Sdk\Domain\Common\Address
-  - __construct(?string $streetAddress = null, ?string $extendedAddress = null, ?string $addressLocality = null, ?string $addressRegion = null, ?string $addressCountry = null, ?string $postalCode = null, ?string $firstName = null, ?string $lastName = null, ?string $phoneNumber = null)
+  - __construct(?string $streetAddress = null, ?string $extendedAddress = null, ?string $addressLocality = null, ?string $addressRegion = null, ?string $addressCountry = null, ?string $postalCode = null, ?string $firstName = null, ?string $lastName = null, ?string $phoneNumber = null, ?string $company = null)
 class Ucp\Sdk\Domain\Common\Attribution
   - __construct(array $values = [])
 class Ucp\Sdk\Domain\Common\Buyer
@@ -327,7 +327,7 @@ class Ucp\Sdk\Domain\Common\Description
 class Ucp\Sdk\Domain\Common\EmbeddedSession
   - __construct(array $delegate = [], array $colorScheme = [])
 class Ucp\Sdk\Domain\Common\Item
-  - __construct(string $id, ?string $title = null, ?int $price = null, ?Ucp\Sdk\Domain\Common\QuantityUnit $quantityUnit = null, ?Ucp\Sdk\Domain\Common\UnitPrice $unitPrice = null, ?string $imageUrl = null)
+  - __construct(string $id, ?string $title = null, ?int $price = null, ?Ucp\Sdk\Domain\Common\QuantityUnit $quantityUnit = null, ?Ucp\Sdk\Domain\Common\UnitPrice $unitPrice = null, ?string $imageUrl = null, ?int $listPrice = null)
 class Ucp\Sdk\Domain\Common\JsonObject
   - __construct(array $members = [])
   - static empty(): self

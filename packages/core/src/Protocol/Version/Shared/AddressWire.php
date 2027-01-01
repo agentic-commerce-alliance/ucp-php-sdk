@@ -28,6 +28,7 @@ final class AddressWire
             'first_name' => $address->firstName,
             'last_name' => $address->lastName,
             'phone_number' => $address->phoneNumber,
+            'company' => $address->company,
         ], static fn (?string $value): bool => $value !== null);
     }
 }

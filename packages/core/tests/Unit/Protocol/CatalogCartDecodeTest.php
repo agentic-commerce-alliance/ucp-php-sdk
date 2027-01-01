@@ -84,6 +84,38 @@ final class CatalogCartDecodeTest extends TestCase
     }
 
     #[Test]
+    public function aConditionFilterIsReadAsLabels(): void
+    {
+        $query = (new CatalogCodec0825())->decode($this->operation('search_catalog'), ['filters' => ['condition' => ['new', 'refurbished'], 'x-flag' => true]]);
+
+        self::assertInstanceOf(CatalogSearchQuery::class, $query);
+        self::assertSame(['new', 'refurbished'], $query->filters?->condition);
+        self::assertSame(['x-flag' => true], $query->filters->extensions);
+    }
+
+    #[Test]
+    #[DataProvider('otherConditionFilters')]
+    public function aConditionFilterOfAnotherShapeStaysAnExtension(mixed $condition): void
+    {
+        $query = (new CatalogCodec0825())->decode($this->operation('search_catalog'), ['filters' => ['condition' => $condition]]);
+
+        self::assertInstanceOf(CatalogSearchQuery::class, $query);
+        self::assertSame([], $query->filters?->condition);
+        self::assertSame(['condition' => $condition], $query->filters->extensions);
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function otherConditionFilters(): iterable
+    {
+        yield 'a string' => ['new'];
+        yield 'an object' => [['grade' => 'new']];
+        yield 'a list with a number' => [['new', 1]];
+        yield 'a list with an empty label' => [['new', '']];
+    }
+
+    #[Test]
     public function aSearchRequestOfTheOlderVersionDoesNotReadTheLocationItDoesNotDeclare(): void
     {
         $query = (new CatalogCodec0408())->decode($this->operation('search_catalog'), ['context' => self::CONTEXT]);
