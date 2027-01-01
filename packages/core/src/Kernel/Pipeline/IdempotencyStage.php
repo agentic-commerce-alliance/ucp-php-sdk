@@ -127,11 +127,12 @@ final class IdempotencyStage implements PipelineStageInterface
      * pinned `rest.openapi.json`) and A2A (the `messageId` every message carries), but over MCP only
      * on the tools whose `meta` the binding requires it on (`mcp.openrpc.json`; for example
      * `complete_checkout`, not `create_checkout`). Refusing a call the binding allows would make the
-     * business non-conformant.
+     * business non-conformant, which is also why an operation whose key the specification only
+     * recommends ({@see OperationDefinition::$idempotencyKeyOptional}) never needs one.
      */
     private function keyRequired(RequestContext $context, OperationDefinition $definition): bool
     {
-        if (! $context->config->idempotency->required) {
+        if (! $context->config->idempotency->required || $definition->idempotencyKeyOptional) {
             return false;
         }
 

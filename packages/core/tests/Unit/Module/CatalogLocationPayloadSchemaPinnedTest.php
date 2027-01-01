@@ -9,14 +9,16 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Ucp\Sdk\Kernel\Operation\OperationDefinition;
+use Ucp\Sdk\Module\AskModule;
 use Ucp\Sdk\Module\CatalogModule;
 use Ucp\Sdk\Module\LocationModule;
+use Ucp\Sdk\Provider\AskProviderInterface;
 use Ucp\Sdk\Provider\CatalogProviderInterface;
 use Ucp\Sdk\Provider\LocationProviderInterface;
 use Ucp\Sdk\Tests\Support\WireJson;
 
 /**
- * The MCP payload schema of every catalog and location operation states only what the request
+ * The MCP payload schema of every catalog, location and ask operation states only what the request
  * schema says, which the pinned `mcp.openrpc.json` references for the tool argument. The pinned
  * spec is the oracle, not a copy of our own arrays.
  *
@@ -26,6 +28,7 @@ use Ucp\Sdk\Tests\Support\WireJson;
  */
 #[CoversClass(CatalogModule::class)]
 #[CoversClass(LocationModule::class)]
+#[CoversClass(AskModule::class)]
 final class CatalogLocationPayloadSchemaPinnedTest extends TestCase
 {
     private const PINNED = __DIR__ . '/../../../resources/schema/pinned/';
@@ -49,6 +52,7 @@ final class CatalogLocationPayloadSchemaPinnedTest extends TestCase
         yield '2026-08-25 get_product' => [self::SHOPPING_0825, CatalogModule::GET_PRODUCT];
         yield '2026-08-25 search_locations' => [self::COMMON_0825, LocationModule::SEARCH];
         yield '2026-08-25 lookup_locations' => [self::COMMON_0825, LocationModule::LOOKUP];
+        yield '2026-08-25 ask_business' => [self::COMMON_0825, AskModule::ASK];
     }
 
     #[Test]
@@ -67,6 +71,7 @@ final class CatalogLocationPayloadSchemaPinnedTest extends TestCase
         $definitions = [
             ...(new CatalogModule($this->createMock(CatalogProviderInterface::class)))->operations(),
             ...(new LocationModule($this->createMock(LocationProviderInterface::class)))->operations(),
+            ...(new AskModule($this->createMock(AskProviderInterface::class)))->operations(),
         ];
         $definition = array_values(array_filter($definitions, static fn (OperationDefinition $d): bool => $d->name === $operation))[0];
         $file = self::PINNED . $binding;

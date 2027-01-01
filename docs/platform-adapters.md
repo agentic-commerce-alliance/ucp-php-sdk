@@ -17,6 +17,7 @@ Commerce platforms should only need to map their own services and entities into 
 - `OrderProviderInterface`
 - `IdentityLinkingProviderInterface`
 - `LocationProviderInterface`
+- `AskProviderInterface`
 - `LoyaltyProviderInterface`
 - `PermalinkProviderInterface`
 - `TokenizationProviderInterface`

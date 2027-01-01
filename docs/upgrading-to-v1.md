@@ -57,6 +57,7 @@ Modules the bundle wires automatically:
 | `OrderProviderInterface` | `OrderModule` |
 | `IdentityLinkingProviderInterface` | `IdentityLinkingModule` |
 | `LocationProviderInterface` | `LocationModule` (new) |
+| `AskProviderInterface` (new) | `AskModule` (new) |
 | `LoyaltyProviderInterface` | `LoyaltyModule` (new) |
 | `PermalinkProviderInterface` | `PermalinkModule` (new) |
 | `Provider\Extension\CheckoutAp2KeysInterface` | `Ap2MandateModule` (new) |

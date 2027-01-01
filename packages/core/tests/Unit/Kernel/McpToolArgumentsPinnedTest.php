@@ -11,11 +11,13 @@ use PHPUnit\Framework\TestCase;
 use Ucp\Sdk\Kernel\Operation\OperationDefinition;
 use Ucp\Sdk\Kernel\Operation\OperationRegistry;
 use Ucp\Sdk\Kernel\Operation\ToolDescriptorGenerator;
+use Ucp\Sdk\Module\AskModule;
 use Ucp\Sdk\Module\CartModule;
 use Ucp\Sdk\Module\CatalogModule;
 use Ucp\Sdk\Module\CheckoutModule;
 use Ucp\Sdk\Module\LocationModule;
 use Ucp\Sdk\Module\OrderModule;
+use Ucp\Sdk\Provider\AskProviderInterface;
 use Ucp\Sdk\Provider\CartProviderInterface;
 use Ucp\Sdk\Provider\CatalogProviderInterface;
 use Ucp\Sdk\Provider\CheckoutProviderInterface;
@@ -31,11 +33,6 @@ use Ucp\Sdk\Tests\Support\WireJson;
 #[CoversClass(OperationDefinition::class)]
 final class McpToolArgumentsPinnedTest extends TestCase
 {
-    /**
-     * Tools of capabilities the SDK ships no module for (decision O6, amended by SP3).
-     */
-    private const UNSERVED_TOOLS = ['ask_business'];
-
     /**
      * @return iterable<string, array{string}>
      */
@@ -54,6 +51,7 @@ final class McpToolArgumentsPinnedTest extends TestCase
             new CheckoutModule($this->createMock(CheckoutProviderInterface::class)),
             new CartModule($this->createMock(CartProviderInterface::class)),
             new CatalogModule($this->createMock(CatalogProviderInterface::class)),
+            new AskModule($this->createMock(AskProviderInterface::class)),
             new LocationModule($this->createMock(LocationProviderInterface::class)),
             new OrderModule($this->createMock(OrderProviderInterface::class)),
         ]);
@@ -74,12 +72,6 @@ final class McpToolArgumentsPinnedTest extends TestCase
             $params = WireJson::at($method, 'params');
             self::assertIsString($name);
             self::assertIsArray($params);
-
-            if (\in_array($name, self::UNSERVED_TOOLS, true)) {
-                self::assertArrayNotHasKey($name, $tools, sprintf('"%s" is served; remove it from UNSERVED_TOOLS.', $name));
-
-                continue;
-            }
 
             $names = [];
             $required = [];
@@ -102,25 +94,6 @@ final class McpToolArgumentsPinnedTest extends TestCase
             self::assertSame($names, array_keys((array) WireJson::at($tools[$name]->inputSchema, 'properties')), sprintf('Arguments of "%s".', $name));
             self::assertSame($required, WireJson::at($tools[$name]->inputSchema, 'required'), sprintf('Required arguments of "%s".', $name));
         }
-    }
-
-    #[Test]
-    public function everyUnservedToolIsOneThePinnedBindingsDefine(): void
-    {
-        $defined = [];
-
-        foreach (self::bindings() as [$binding]) {
-            $document = WireJson::object((string) file_get_contents(\dirname(__DIR__, 3) . '/resources/schema/pinned/' . $binding));
-
-            foreach ((array) WireJson::at($document, 'methods') as $method) {
-                self::assertIsArray($method);
-                $name = WireJson::at($method, 'name');
-                self::assertIsString($name);
-                $defined[] = $name;
-            }
-        }
-
-        self::assertSame([], array_values(array_diff(self::UNSERVED_TOOLS, $defined)));
     }
 
     /**

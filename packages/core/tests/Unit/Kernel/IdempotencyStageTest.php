@@ -58,6 +58,7 @@ final class IdempotencyStageTest extends TestCase
         $module->method('operations')->willReturn([
             new OperationDefinition('create_checkout', 'dev.ucp.shopping.checkout', 'POST', '/checkout-sessions', idempotent: true),
             new OperationDefinition('complete_checkout', 'dev.ucp.shopping.checkout', 'POST', '/checkout-sessions/{id}/complete', idempotent: true, mcpRequiresIdempotencyKey: true),
+            new OperationDefinition('ask_business', 'dev.ucp.common.ask', 'POST', '/ask', idempotent: true, idempotencyKeyOptional: true),
             new OperationDefinition('get_checkout', 'dev.ucp.shopping.checkout', 'GET', '/checkout-sessions/{id}'),
         ]);
         $registry = new OperationRegistry([$module]);
@@ -235,6 +236,30 @@ final class IdempotencyStageTest extends TestCase
         } catch (UcpProtocolException $exception) {
             self::assertSame(ProtocolErrorCode::InvalidRequest, $exception->errorCode);
         }
+    }
+
+    #[Test]
+    public function anOperationWhoseKeyIsOnlyRecommendedRunsWithoutOneWhenKeysAreRequired(): void
+    {
+        // services/common/rest.openapi.json: Idempotency-Key has "required": false on /ask.
+        $this->operation = 'ask_business';
+        $config = RuntimeConfig::builder('https://shop.example')->withIdempotency(new IdempotencyConfig(required: true))->build();
+
+        $this->process($this->context(null, '{}', 'https://agent-a.example/profile', $config), 200, '{}');
+
+        self::assertSame(1, $this->executions);
+    }
+
+    #[Test]
+    public function anOperationWhoseKeyIsOnlyRecommendedStillReplaysARepeatedKey(): void
+    {
+        $this->operation = 'ask_business';
+
+        $this->process($this->context('key-1', '{}', 'https://agent-a.example/profile'), 200, '{"answer":{"plain":"first"}}');
+        $replay = $this->process($this->context('key-1', '{}', 'https://agent-a.example/profile'), 200, '{"answer":{"plain":"second"}}');
+
+        self::assertSame('{"answer":{"plain":"first"}}', $replay->response->body);
+        self::assertSame(1, $this->executions);
     }
 
     #[Test]

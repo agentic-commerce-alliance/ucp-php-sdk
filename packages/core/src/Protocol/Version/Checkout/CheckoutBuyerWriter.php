@@ -81,7 +81,7 @@ final class CheckoutBuyerWriter
 
         if ($links !== []) {
             $entry['links'] = array_map(static fn (Link $link): array => array_filter(
-                ['type' => $link->type, 'url' => $link->url, 'title' => $link->title],
+                ['id' => $link->id, 'type' => $link->type, 'url' => $link->url, 'title' => $link->title],
                 static fn (?string $value): bool => $value !== null,
             ), $links);
         }

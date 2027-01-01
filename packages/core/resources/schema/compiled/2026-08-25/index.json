@@ -23,6 +23,10 @@
     "file": "dev.ucp.shopping.catalog.lookup.json",
     "type": "CatalogLookupRequest"
   },
+  "request read common/ask.json#ask_request": {
+    "file": "dev.ucp.common.ask.json",
+    "type": "AskRequest"
+  },
   "request search common/location_search.json#search_request": {
     "file": "dev.ucp.common.location.search.json",
     "type": "LocationSearchRequest"
@@ -62,6 +66,10 @@
   "response lookup shopping/catalog_lookup.json#lookup_response": {
     "file": "dev.ucp.shopping.catalog.lookup.json",
     "type": "CatalogLookupResponse"
+  },
+  "response read common/ask.json#ask_response": {
+    "file": "dev.ucp.common.ask.json",
+    "type": "AskResponse"
   },
   "response read profile.json#business_schema": {
     "file": "full.json",

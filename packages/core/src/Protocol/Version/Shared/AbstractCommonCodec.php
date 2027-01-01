@@ -56,6 +56,11 @@ abstract class AbstractCommonCodec
     abstract public function carriesContextLocation(): bool;
 
     /**
+     * Whether `link.json` defines `id` (2026-08-25).
+     */
+    abstract protected function carriesLinkId(): bool;
+
+    /**
      * @return array{amount: int, currency: string}
      */
     public function encodeMoney(Money $money): array
@@ -101,7 +106,12 @@ abstract class AbstractCommonCodec
      */
     public function encodeLink(Link $link): array
     {
-        return self::compact(['type' => $link->type, 'url' => $link->url, 'title' => $link->title]);
+        return self::compact([
+            'id' => $this->carriesLinkId() ? $link->id : null,
+            'type' => $link->type,
+            'url' => $link->url,
+            'title' => $link->title,
+        ]);
     }
 
     /**

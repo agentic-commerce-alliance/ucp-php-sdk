@@ -91,6 +91,8 @@ request search common/location_search.json#search_request dev.ucp.common.locatio
 response search common/location_search.json#search_response dev.ucp.common.location.search LocationSearchResponse
 request lookup common/location_lookup.json#lookup_request dev.ucp.common.location.lookup LocationLookupRequest
 response lookup common/location_lookup.json#lookup_response dev.ucp.common.location.lookup LocationLookupResponse
+request read common/ask.json#ask_request dev.ucp.common.ask AskRequest
+response read common/ask.json#ask_response dev.ucp.common.ask AskResponse
 response read profile.json#business_schema full ProfileBusinessSchema
 response read profile.json#platform_schema full ProfilePlatformSchema
 V20260825
