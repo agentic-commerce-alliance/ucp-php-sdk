@@ -308,7 +308,7 @@ final class LocationCodecTest extends TestCase
         $body = $this->codec->encode($this->search, new LocationSearchResult([$location]));
 
         self::assertSame([
-            ['type' => 'image', 'url' => 'https://cdn.example/front.jpg', 'name' => 'Front'],
+            ['type' => 'image', 'url' => 'https://cdn.example/front.jpg', 'alt_text' => 'Front'],
             ['type' => 'image', 'url' => 'https://cdn.example/logo.png'],
         ], WireJson::at($body, 'locations', 0, 'media'));
         self::assertSame([], PinnedSchema::violations('2026-08-25', 'common/location_search.json#/$defs/search_response', $this->json($body)));
