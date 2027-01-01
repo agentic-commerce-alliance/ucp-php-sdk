@@ -37,6 +37,9 @@ final class OperationDefinition
      *                                                      `Idempotency-Key` header on every idempotent operation, the MCP
      *                                                      binding only on some (`complete_checkout`, `cancel_checkout` and
      *                                                      `cancel_cart` in the pinned `mcp.openrpc.json`).
+     * @param bool                    $idempotencyKeyOptional whether the specification only recommends the key, as
+     *                                                      for `ask_business`. Such an operation replays a repeated key but
+     *                                                      runs without one even when the configuration requires keys.
      */
     public function __construct(
         public readonly string $name,
@@ -55,6 +58,7 @@ final class OperationDefinition
         public readonly int $successStatus = 200,
         ?string $toolArgument = null,
         public readonly bool $mcpRequiresIdempotencyKey = false,
+        public readonly bool $idempotencyKeyOptional = false,
     ) {
         if (trim($name) === '' || trim($capability) === '') {
             throw new \InvalidArgumentException('An operation needs a name and a capability.');
@@ -62,6 +66,10 @@ final class OperationDefinition
 
         if (! str_starts_with($httpPath, '/')) {
             throw new \InvalidArgumentException(sprintf('Operation "%s" path must start with "/".', $name));
+        }
+
+        if ($mcpRequiresIdempotencyKey && $idempotencyKeyOptional) {
+            throw new \InvalidArgumentException(sprintf('Operation "%s" cannot both require an idempotency key and leave it optional.', $name));
         }
 
         if ($mcpRequiresIdempotencyKey && ! $idempotent) {

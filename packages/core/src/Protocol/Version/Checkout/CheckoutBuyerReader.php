@@ -116,7 +116,12 @@ final class CheckoutBuyerReader
         foreach (WireInput::list($entry['links'] ?? [], $path . '/links') as $index => $raw) {
             $at = $path . '/links/' . $index;
             $link = WireInput::object($raw, $at);
-            $links[] = new Link(WireInput::nonEmptyString($link, 'type', $at), WireInput::nonEmptyString($link, 'url', $at), WireInput::optionalString($link, 'title', $at));
+            $links[] = new Link(
+                WireInput::nonEmptyString($link, 'type', $at),
+                WireInput::nonEmptyString($link, 'url', $at),
+                WireInput::optionalString($link, 'title', $at),
+                WireInput::optionalString($link, 'id', $at),
+            );
         }
 
         return $links;
